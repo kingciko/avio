@@ -30,13 +30,15 @@ class FavoritesRepository(
         val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
         return (0 until array.length()).mapNotNull { index ->
             val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val encryptedUrl = runCatching { item.getString("url") }.getOrNull() ?: return@mapNotNull null
+            val streamUrl = secrets.decrypt(encryptedUrl)
             runCatching {
                 FavoriteItem(
                     key = item.getString("key"),
                     playlistId = item.getString("playlistId"),
                     title = item.getString("title"),
                     subtitle = item.optString("subtitle").takeIf(String::isNotBlank),
-                    streamUrl = secrets.decrypt(item.getString("url"))
+                    streamUrl = streamUrl
                 )
             }.getOrNull()
         }
