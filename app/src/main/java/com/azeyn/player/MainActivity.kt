@@ -571,7 +571,7 @@ private fun EpgScreen(repository: PlaylistRepository) {
         Text("Programmübersicht", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         if (playlists.isEmpty()) Text("Bitte zuerst eine Playlist hinzufügen.", color = Muted) else {
             Box(Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text(chosen?.name ?: "Quelle wählen") }
+                OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth().focusable()) { Text(chosen?.name ?: "Quelle wählen") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     playlists.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { selectedId = item.id; guide = null; m3uEntries = emptyList(); xtreamEntries = emptyList(); dayOffset = 0; error = null; menu = false }) }
                 }
@@ -612,7 +612,7 @@ private fun EpgScreen(repository: PlaylistRepository) {
                         val m3u = m3uEntries.firstOrNull { it.tvgId == programme.channelId }
                         val xt = xtreamEntries.firstOrNull { it.epgChannelId == programme.channelId }
                         val isNow = programme.startTime.time <= now && programme.endTime.time > now
-                        Column(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        var focused by remember { mutableStateOf(false) }; Column(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz, RoundedCornerShape(12.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(12.dp)).onFocusChanged{focused=it.isFocused}.focusable().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(m3u?.title ?: xt?.name ?: names[programme.channelId] ?: programme.channelId, color = Cyan, fontWeight = FontWeight.Bold)
                             Text(programme.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                             val timeFormat = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
