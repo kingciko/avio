@@ -20,7 +20,7 @@ class SettingsScreen extends StatelessWidget {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Website: ${AppConfig.websiteUrl}')),
+        const SnackBar(content: Text('Website: ${AppConfig.websiteUrl}')),
       );
     }
   }
@@ -57,7 +57,7 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: set.setAutoplayNext,
                   title: const Text('Nächste Episode automatisch'),
                   subtitle: const Text('Nur wenn eine Folgeepisode verfügbar ist'),
-                  activeColor: Azeyn.cyan,
+                  activeThumbColor: Azeyn.cyan,
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
@@ -161,9 +161,9 @@ class SettingsScreen extends StatelessWidget {
               ]),
 
               const SizedBox(height: 24),
-              Center(
+              const Center(
                 child: Text('${AppInfo.appName} · ${AppInfo.claim}',
-                    style: const TextStyle(fontSize: 12, color: Azeyn.textSecondary)),
+                    style: TextStyle(fontSize: 12, color: Azeyn.textSecondary)),
               ),
               const SizedBox(height: 8),
             ],
