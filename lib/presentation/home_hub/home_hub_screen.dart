@@ -13,6 +13,7 @@ import '../player/player_screen.dart';
 import '../livetv/live_tv_screen.dart';
 import '../vod/vod_screen.dart';
 import '../series/series_screen.dart';
+import '../playlists/playlists_screen.dart';
 import '../../data/repositories/iptv_repository.dart';
 import '../series/series_detail_screen.dart';
 import '../sport/channel_picker.dart';
@@ -102,10 +103,9 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
               ),
             _QuickAccessRow(
               onLive: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => LiveTvScreen(
-                  repo: IptvRepository(source),
-                  embedded: false,
-                ),
+                builder: (_) => source == null
+                    ? const PlaylistsScreen()
+                    : LiveTvScreen(repo: IptvRepository(source), embedded: false),
               )),
               onMovies: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => source == null ? const SizedBox.shrink() : VodScreen(source: source),
