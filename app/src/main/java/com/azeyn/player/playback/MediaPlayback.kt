@@ -9,7 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.media3.exoplayer.ExoPlayer
 
-data class PlaybackItem(val title:String,val url:String,val subtitle:String?=null,val startPositionMs:Long=0L)
+data class PlaybackItem(val title:String,val url:String,val subtitle:String?=null,val startPositionMs:Long=0L,val playlistId:String?=null)
 
 class MediaPlayback(context:Context) {
     var errorMessage by mutableStateOf<String?>(null)
