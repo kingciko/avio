@@ -363,7 +363,7 @@ private fun AzeynApp() {
                             val episodeKey = chosen?.let { FavoritesRepository.key(it.id, "episode:" + episode.id) }
                             Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title, color = Color.White, modifier = Modifier.weight(1f).clickable {
-                                    episodeUrl?.let { playing = PlaybackItem(episode.title, it, season.name) }
+                                    episodeUrl?.let { playing = PlaybackItem(episode.title, it, season.name, playlistId = chosen?.id) }
                                 }.focusable())
                                 if (episodeUrl != null && episodeKey != null && chosen != null) {
                                     TextButton(onClick = { toggleFavorite(FavoriteItem(episodeKey, chosen.id, episode.title, season.name, episodeUrl)) }) {
@@ -444,7 +444,7 @@ private fun AzeynApp() {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (chosen?.kind == "M3U") {
                         items(m3uEntries) { entry ->
-                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable { playing = PlaybackItem(entry.title, entry.streamUrl, entry.group) }.focusable().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable { playing = PlaybackItem(entry.title, entry.streamUrl, entry.group, playlistId = chosen?.id) }.focusable().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                                     Text(entry.group ?: section, color = Muted, fontSize = 12.sp)
@@ -471,7 +471,7 @@ private fun AzeynApp() {
                                 } else {
                                     val mediaType = if (section == "Live TV") XtreamMediaType.LIVE else XtreamMediaType.MOVIE
                                     runCatching { XtreamPlaybackUrlBuilder.build(chosen!!, mediaType, entry.id, entry.containerExtension) }
-                                        .onSuccess { playing = PlaybackItem(entry.name, it, section) }
+                                        .onSuccess { playing = PlaybackItem(entry.name, it, section, playlistId = chosen?.id) }
                                         .onFailure { error = it.message ?: "Stream-URL konnte nicht erstellt werden." }
                                 }
                             }.focusable().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -554,11 +554,11 @@ private fun FavoritesScreen(repository: FavoritesRepository) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(favorites, key = { it.key }) { item ->
                 Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).clickable { playing = PlaybackItem(item.title, item.streamUrl, item.subtitle) }.focusable()) {
+                    Column(Modifier.weight(1f).clickable { playing = PlaybackItem(item.title, item.streamUrl, item.subtitle, playlistId = item.playlistId) }.focusable()) {
                         Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                         Text(item.subtitle ?: "Gespeicherter Stream", color = Muted, fontSize = 12.sp)
                     }
-                    TextButton(onClick = { playing = PlaybackItem(item.title, item.streamUrl, item.subtitle) }) { Text("Abspielen", color = Cyan) }
+                    TextButton(onClick = { playing = PlaybackItem(item.title, item.streamUrl, item.subtitle, playlistId = item.playlistId) }) { Text("Abspielen", color = Cyan) }
                     TextButton(onClick = { scope.launch { repository.setFavorite(item, false); favorites = repository.all() } }) { Text("Entfernen", color = Color(0xFFFF8585)) }
                 }
             }
@@ -671,10 +671,10 @@ private fun SearchScreen(repository: PlaylistRepository) {
             loading = true; loaded = false; error = null; results = emptyList(); val found = mutableListOf<SearchResult>(); val failures = mutableListOf<String>()
             playlists.forEach { source ->
                 try {
-                    if (source.kind == "M3U") m3u.download(source.endpoint).forEach { found += SearchResult(PlaybackItem(it.title, it.streamUrl, it.group ?: "Live TV"), source) }
+                    if (source.kind == "M3U") m3u.download(source.endpoint).forEach { found += SearchResult(PlaybackItem(it.title, it.streamUrl, it.group ?: "Live TV", playlistId = source.id), source) }
                     else {
-                        xtream.liveStreams(source).forEach { found += SearchResult(PlaybackItem(it.name, XtreamPlaybackUrlBuilder.build(source, XtreamMediaType.LIVE, it.id), "Live TV"), source) }
-                        xtream.vodStreams(source).forEach { found += SearchResult(PlaybackItem(it.name, XtreamPlaybackUrlBuilder.build(source, XtreamMediaType.MOVIE, it.id, it.containerExtension), "Film"), source) }
+                        xtream.liveStreams(source).forEach { found += SearchResult(PlaybackItem(it.name, XtreamPlaybackUrlBuilder.build(source, XtreamMediaType.LIVE, it.id), "Live TV", playlistId = source.id), source) }
+                        xtream.vodStreams(source).forEach { found += SearchResult(PlaybackItem(it.name, XtreamPlaybackUrlBuilder.build(source, XtreamMediaType.MOVIE, it.id, it.containerExtension), "Film", playlistId = source.id), source) }
                         xtream.series(source).forEach { found += SearchResult(PlaybackItem(it.name, "", "Serie"), source, it.id) }
                     }
                 } catch (e: Exception) { failures += source.name + ": " + (e.message ?: "Laden fehlgeschlagen") }
@@ -705,7 +705,7 @@ private fun SearchScreen(repository: PlaylistRepository) {
                 Text(season.name, color = Cyan, fontWeight = FontWeight.Bold)
                 season.episodes.forEach { episode ->
                     val url = runCatching { XtreamPlaybackUrlBuilder.build(series.playlist!!, XtreamMediaType.SERIES_EPISODE, episode.id, episode.containerExtension) }.getOrNull()
-                    TextButton(enabled = url != null, onClick = { url?.let { playing = PlaybackItem(episode.title, it, season.name) } }) { Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title) }
+                    TextButton(enabled = url != null, onClick = { url?.let { playing = PlaybackItem(episode.title, it, season.name, playlistId = chosen?.id) } }) { Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title) }
                 }
             }
         }
