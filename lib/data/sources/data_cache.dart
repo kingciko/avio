@@ -1,25 +1,18 @@
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// Small on-disk cache for playlist data (channel, movie and series lists).
-/// Entries are plain files; their modification time is the "saved at" time.
+/// Encrypted on-device cache for playlist/API data. Provider responses and M3U
+/// bodies may contain token-bearing stream URLs, so cache values are stored
+/// through Android Keystore-backed secure storage rather than plaintext files.
 class DataCache {
   DataCache._();
   static final DataCache instance = DataCache._();
 
-  Directory? _dir;
+  static const _secure = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
+  static const _valuePrefix = 'azeyn_cache_value_';
+  static const _timePrefix = 'azeyn_cache_time_';
 
-  Future<Directory> _directory() async {
-    final existing = _dir;
-    if (existing != null) return existing;
-    final base = await getApplicationSupportDirectory();
-    final dir = Directory('${base.path}/playlist_cache');
-    if (!await dir.exists()) await dir.create(recursive: true);
-    _dir = dir;
-    return dir;
-  }
-
-  /// Stable file name for a cache key (FNV-1a, independent of the Dart runtime).
   static String fileNameFor(String key) {
     var hash = 0x811c9dc5;
     for (final unit in key.codeUnits) {
@@ -29,17 +22,20 @@ class DataCache {
     return '${hash.toRadixString(16).padLeft(8, '0')}_${key.length}.json';
   }
 
-  /// Returns the cached text, or null if missing or older than [maxAge].
-  /// With [maxAge] null the entry never expires.
+  String _valueKey(String key) => '$_valuePrefix${fileNameFor(key)}';
+  String _timeKey(String key) => '$_timePrefix${fileNameFor(key)}';
+
   Future<String?> read(String key, {Duration? maxAge}) async {
     try {
-      final file = File('${(await _directory()).path}/${fileNameFor(key)}');
-      if (!await file.exists()) return null;
+      final time = await _secure.read(key: _timeKey(key));
       if (maxAge != null) {
-        final age = DateTime.now().difference(await file.lastModified());
-        if (age > maxAge) return null;
+        final savedAt = int.tryParse(time ?? '');
+        if (savedAt == null ||
+            DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(savedAt)) > maxAge) {
+          return null;
+        }
       }
-      return await file.readAsString();
+      return await _secure.read(key: _valueKey(key));
     } catch (_) {
       return null;
     }
@@ -47,32 +43,35 @@ class DataCache {
 
   Future<void> write(String key, String text) async {
     try {
-      final file = File('${(await _directory()).path}/${fileNameFor(key)}');
-      await file.writeAsString(text, flush: true);
+      final now = DateTime.now().millisecondsSinceEpoch.toString();
+      await _secure.write(key: _valueKey(key), value: text);
+      await _secure.write(key: _timeKey(key), value: now);
     } catch (_) {
-      // A failed cache write must never break loading.
+      // A failed cache write must never break playlist loading.
     }
   }
 
-  /// Deletes all cached playlist data.
   Future<void> clear() async {
     try {
-      final dir = await _directory();
-      if (await dir.exists()) await dir.delete(recursive: true);
+      final all = await _secure.readAll();
+      for (final key in all.keys) {
+        if (key.startsWith(_valuePrefix) || key.startsWith(_timePrefix)) {
+          await _secure.delete(key: key);
+        }
+      }
     } catch (_) {}
-    _dir = null;
   }
 
-  /// When the newest entry was saved, or null if the cache is empty.
   Future<DateTime?> lastUpdated() async {
     try {
-      final dir = await _directory();
+      final all = await _secure.readAll();
       DateTime? newest;
-      await for (final entity in dir.list()) {
-        if (entity is File) {
-          final modified = await entity.lastModified();
-          if (newest == null || modified.isAfter(newest)) newest = modified;
-        }
+      for (final entry in all.entries) {
+        if (!entry.key.startsWith(_timePrefix)) continue;
+        final ms = int.tryParse(entry.value);
+        if (ms == null) continue;
+        final modified = DateTime.fromMillisecondsSinceEpoch(ms);
+        if (newest == null || modified.isAfter(newest)) newest = modified;
       }
       return newest;
     } catch (_) {
