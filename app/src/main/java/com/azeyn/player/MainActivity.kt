@@ -675,7 +675,7 @@ private fun SearchScreen(repository: PlaylistRepository) {
                     else {
                         xtream.liveStreams(source).forEach { found += SearchResult(PlaybackItem(it.name, XtreamPlaybackUrlBuilder.build(source, XtreamMediaType.LIVE, it.id), "Live TV", playlistId = source.id), source) }
                         xtream.vodStreams(source).forEach { found += SearchResult(PlaybackItem(it.name, XtreamPlaybackUrlBuilder.build(source, XtreamMediaType.MOVIE, it.id, it.containerExtension), "Film", playlistId = source.id), source) }
-                        xtream.series(source).forEach { found += SearchResult(PlaybackItem(it.name, "", "Serie"), source, it.id) }
+                        xtream.series(source).forEach { found += SearchResult(PlaybackItem(it.name, "", "Serie", playlistId = source.id), source, it.id) }
                     }
                 } catch (e: Exception) { failures += source.name + ": " + (e.message ?: "Laden fehlgeschlagen") }
             }
