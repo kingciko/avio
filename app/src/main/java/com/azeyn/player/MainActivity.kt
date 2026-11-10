@@ -278,6 +278,7 @@ private fun AzeynApp() {
     val downloader = remember { M3uDownloadClient() }
     val xtream = remember { XtreamApi() }
     val favoritesRepository = remember(context) { FavoritesRepository(context.applicationContext) }
+    val contentCache = remember(context) { com.azeyn.player.data.ContentCacheRepository(context.applicationContext) }
     var favoriteKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     LaunchedEffect(selectedId) {
         favoriteKeys = runCatching { favoritesRepository.all().map { it.key }.toSet() }.getOrDefault(emptySet())
@@ -301,11 +302,20 @@ private fun AzeynApp() {
         val source = chosen ?: return
         scope.launch {
             loading = true
-            loaded = false
             error = null
+            try {
+                val cached = contentCache.load(source.id, section, if (section == "Live TV" && source.kind == "XTREAM") categoryId else null)
+                if (cached != null) {
+                    if (source.kind == "M3U") m3uEntries = cached.second.map { PlaylistEntry(it.title, it.url, it.logoUrl, it.group, it.tvgId) }
+                    else xtreamEntries = cached.second.map { XtreamStream(it.streamId, it.title, it.logoUrl, it.categoryId, it.streamType, it.extension, it.epgChannelId) }
+                    loaded = true
+                    lastLoadedAt = cached.first
+                }
+            } catch (_: Exception) { }
             try {
                 if (source.kind == "M3U") {
                     m3uEntries = downloader.download(source.endpoint)
+                    contentCache.save(source.id, section, null, m3uEntries.map { com.azeyn.player.data.CachedContent(it.title, it.streamUrl, it.logoUrl, it.group, it.tvgId) })
                 } else {
                     if (section == "Live TV") {
                         categories = xtream.liveCategories(source)
