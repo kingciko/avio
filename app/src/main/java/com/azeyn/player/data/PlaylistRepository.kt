@@ -53,32 +53,42 @@ class PlaylistRepository(
     suspend fun save(config: PlaylistConfig) {
         validate(config)
         val id = config.id.ifBlank { UUID.randomUUID().toString() }
-        val next = all().filterNot { it.id == id } + config.copy(id = id)
-        write(next)
+        val normalized = config.copy(id = id, name = config.name.trim())
+        context.playlistStore.edit { preferences ->
+            val current = JSONArray(preferences[key] ?: "[]")
+            val next = JSONArray()
+            for (index in 0 until current.length()) {
+                val item = current.optJSONObject(index) ?: continue
+                if (item.optString("id") != id) next.put(item)
+            }
+            next.put(toJson(normalized))
+            preferences[key] = next.toString()
+        }
     }
 
     suspend fun remove(id: String) {
-        write(all().filterNot { it.id == id })
-    }
-
-    private suspend fun write(playlists: List<PlaylistConfig>) {
-        val array = JSONArray()
-        playlists.forEach { item ->
-            val json = JSONObject()
-                .put("id", item.id)
-                .put("name", item.name.trim())
-                .put("kind", item.kind)
-                .put("endpoint", if (item.kind == KIND_M3U) secrets.encrypt(item.endpoint) else item.endpoint)
-            item.username?.takeIf(String::isNotBlank)?.let { json.put("username", it) }
-            if (item.kind == KIND_XTREAM) {
-                item.secret?.let { json.put("secret", secrets.encrypt(it)) }
+        context.playlistStore.edit { preferences ->
+            val current = JSONArray(preferences[key] ?: "[]")
+            val next = JSONArray()
+            for (index in 0 until current.length()) {
+                val item = current.optJSONObject(index) ?: continue
+                if (item.optString("id") != id) next.put(item)
             }
-            item.epgUrl?.takeIf(String::isNotBlank)?.let { json.put("epgUrl", secrets.encrypt(it)) }
-            array.put(json)
+            preferences[key] = next.toString()
         }
-        context.playlistStore.edit { preferences -> preferences[key] = array.toString() }
     }
 
+    private fun toJson(item: PlaylistConfig): JSONObject {
+        val json = JSONObject()
+            .put("id", item.id)
+            .put("name", item.name)
+            .put("kind", item.kind)
+            .put("endpoint", if (item.kind == KIND_M3U) secrets.encrypt(item.endpoint) else item.endpoint)
+        item.username?.takeIf(String::isNotBlank)?.let { json.put("username", it) }
+        if (item.kind == KIND_XTREAM) item.secret?.let { json.put("secret", secrets.encrypt(it)) }
+        item.epgUrl?.takeIf(String::isNotBlank)?.let { json.put("epgUrl", secrets.encrypt(it)) }
+        return json
+    }
     private fun validate(config: PlaylistConfig) {
         require(config.name.isNotBlank()) { "Playlist-Name darf nicht leer sein." }
         require(config.kind == KIND_M3U || config.kind == KIND_XTREAM) {
