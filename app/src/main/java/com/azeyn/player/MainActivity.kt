@@ -495,10 +495,15 @@ private fun AzeynApp() {
     LaunchedEffect(item.url) {
         playback.play(item)
         runCatching { history.record(item) }
+        while (true) {
+            kotlinx.coroutines.delay(5000)
+            val position = playback.player.currentPosition
+            if (position > 0L) runCatching { history.updateProgress(item.url, position) }
+        }
     }
     Column(Modifier.fillMaxSize().background(Color.Black).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onBack) { Text("Zurück") }
+            OutlinedButton(onClick = { onBack() }) { Text("Zurück") }
             Spacer(Modifier.width(14.dp))
             Column { Text(item.title, color = Color.White, fontWeight = FontWeight.Bold); item.subtitle?.let { Text(it, color = Muted, fontSize = 12.sp) } }
         }
@@ -709,8 +714,8 @@ private fun PlaybackHistoryScreen() {
         }
         if (entries.isEmpty()) Text("Hier erscheinen deine zuletzt gestarteten Streams.", color = Muted)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(entries) { entry ->
-            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable { playing = PlaybackItem(entry.title, entry.url, entry.subtitle) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(entry.subtitle ?: "Zuletzt gestartet", color = Muted, fontSize = 12.sp) }
+            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable { playing = PlaybackItem(entry.title, entry.url, entry.subtitle, entry.positionMs) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(if (entry.positionMs > 0L) "Fortsetzen · " + (entry.positionMs / 60000L) + " Min. gesehen" else entry.subtitle ?: "Zuletzt gestartet", color = Muted, fontSize = 12.sp) }
                 Text("Abspielen", color = Cyan)
             }
         } }
