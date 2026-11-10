@@ -1,4 +1,3 @@
-import 'dart:convert';
 import '../models/channel.dart';
 
 /// A persistable reference to anything playable (live channel, movie, episode).
