@@ -77,6 +77,7 @@ class PlaylistRepository(
             preferences[key] = next.toString()
         }
         ContentCacheRepository(context).clearPlaylist(id)
+        FavoritesRepository(context).clearPlaylist(id)
     }
 
     private fun toJson(item: PlaylistConfig): JSONObject {
