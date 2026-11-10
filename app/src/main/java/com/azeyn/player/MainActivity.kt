@@ -242,6 +242,8 @@ private fun AzeynApp() {
     var selectedSeries by remember { mutableStateOf<XtreamStream?>(null) }
     var seasons by remember { mutableStateOf<List<com.azeyn.player.data.XtreamSeason>>(emptyList()) }
     var seriesLoading by remember { mutableStateOf(false) }
+    var categories by remember { mutableStateOf<List<com.azeyn.player.data.XtreamCategory>>(emptyList()) }
+    var categoryId by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val mediaPlayback = remember(context) { MediaPlayback(context.applicationContext) }
     DisposableEffect(mediaPlayback) { onDispose { mediaPlayback.release() } }
@@ -268,10 +270,15 @@ private fun AzeynApp() {
                 if (source.kind == "M3U") {
                     m3uEntries = downloader.download(source.endpoint)
                 } else {
-                    xtreamEntries = when (section) {
-                        "Live TV" -> xtream.liveStreams(source)
-                        "Filme" -> xtream.vodStreams(source)
-                        else -> xtream.series(source)
+                    if (section == "Live TV") {
+                        categories = xtream.liveCategories(source)
+                        xtreamEntries = xtream.liveStreams(source, categoryId)
+                    } else {
+                        categories = emptyList()
+                        xtreamEntries = when (section) {
+                            "Filme" -> xtream.vodStreams(source)
+                            else -> xtream.series(source)
+                        }
                     }
                 }
                 loaded = true
@@ -338,6 +345,35 @@ private fun AzeynApp() {
             }
             Button(onClick = { load() }, enabled = chosen != null && !loading, colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
                 Text(if (loading) "Lädt …" else "Inhalte laden")
+            }
+            if (section == "Live TV" && categories.isNotEmpty() && chosen?.kind == "XTREAM") {
+                var categoryExpanded by remember { mutableStateOf(false) }
+                Box(Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { categoryExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(categories.firstOrNull { it.id == categoryId }?.name ?: "Alle Sender")
+                    }
+                    DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
+                        DropdownMenuItem(text = { Text("Alle Sender") }, onClick = {
+                            categoryId = null
+                            categoryExpanded = false
+                            load()
+                        })
+                        categories.forEach { category ->
+                            DropdownMenuItem(text = { Text(category.name) }, onClick = {
+                                categoryId = category.id
+                                categoryExpanded = false
+                                scope.launch {
+                                    loading = true
+                                    error = null
+                                    runCatching { xtream.liveStreams(chosen, category.id) }
+                                        .onSuccess { xtreamEntries = it; loaded = true }
+                                        .onFailure { error = it.message ?: "Sender konnten nicht geladen werden." }
+                                    loading = false
+                                }
+                            })
+                        }
+                    }
+                }
             }
             if (loading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
