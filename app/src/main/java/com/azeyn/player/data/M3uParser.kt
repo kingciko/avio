@@ -22,7 +22,7 @@ object M3uParser {
                 line.startsWith("#EXTINF", ignoreCase = true) -> {
                     attrs = attributePattern.findAll(line)
                         .associate { it.groupValues[1] to it.groupValues[2] }
-                    title = line.substringAfterLast(',').trim()
+                    title = line.substringAfter(',', missingDelimiterValue = "").trim()
                         .ifBlank { attrs["tvg-name"].orEmpty() }
                 }
                 line.startsWith("http://", ignoreCase = true) ||
