@@ -158,9 +158,9 @@ class _NavShellState extends State<NavShell> {
                       skipTraversal: true,
                       onFocusChange: _onRailFocusChange,
                       child: Container(
-                        width: 104,
+                        width: 188,
                         color: Azeyn.surface,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
                         child: Column(
                           children: [
                             for (var i = 0; i < widget.destinations.length; i++)
@@ -225,7 +225,7 @@ class _RailItemState extends State<_RailItem> {
         borderRadius: BorderRadius.circular(Azeyn.radiusButton),
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: 13),
           decoration: BoxDecoration(
             color: widget.selected ? Azeyn.violet.withValues(alpha: 0.22) : null,
             borderRadius: BorderRadius.circular(Azeyn.radiusButton),
@@ -234,12 +234,16 @@ class _RailItemState extends State<_RailItem> {
               width: 2.5,
             ),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          child: Row(
             children: [
-              Icon(widget.dest.icon, color: color),
-              const SizedBox(height: 4),
-              Text(widget.dest.label, style: TextStyle(fontSize: 12, color: color)),
+              const SizedBox(width: 8),
+              Icon(widget.dest.icon, color: color, size: 21),
+              const SizedBox(width: 14),
+              Expanded(child: Text(widget.dest.label,
+                style: TextStyle(fontSize: 14, fontWeight: widget.selected ? FontWeight.w700 : FontWeight.w500, color: color))),
+              if (widget.selected) Container(width: 4, height: 22,
+                decoration: BoxDecoration(color: Azeyn.cyan, borderRadius: BorderRadius.circular(4))),
+              const SizedBox(width: 8),
             ],
           ),
         ),
