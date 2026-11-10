@@ -49,7 +49,6 @@ class MediaPlayback(context:Context) {
                 isBuffering = false
                 playbackStatus = "Fehler"
                 errorMessage = when (error.errorCode) {
-                    androidx.media3.common.PlaybackException.ERROR_CODE_NETWORK_CONNECTION_FAILED,
                     androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> "Netzwerkverbindung fehlgeschlagen. Bitte Verbindung und Playlist prüfen."
                     androidx.media3.common.PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> "Live-Position nicht mehr verfügbar. Bitte erneut laden."
                     else -> error.localizedMessage ?: "Stream konnte nicht wiedergegeben werden."
