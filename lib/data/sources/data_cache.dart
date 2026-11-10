@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Encrypted on-device cache for playlist/API data. Provider responses and M3U
 /// bodies may contain token-bearing stream URLs, so cache values are stored
@@ -12,6 +14,20 @@ class DataCache {
   );
   static const _valuePrefix = 'azeyn_cache_value_';
   static const _timePrefix = 'azeyn_cache_time_';
+  Future<void>? _legacyCleanup;
+
+  Future<void> _removeLegacyPlaintextCache() =>
+      _legacyCleanup ??= _deleteLegacyPlaintextCache();
+
+  Future<void> _deleteLegacyPlaintextCache() async {
+    try {
+      final support = await getApplicationSupportDirectory();
+      final legacy = Directory('${support.path}/playlist_cache');
+      if (await legacy.exists()) await legacy.delete(recursive: true);
+    } catch (_) {
+      // A legacy cleanup failure must not prevent playback or cache access.
+    }
+  }
 
   static String fileNameFor(String key) {
     var hash = 0x811c9dc5;
@@ -27,6 +43,7 @@ class DataCache {
 
   Future<String?> read(String key, {Duration? maxAge}) async {
     try {
+      await _removeLegacyPlaintextCache();
       final time = await _secure.read(key: _timeKey(key));
       if (maxAge != null) {
         final savedAt = int.tryParse(time ?? '');
@@ -43,6 +60,7 @@ class DataCache {
 
   Future<void> write(String key, String text) async {
     try {
+      await _removeLegacyPlaintextCache();
       final now = DateTime.now().millisecondsSinceEpoch.toString();
       await _secure.write(key: _valueKey(key), value: text);
       await _secure.write(key: _timeKey(key), value: now);
@@ -53,6 +71,7 @@ class DataCache {
 
   Future<void> clear() async {
     try {
+      await _removeLegacyPlaintextCache();
       final all = await _secure.readAll();
       for (final key in all.keys) {
         if (key.startsWith(_valuePrefix) || key.startsWith(_timePrefix)) {
@@ -64,6 +83,7 @@ class DataCache {
 
   Future<DateTime?> lastUpdated() async {
     try {
+      await _removeLegacyPlaintextCache();
       final all = await _secure.readAll();
       DateTime? newest;
       for (final entry in all.entries) {
