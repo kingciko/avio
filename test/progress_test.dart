@@ -20,7 +20,7 @@ void main() {
   });
 
   test('library JSON excludes credential-bearing stream URLs', () {
-    final media = MediaRef(
+    const media = MediaRef(
       kind: 'movie',
       id: '42',
       name: 'Test',
