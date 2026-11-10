@@ -65,7 +65,7 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: set.setStartOnBoot,
                   title: const Text('Beim Hochfahren starten (TV)'),
                   subtitle: const Text('Automatischer Start auf TV-Boxen'),
-                  activeColor: Azeyn.cyan,
+                  activeThumbColor: Azeyn.cyan,
                 ),
               ]),
 
