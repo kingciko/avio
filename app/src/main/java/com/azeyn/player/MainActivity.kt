@@ -129,19 +129,21 @@ private fun AzeynApp() {
                 if (!wide && !showAdd) {
                     NavigationBar(containerColor=SurfaceAz) {
                         listOf("Home","Live TV","Filme","Serien","Mehr").forEach { item ->
-                            Box {
-                                NavigationBarItem(selected==item, {
-                                    if (item == "Mehr") moreExpanded = true else selected = item
-                                }, icon={Text(when(item){"Home"->"⌂";"Live TV"->"◉";"Filme"->"▣";"Serien"->"▤";else->"⋯"})}, label={Text(item)})
-                                DropdownMenu(expanded = item == "Mehr" && moreExpanded, onDismissRequest = { moreExpanded = false }) {
-                                    listOf("EPG","Suche","Favoriten","Verlauf","Playlists","Einstellungen").forEach { destination ->
-                                        DropdownMenuItem(text = { Text(destination) }, onClick = {
-                                            selected = destination
-                                            moreExpanded = false
-                                        })
+                            NavigationBarItem(selected==item, {
+                                if (item == "Mehr") moreExpanded = true else selected = item
+                            }, icon={
+                                Box {
+                                    Text(when(item){"Home"->"⌂";"Live TV"->"◉";"Filme"->"▣";"Serien"->"▤";else->"⋯"})
+                                    DropdownMenu(expanded = item == "Mehr" && moreExpanded, onDismissRequest = { moreExpanded = false }) {
+                                        listOf("EPG","Suche","Favoriten","Verlauf","Playlists","Einstellungen").forEach { destination ->
+                                            DropdownMenuItem(text = { Text(destination) }, onClick = {
+                                                selected = destination
+                                                moreExpanded = false
+                                            })
+                                        }
                                     }
                                 }
-                            }
+                            }, label={Text(item)})
                         }
                     }
                 }
@@ -670,7 +672,7 @@ private fun SearchScreen(repository: PlaylistRepository) {
     DisposableEffect(playback) { onDispose { playback.release() } }
     val scope = rememberCoroutineScope(); val m3u = remember { M3uDownloadClient() }; val xtream = remember { XtreamApi() }
     LaunchedEffect(Unit) { runCatching { repository.all() }.onSuccess { playlists = it }.onFailure { error = it.message ?: "Playlists konnten nicht geladen werden." } }
-    val filtered = results.filter { it.item.title.contains(query.trim(), ignoreCase = true) || it.item.subtitle.contains(query.trim(), ignoreCase = true) }
+    val filtered = results.filter { it.item.title.contains(query.trim(), ignoreCase = true) || it.item.subtitle.orEmpty().contains(query.trim(), ignoreCase = true) }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("SUCHEN", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
         Text("Inhalte finden", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
@@ -701,7 +703,7 @@ private fun SearchScreen(repository: PlaylistRepository) {
                     scope.launch { runCatching { xtream.seriesDetails(result.playlist!!, result.seriesId) }.onSuccess { seasons = it }.onFailure { error = it.message ?: "Seriendetails konnten nicht geladen werden." }; seriesLoading = false }
                 } else playing = result.item
             }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text(result.item.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(result.item.subtitle, color = Muted, fontSize = 12.sp) }
+                Column(Modifier.weight(1f)) { Text(result.item.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(result.item.subtitle.orEmpty(), color = Muted, fontSize = 12.sp) }
                 Text(if (result.seriesId == null) "Abspielen" else "Staffeln", color = Cyan)
             }
         } }
