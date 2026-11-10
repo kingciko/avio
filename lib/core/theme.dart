@@ -39,7 +39,7 @@ ThemeData buildTheme() {
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Azeyn.surface,
       indicatorColor: Azeyn.violet.withValues(alpha: 0.22),
-      labelTextStyle: WidgetStatePropertyAll(
+      labelTextStyle: const WidgetStatePropertyAll(
         TextStyle(fontSize: 11, color: Azeyn.textSecondary),
       ),
       iconTheme: WidgetStateProperty.resolveWith((states) =>
