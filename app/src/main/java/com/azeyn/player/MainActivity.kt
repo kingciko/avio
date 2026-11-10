@@ -492,6 +492,7 @@ private fun AzeynApp() {
 @Composable private fun PlaybackScreen(item: PlaybackItem, playback: MediaPlayback, onBack: () -> Unit) {
     val context = LocalContext.current
     val history = remember(context) { com.azeyn.player.data.PlaybackHistoryRepository(context.applicationContext) }
+    val playbackScope = rememberCoroutineScope()
     LaunchedEffect(item.url) {
         playback.play(item)
         runCatching { history.record(item) }
@@ -504,7 +505,7 @@ private fun AzeynApp() {
     }
     Column(Modifier.fillMaxSize().background(Color.Black).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { kotlinx.coroutines.runBlocking { runCatching { history.updateProgress(item.url, playback.player.currentPosition) } }; onBack() }) { Text("Zurück") }
+            OutlinedButton(onClick = { playbackScope.launch { runCatching { history.updateProgress(item.url, playback.player.currentPosition) }; onBack() } }) { Text("Zurück") }
             Spacer(Modifier.width(14.dp))
             Column { Text(item.title, color = Color.White, fontWeight = FontWeight.Bold); item.subtitle?.let { Text(it, color = Muted, fontSize = 12.sp) } }
         }
