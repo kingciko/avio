@@ -23,17 +23,36 @@ class ContentCacheRepository(private val context: Context, private val secrets: 
     }
 
     suspend fun load(playlistId: String, section: String, categoryId: String?): Pair<Long, List<CachedContent>>? {
+        cleanupExpired()
         val raw = context.contentCacheStore.data.first()[key(playlistId, section, categoryId)] ?: return null
         return runCatching {
             val root = JSONObject(raw)
+            val savedAt = root.optLong("savedAt")
+            if (savedAt <= 0L || System.currentTimeMillis() - savedAt > CACHE_TTL_MS) return null
             val array = root.getJSONArray("entries")
             val entries = (0 until array.length()).mapNotNull { index ->
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 CachedContent(item.optString("title"), item.optString("url").takeIf(String::isNotBlank)?.let { runCatching { secrets.decrypt(it) }.getOrDefault(it) }.orEmpty(), item.optString("logo").takeIf(String::isNotBlank), item.optString("group").takeIf(String::isNotBlank), item.optString("tvgId").takeIf(String::isNotBlank), item.optLong("streamId", -1L), item.optString("categoryId").takeIf(String::isNotBlank), item.optString("streamType").takeIf(String::isNotBlank), item.optString("extension").takeIf(String::isNotBlank), item.optString("epgChannelId").takeIf(String::isNotBlank))
             }
-            root.optLong("savedAt") to entries
+            savedAt to entries
         }.getOrNull()
     }
 
-    suspend fun stats(): Pair<Int, Long> {\n        val values = context.contentCacheStore.data.first().asMap().filterKeys { it.name.startsWith("cache_") }.values\n        return values.size to values.sumOf { it.length.toLong() * 2L }\n    }\n\n    suspend fun clearAll() { context.contentCacheStore.edit { prefs -> prefs.asMap().keys.filter { it.name.startsWith("cache_") }.forEach { prefs.remove(it) } } }\n\n    suspend fun clear(playlistId: String, section: String, categoryId: String?) { context.contentCacheStore.edit { it.remove(key(playlistId, section, categoryId)) } }
+    suspend fun stats(): Pair<Int, Long> {
+        cleanupExpired()
+        val values = context.contentCacheStore.data.first().asMap().filterKeys { it.name.startsWith("cache_") }.values
+        return values.size to values.sumOf { it.length.toLong() * 2L }
+    }
+
+    suspend fun cleanupExpired() {
+        val snapshot = context.contentCacheStore.data.first().asMap()
+        val expired = snapshot.filterKeys { it.name.startsWith("cache_") }.filterValues { raw ->
+            runCatching { val savedAt = JSONObject(raw).optLong("savedAt"); savedAt <= 0L || System.currentTimeMillis() - savedAt > CACHE_TTL_MS }.getOrDefault(true)
+        }.keys
+        if (expired.isNotEmpty()) context.contentCacheStore.edit { prefs -> expired.forEach { prefs.remove(it) } }
+    }
+
+    suspend fun clearAll() { context.contentCacheStore.edit { prefs -> prefs.asMap().keys.filter { it.name.startsWith("cache_") }.forEach { prefs.remove(it) } } }
+
+    suspend fun clear(playlistId: String, section: String, categoryId: String?) { context.contentCacheStore.edit { it.remove(key(playlistId, section, categoryId)) } }
 }
