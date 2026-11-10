@@ -104,6 +104,7 @@ private fun AzeynApp() {
                     selected == "Home" -> HomeScreen(repository=repository, onOpen={selected=it}, onAdd={showAdd=true})
                     selected == "Favoriten" -> FavoritesScreen(repository = FavoritesRepository(context.applicationContext))
                     selected == "Verlauf" -> PlaybackHistoryScreen()
+                    selected == "Einstellungen" -> SettingsScreen()
                     selected == "EPG" -> EpgScreen(repository)
                     selected == "Playlists" -> PlaylistListScreen(
                         repository = repository,
@@ -714,6 +715,36 @@ private fun PlaybackHistoryScreen() {
                 Text("Abspielen", color = Cyan)
             }
         } }
+    }
+}
+@Composable private fun SettingsScreen() {
+    val context = LocalContext.current
+    val history = remember(context) { com.azeyn.player.data.PlaybackHistoryRepository(context.applicationContext) }
+    val scope = rememberCoroutineScope()
+    var message by remember { mutableStateOf<String?>(null) }
+    var historyCount by remember { mutableIntStateOf(0) }
+    var version by remember { mutableStateOf("Unbekannt") }
+    LaunchedEffect(Unit) {
+        historyCount = runCatching { history.all().size }.getOrDefault(0)
+        version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Unbekannt" }.getOrDefault("Unbekannt")
+    }
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement=Arrangement.spacedBy(18.dp)) {
+        Text("EINSTELLUNGEN",color=Cyan,fontSize=12.sp,letterSpacing=2.sp)
+        Text("App-Informationen",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
+        Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(14.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("AZEYN Player",color=Color.White,fontWeight=FontWeight.SemiBold);Text("v$version",color=Muted)}
+            Text("Android TV · Google TV · Android",color=Muted,fontSize=13.sp)
+            Text("Inhalte und Playlists werden vom Nutzer bereitgestellt.",color=Muted,fontSize=13.sp)
+        }
+        Text("DATENVERWALTUNG",color=Muted,fontSize=11.sp,letterSpacing=2.sp)
+        Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(14.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text("Wiedergabeverlauf",color=Color.White,fontWeight=FontWeight.SemiBold)
+            Text("$historyCount gespeicherte Einträge. Wiedergabeadressen werden lokal verschlüsselt gespeichert.",color=Muted,fontSize=13.sp)
+            Button(onClick={scope.launch { runCatching { history.clear(); historyCount=0; message="Wiedergabeverlauf gelöscht." }.onFailure { message=it.message ?: "Löschen fehlgeschlagen." } }},enabled=historyCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Verlauf löschen")}
+        }
+        Text("DATENSCHUTZ",color=Muted,fontSize=11.sp,letterSpacing=2.sp)
+        Text("AZEYN Player stellt keine TV-Sender, Filme oder Serien bereit. Verbindungsdaten deiner eigenen Playlists werden lokal auf diesem Gerät gespeichert.",color=Muted,fontSize=13.sp)
+        message?.let { Text(it,color=Cyan) }
     }
 }
 @Composable private fun PlaceholderScreen(title:String) {
