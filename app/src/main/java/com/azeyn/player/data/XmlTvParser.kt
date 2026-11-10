@@ -30,6 +30,9 @@ data class XmlTvGuide(
 
 /** Streaming XMLTV parser; consumes the supplied stream and does not retain raw XML. */
 object XmlTvParser {
+    private const val MAX_CHANNELS = 20_000
+    private const val MAX_PROGRAMMES = 100_000
+
     fun parse(input: InputStream): XmlTvGuide {
         val parser = Xml.newPullParser()
         parser.setInput(input, null)
@@ -40,8 +43,14 @@ object XmlTvParser {
         while (event != XmlPullParser.END_DOCUMENT) {
             if (event == XmlPullParser.START_TAG) {
                 when (parser.name) {
-                    "channel" -> parseChannel(parser)?.let(channels::add)
-                    "programme" -> parseProgramme(parser)?.let(programmes::add)
+                    "channel" -> parseChannel(parser)?.let {
+                        if (channels.size >= MAX_CHANNELS) throw IllegalArgumentException("Die EPG-Datei enthält zu viele Sender.")
+                        channels.add(it)
+                    }
+                    "programme" -> parseProgramme(parser)?.let {
+                        if (programmes.size >= MAX_PROGRAMMES) throw IllegalArgumentException("Die EPG-Datei enthält zu viele Sendungen.")
+                        programmes.add(it)
+                    }
                 }
             }
             event = parser.next()
@@ -50,7 +59,10 @@ object XmlTvParser {
     }
 
     private fun parseChannel(parser: XmlPullParser): EpgChannel? {
-        val id = parser.getAttributeValue(null, "id")?.takeIf(String::isNotBlank) ?: return null
+        val id = parser.getAttributeValue(null, "id")?.takeIf(String::isNotBlank) ?: run {
+            skipElement(parser)
+            return null
+        }
         var name = id
         var icon: String? = null
         val depth = parser.depth
@@ -68,9 +80,13 @@ object XmlTvParser {
     }
 
     private fun parseProgramme(parser: XmlPullParser): EpgProgramme? {
-        val channelId = parser.getAttributeValue(null, "channel")?.takeIf(String::isNotBlank) ?: return null
-        val start = parseXmlTvDate(parser.getAttributeValue(null, "start")) ?: return null
-        val end = parseXmlTvDate(parser.getAttributeValue(null, "stop")) ?: return null
+        val channelId = parser.getAttributeValue(null, "channel")?.takeIf(String::isNotBlank)
+        val start = parseXmlTvDate(parser.getAttributeValue(null, "start"))
+        val end = parseXmlTvDate(parser.getAttributeValue(null, "stop"))
+        if (channelId == null || start == null || end == null) {
+            skipElement(parser)
+            return null
+        }
         var title = ""
         var description: String? = null
         var category: String? = null
@@ -88,6 +104,15 @@ object XmlTvParser {
         }
         if (title.isBlank() || !end.after(start)) return null
         return EpgProgramme(channelId, title, description, category, start, end)
+    }
+
+    private fun skipElement(parser: XmlPullParser) {
+        val depth = parser.depth
+        var event = parser.next()
+        while (!(event == XmlPullParser.END_TAG && parser.depth == depth)) {
+            if (event == XmlPullParser.END_DOCUMENT) return
+            event = parser.next()
+        }
     }
 
     private fun parseXmlTvDate(value: String?): Date? {
