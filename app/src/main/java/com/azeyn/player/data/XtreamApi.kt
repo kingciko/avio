@@ -127,7 +127,7 @@ class XtreamApi(
 
     private fun streamFromJson(item: JSONObject): XtreamStream? {
         val id = item.optLong("stream_id", item.optLong("series_id", -1L))
-        if (id < 0) return null
+        if (id <= 0) return null
         return XtreamStream(
             id = id,
             name = item.optString("name", "Unbenannt"),
