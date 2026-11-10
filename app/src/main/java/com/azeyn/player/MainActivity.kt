@@ -619,6 +619,9 @@ private fun SearchScreen(repository: PlaylistRepository) {
     var selectedSeries by remember { mutableStateOf<SearchResult?>(null) }
     var seasons by remember { mutableStateOf<List<com.azeyn.player.data.XtreamSeason>>(emptyList()) }
     var seriesLoading by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val playback = remember(context) { MediaPlayback(context.applicationContext) }
+    DisposableEffect(playback) { onDispose { playback.release() } }
     val scope = rememberCoroutineScope(); val m3u = remember { M3uDownloadClient() }; val xtream = remember { XtreamApi() }
     LaunchedEffect(Unit) { runCatching { repository.all() }.onSuccess { playlists = it }.onFailure { error = it.message ?: "Playlists konnten nicht geladen werden." } }
     val filtered = results.filter { it.item.title.contains(query.trim(), ignoreCase = true) || it.item.subtitle.contains(query.trim(), ignoreCase = true) }
@@ -669,7 +672,7 @@ private fun SearchScreen(repository: PlaylistRepository) {
             }
         }
     }
-    playing?.let { PlaybackScreen(item = it, onClose = { playing = null }) }
+    playing?.let { PlaybackScreen(item = it, playback = playback, onBack = { playing = null }) }
 }
 @Composable private fun PlaceholderScreen(title:String) {
     Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center) {
