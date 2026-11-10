@@ -505,6 +505,7 @@ private fun AzeynApp() {
 @Composable private fun PlaybackScreen(item: PlaybackItem, playback: MediaPlayback, onBack: () -> Unit) {
     val context = LocalContext.current
     val history = remember(context) { com.azeyn.player.data.PlaybackHistoryRepository(context.applicationContext) }
+    val cache = remember(context) { com.azeyn.player.data.ContentCacheRepository(context.applicationContext) }
     val playbackScope = rememberCoroutineScope()
     LaunchedEffect(item.url) {
         playback.play(item)
@@ -743,9 +744,12 @@ private fun PlaybackHistoryScreen() {
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     var historyCount by remember { mutableIntStateOf(0) }
+    var cacheCount by remember { mutableIntStateOf(0) }
+    var cacheBytes by remember { mutableStateOf(0L) }
     var version by remember { mutableStateOf("Unbekannt") }
     LaunchedEffect(Unit) {
         historyCount = runCatching { history.all().size }.getOrDefault(0)
+        runCatching { cache.stats() }.onSuccess { cacheCount = it.first; cacheBytes = it.second }
         version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Unbekannt" }.getOrDefault("Unbekannt")
     }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement=Arrangement.spacedBy(18.dp)) {
@@ -761,6 +765,12 @@ private fun PlaybackHistoryScreen() {
             Text("Wiedergabeverlauf",color=Color.White,fontWeight=FontWeight.SemiBold)
             Text("$historyCount gespeicherte Einträge. Wiedergabeadressen werden lokal verschlüsselt gespeichert.",color=Muted,fontSize=13.sp)
             Button(onClick={scope.launch { runCatching { history.clear(); historyCount=0; message="Wiedergabeverlauf gelöscht." }.onFailure { message=it.message ?: "Löschen fehlgeschlagen." } }},enabled=historyCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Verlauf löschen")}
+        }
+        Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(14.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text("Inhaltscache",color=Color.White,fontWeight=FontWeight.SemiBold)
+            Text("$cacheCount gespeicherte Kataloge · ca. ${cacheBytes / 1024L} KB",color=Muted,fontSize=13.sp)
+            Text("Der Cache beschleunigt den Einstieg. Beim Aktualisieren werden die Inhalte erneut vom Playlist-Anbieter geladen.",color=Muted,fontSize=12.sp)
+            Button(onClick={scope.launch { runCatching { cache.clearAll(); cacheCount=0; cacheBytes=0L; message="Inhaltscache gelöscht." }.onFailure { message=it.message ?: "Cache konnte nicht gelöscht werden." } }},enabled=cacheCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Inhaltscache löschen")}
         }
         Text("DATENSCHUTZ",color=Muted,fontSize=11.sp,letterSpacing=2.sp)
         Text("AZEYN Player stellt keine TV-Sender, Filme oder Serien bereit. Verbindungsdaten deiner eigenen Playlists werden lokal auf diesem Gerät gespeichert.",color=Muted,fontSize=13.sp)
