@@ -19,7 +19,7 @@ class PlaybackHistoryRepository(private val context: Context, private val secret
 
     suspend fun all(): List<PlaybackHistoryItem> {
         val raw = context.playbackHistoryStore.data.first()[key] ?: return emptyList()
-        val array = JSONArray(raw)
+        val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
         return (0 until array.length()).mapNotNull { index ->
             val item = array.optJSONObject(index) ?: return@mapNotNull null
             runCatching {
@@ -31,7 +31,7 @@ class PlaybackHistoryRepository(private val context: Context, private val secret
     suspend fun record(item: PlaybackItem) {
         require(item.title.isNotBlank() && item.url.startsWith("http", ignoreCase = true))
         context.playbackHistoryStore.edit { prefs ->
-            val old = JSONArray(prefs[key] ?: "[]")
+            val old = runCatching { JSONArray(prefs[key] ?: "[]") }.getOrDefault(JSONArray())
             val next = JSONArray()
             for (index in 0 until old.length()) {
                 val entry = old.optJSONObject(index) ?: continue
@@ -50,7 +50,7 @@ class PlaybackHistoryRepository(private val context: Context, private val secret
     suspend fun updateProgress(url: String, positionMs: Long) {
         if (url.isBlank()) return
         context.playbackHistoryStore.edit { prefs ->
-            val current = JSONArray(prefs[key] ?: "[]")
+            val current = runCatching { JSONArray(prefs[key] ?: "[]") }.getOrDefault(JSONArray())
             val next = JSONArray()
             for (index in 0 until current.length()) {
                 val entry = current.optJSONObject(index) ?: continue
@@ -66,7 +66,7 @@ class PlaybackHistoryRepository(private val context: Context, private val secret
 
     suspend fun clearPlaylist(playlistId: String) {
         context.playbackHistoryStore.edit { prefs ->
-            val current = JSONArray(prefs[key] ?: "[]")
+            val current = runCatching { JSONArray(prefs[key] ?: "[]") }.getOrDefault(JSONArray())
             val next = JSONArray()
             for (index in 0 until current.length()) {
                 val item = current.optJSONObject(index) ?: continue
