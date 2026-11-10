@@ -770,7 +770,7 @@ private fun PlaybackHistoryScreen() {
         Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(14.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text("Inhaltscache",color=Color.White,fontWeight=FontWeight.SemiBold)
             Text("$cacheCount gespeicherte Kataloge · ca. ${cacheBytes / 1024L} KB",color=Muted,fontSize=13.sp)
-            Text("Der Cache beschleunigt den Einstieg. Beim Aktualisieren werden die Inhalte erneut vom Playlist-Anbieter geladen.",color=Muted,fontSize=12.sp)
+            Text("Der Cache beschleunigt den Einstieg. Nach 24 Stunden werden alte Kataloge automatisch entfernt. Beim Aktualisieren werden die Inhalte erneut vom Playlist-Anbieter geladen.",color=Muted,fontSize=12.sp)
             Button(onClick={scope.launch { runCatching { cache.clearAll(); cacheCount=0; cacheBytes=0L; message="Inhaltscache gelöscht." }.onFailure { message=it.message ?: "Cache konnte nicht gelöscht werden." } }},enabled=cacheCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Inhaltscache löschen")}
         }
         Text("DATENSCHUTZ",color=Muted,fontSize=11.sp,letterSpacing=2.sp)
