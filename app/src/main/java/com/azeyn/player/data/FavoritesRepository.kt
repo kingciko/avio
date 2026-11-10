@@ -2,25 +2,64 @@ package com.azeyn.player.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.azeyn.player.security.SecretStore
 import kotlinx.coroutines.flow.first
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Context.favoritesStore by preferencesDataStore(name = "azeyn_favorites")
 
-class FavoritesRepository(private val context: Context) {
-    private val key = stringSetPreferencesKey("favorite_stream_keys")
+data class FavoriteItem(
+    val key: String,
+    val playlistId: String,
+    val title: String,
+    val subtitle: String?,
+    val streamUrl: String
+)
 
-    suspend fun all(): Set<String> = context.favoritesStore.data.first()[key] ?: emptySet()
+class FavoritesRepository(
+    private val context: Context,
+    private val secrets: SecretStore = SecretStore()
+) {
+    private val key = stringPreferencesKey("favorite_items_v2")
 
-    suspend fun contains(keyValue: String): Boolean = keyValue in all()
+    suspend fun all(): List<FavoriteItem> {
+        val raw = context.favoritesStore.data.first()[key] ?: return emptyList()
+        val array = JSONArray(raw)
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            runCatching {
+                FavoriteItem(
+                    key = item.getString("key"),
+                    playlistId = item.getString("playlistId"),
+                    title = item.getString("title"),
+                    subtitle = item.optString("subtitle").takeIf(String::isNotBlank),
+                    streamUrl = secrets.decrypt(item.getString("url"))
+                )
+            }.getOrNull()
+        }
+    }
 
-    suspend fun setFavorite(keyValue: String, favorite: Boolean) {
-        require(keyValue.isNotBlank())
+    suspend fun setFavorite(item: FavoriteItem, favorite: Boolean) {
+        require(item.key.isNotBlank() && item.title.isNotBlank())
         context.favoritesStore.edit { prefs ->
-            val current = prefs[key].orEmpty().toMutableSet()
-            if (favorite) current.add(keyValue) else current.remove(keyValue)
-            prefs[key] = current
+            val current = JSONArray(prefs[key] ?: "[]")
+            val next = JSONArray()
+            for (index in 0 until current.length()) {
+                val old = current.optJSONObject(index) ?: continue
+                if (old.optString("key") != item.key) next.put(old)
+            }
+            if (favorite) {
+                next.put(JSONObject()
+                    .put("key", item.key)
+                    .put("playlistId", item.playlistId)
+                    .put("title", item.title)
+                    .put("subtitle", item.subtitle)
+                    .put("url", secrets.encrypt(item.streamUrl)))
+            }
+            prefs[key] = next.toString()
         }
     }
 
