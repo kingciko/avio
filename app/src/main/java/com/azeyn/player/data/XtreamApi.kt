@@ -18,7 +18,8 @@ data class XtreamStream(
     val streamIcon: String?,
     val categoryId: String?,
     val streamType: String?,
-    val containerExtension: String? = null
+    val containerExtension: String? = null,
+    val epgChannelId: String? = null
 )
 
 class XtreamApi(
@@ -133,7 +134,8 @@ class XtreamApi(
             streamIcon = item.optString("stream_icon").takeIf(String::isNotBlank),
             categoryId = item.optString("category_id").takeIf(String::isNotBlank),
             streamType = item.optString("stream_type").takeIf(String::isNotBlank),
-            containerExtension = item.optString("container_extension").takeIf(String::isNotBlank)
+            containerExtension = item.optString("container_extension").takeIf(String::isNotBlank),
+            epgChannelId = item.optString("epg_channel_id").takeIf(String::isNotBlank)
         )
     }
 }
