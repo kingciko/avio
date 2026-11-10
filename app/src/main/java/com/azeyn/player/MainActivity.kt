@@ -498,12 +498,13 @@ private fun AzeynApp() {
         while (true) {
             kotlinx.coroutines.delay(5000)
             val position = playback.player.currentPosition
-            if (position > 0L) runCatching { history.updateProgress(item.url, position) }
+            if (playback.player.playbackState == androidx.media3.common.Player.STATE_ENDED) runCatching { history.clearProgress(item.url) }
+            else if (position > 0L) runCatching { history.updateProgress(item.url, position) }
         }
     }
     Column(Modifier.fillMaxSize().background(Color.Black).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { onBack() }) { Text("Zurück") }
+            OutlinedButton(onClick = { kotlinx.coroutines.runBlocking { runCatching { history.updateProgress(item.url, playback.player.currentPosition) } }; onBack() }) { Text("Zurück") }
             Spacer(Modifier.width(14.dp))
             Column { Text(item.title, color = Color.White, fontWeight = FontWeight.Bold); item.subtitle?.let { Text(it, color = Muted, fontSize = 12.sp) } }
         }
