@@ -19,7 +19,8 @@ data class PlaylistConfig(
     val kind: String,
     val endpoint: String,
     val username: String? = null,
-    val secret: String? = null
+    val secret: String? = null,
+    val epgUrl: String? = null
 )
 
 class PlaylistRepository(
@@ -43,7 +44,8 @@ class PlaylistRepository(
                 kind = kind,
                 endpoint = endpoint,
                 username = item.stringOrNull("username"),
-                secret = storedSecret?.let(secrets::decrypt)
+                secret = storedSecret?.let(secrets::decrypt),
+                epgUrl = item.stringOrNull("epgUrl")?.let(secrets::decrypt)
             )
         }
     }
@@ -71,6 +73,7 @@ class PlaylistRepository(
             if (item.kind == KIND_XTREAM) {
                 item.secret?.let { json.put("secret", secrets.encrypt(it)) }
             }
+            item.epgUrl?.takeIf(String::isNotBlank)?.let { json.put("epgUrl", secrets.encrypt(it)) }
             array.put(json)
         }
         context.playlistStore.edit { preferences -> preferences[key] = array.toString() }
@@ -84,6 +87,12 @@ class PlaylistRepository(
         val parsed = runCatching { config.endpoint.trim().toHttpUrl() }.getOrNull()
         require(parsed != null && (parsed.scheme == "https" || parsed.scheme == "http")) {
             "Bitte eine gültige HTTP- oder HTTPS-Adresse eingeben."
+        }
+        config.epgUrl?.takeIf(String::isNotBlank)?.let { value ->
+            val epg = runCatching { value.trim().toHttpUrl() }.getOrNull()
+            require(epg != null && (epg.scheme == "https" || epg.scheme == "http")) {
+                "Die optionale EPG-Adresse muss eine gültige HTTP- oder HTTPS-URL sein."
+            }
         }
         if (config.kind == KIND_XTREAM) {
             require(!config.username.isNullOrBlank()) { "Xtream-Benutzername fehlt." }
