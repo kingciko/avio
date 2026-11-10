@@ -22,8 +22,10 @@ class PlaybackHistoryRepository(private val context: Context, private val secret
         val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
         return (0 until array.length()).mapNotNull { index ->
             val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val encryptedUrl = runCatching { item.getString("url") }.getOrNull() ?: return@mapNotNull null
+            val url = secrets.decrypt(encryptedUrl)
             runCatching {
-                PlaybackHistoryItem(item.getString("title"), item.optString("subtitle").takeIf(String::isNotBlank), secrets.decrypt(item.getString("url")), item.getLong("lastPlayed"), item.optLong("positionMs", 0L), item.optString("playlistId").takeIf(String::isNotBlank))
+                PlaybackHistoryItem(item.getString("title"), item.optString("subtitle").takeIf(String::isNotBlank), url, item.getLong("lastPlayed"), item.optLong("positionMs", 0L), item.optString("playlistId").takeIf(String::isNotBlank))
             }.getOrNull()
         }.sortedByDescending { it.lastPlayed }
     }
