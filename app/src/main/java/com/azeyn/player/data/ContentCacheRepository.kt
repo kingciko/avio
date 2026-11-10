@@ -37,7 +37,7 @@ class ContentCacheRepository(private val context: Context, private val secrets: 
                 CachedContent(item.optString("title"), decryptedUrl, item.optString("logo").takeIf(String::isNotBlank), item.optString("group").takeIf(String::isNotBlank), item.optString("tvgId").takeIf(String::isNotBlank), item.optLong("streamId", -1L), item.optString("categoryId").takeIf(String::isNotBlank), item.optString("streamType").takeIf(String::isNotBlank), item.optString("extension").takeIf(String::isNotBlank), item.optString("epgChannelId").takeIf(String::isNotBlank))
             }.getOrNull()
         }
-        savedAt to entries
+        return savedAt to entries
     }
 
     suspend fun stats(): Pair<Int, Long> {
