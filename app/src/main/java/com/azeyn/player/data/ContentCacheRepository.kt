@@ -52,6 +52,7 @@ class ContentCacheRepository(private val context: Context, private val secrets: 
             runCatching { val text = raw as? String ?: return@runCatching true; val savedAt = JSONObject(text).optLong("savedAt"); savedAt <= 0L || System.currentTimeMillis() - savedAt > CACHE_TTL_MS }.getOrDefault(true)
         }.keys
         if (expired.isNotEmpty()) context.contentCacheStore.edit { prefs -> expired.forEach { prefs.remove(it) } }
+        return Unit
     }
 
     suspend fun clearAll() { context.contentCacheStore.edit { prefs -> prefs.asMap().keys.filter { it.name.startsWith("cache_") }.forEach { prefs.remove(it) } } }
