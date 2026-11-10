@@ -1,39 +1,32 @@
 # AZEYN PLAYER
 
-**VIDEO PLAYER · IPTV · VOD**
-
-Native Android player for Android TV, Google TV, Android phones and tablets. AZEYN plays playlists supplied by the user; it does not provide channels, movies, series or streaming access.
+Native Android IPTV/VOD player for Android TV, Google TV, Fire TV, phones and tablets. The app plays user-provided playlists only; it does not provide channels or media content.
 
 ## Product decisions
-- Hybrid home: Live TV, Movies and Series have equal priority.
-- One shared profile; no profile switching.
-- Playlist sources: Xtream Codes and M3U URL.
-- License plans: Monthly, Annual and Lifetime.
-- Purchases and license management happen only on the AZEYN website. No in-app billing.
-- Premium dark design: #080B14, #111827, cyan #00D4FF and violet #7A00FF.
+- Hybrid home: Live TV, Movies and Series equally prominent.
+- One shared profile.
+- Playlist formats: Xtream Codes and M3U URL.
+- Monthly, Annual and Lifetime licenses are purchased and managed on the AZEYN website only; no in-app purchases.
+- Premium dark palette: #080B14, #111827, cyan #00D4FF, violet #7A00FF.
 
-## Native stack
-Kotlin, Jetpack Compose, Android Media3/ExoPlayer, OkHttp, Android Keystore and Gradle.
+## Technology
+Kotlin, Jetpack Compose, Android Media3/ExoPlayer, OkHttp, DataStore Preferences and Android Keystore AES-GCM.
 
-## Source layout
-- `app/src/main/java/com/azeyn/player`: native Android application.
-- `data/M3uParser.kt`: M3U parser.
-- `security/SecretStore.kt`: Android Keystore AES-GCM secret encryption.
+## Build milestone
+The development branch does not trigger builds for every commit. A build is intentionally deferred until core app flows are implemented and ready for device validation. When ready, run the GitHub Actions workflow manually or merge only after explicit approval.
 
-## Build
-Requires JDK 17 and Android SDK 36.
+## Current implementation
+- Native Android app shell with TV navigation rail and mobile bottom navigation.
+- Xtream and M3U playlist configuration with encrypted credentials.
+- M3U parser and bounded playlist download.
+- Xtream category/content API and playback URL construction.
+- XMLTV parser and bounded EPG download foundation.
+- Media3 playback screen foundation.
+- Local favorites persistence foundation.
 
-```bash
-gradle :app:assembleDebug
-gradle :app:testDebugUnitTest
-```
-
-GitHub Actions builds a debug APK on development branch pushes.
-
-## Roadmap
-1. Complete responsive TV/mobile navigation and design system.
-2. Persist playlist definitions and encrypted credentials; finish Xtream/M3U sync.
-3. Live TV, EPG, VOD catalogues, favorites and continue watching.
-4. Media3 playback, audio/subtitle selection, resume and picture-in-picture.
-5. Website license activation, device limits and offline grace policy.
-6. Automated tests and real-device validation.
+## Remaining before first usable APK
+- Wire EPG and series seasons/episodes into the UI.
+- Add favorites and global search screens.
+- Complete remote-control focus and navigation behavior.
+- Add playback recovery, error states and real-device verification.
+- Run full build and automated tests at the usable-app milestone.

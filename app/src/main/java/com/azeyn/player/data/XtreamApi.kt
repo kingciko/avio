@@ -59,6 +59,30 @@ class XtreamApi(
     suspend fun series(playlist: PlaylistConfig, categoryId: String? = null): List<XtreamStream> =
         requestArray(playlist, "get_series", categoryId).mapNotNull(::streamFromJson)
 
+    suspend fun seriesDetails(playlist: PlaylistConfig, seriesId: Long): List<XtreamSeason> {
+        require(seriesId > 0) { "Ungültige Serien-ID." }
+        val response = JSONObject(execute(buildUrl(playlist, "get_series_info", null, seriesId)))
+        val episodeGroups = response.optJSONObject("episodes") ?: JSONObject()
+        val seasons = mutableListOf<XtreamSeason>()
+        val iterator = episodeGroups.keys()
+        while (iterator.hasNext()) {
+            val seasonKey = iterator.next()
+            val seasonNumber = seasonKey.toIntOrNull() ?: continue
+            val array = episodeGroups.optJSONArray(seasonKey) ?: continue
+            val parsed = (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optLong("id", -1L)
+                if (id <= 0) return@mapNotNull null
+                XtreamEpisode(id, item.optString("title", item.optString("name", "Episode")),
+                    item.optString("container_extension").takeIf(String::isNotBlank),
+                    item.optInt("season", seasonNumber).takeIf { it > 0 },
+                    item.optInt("episode_num", -1).takeIf { it > 0 })
+            }
+            seasons += XtreamSeason(seasonNumber, "Staffel $seasonNumber", parsed)
+        }
+        return seasons.sortedBy { it.seasonNumber }
+    }
+
     private suspend fun requestArray(
         playlist: PlaylistConfig,
         action: String,
@@ -75,7 +99,7 @@ class XtreamApi(
         return JSONObject(body)
     }
 
-    private fun buildUrl(playlist: PlaylistConfig, action: String?, categoryId: String?): String {
+    private fun buildUrl(playlist: PlaylistConfig, action: String?, categoryId: String?, seriesId: Long? = null): String {
         require(playlist.kind == "XTREAM") { "Diese Playlist ist keine Xtream-Codes-Quelle." }
         require(!playlist.username.isNullOrBlank() && !playlist.secret.isNullOrBlank()) {
             "Xtream-Benutzername oder Passwort fehlt."
@@ -87,6 +111,7 @@ class XtreamApi(
             .addQueryParameter("password", playlist.secret)
         action?.let { builder.addQueryParameter("action", it) }
         categoryId?.let { builder.addQueryParameter("category_id", it) }
+        seriesId?.let { builder.addQueryParameter("series_id", it.toString()) }
         return builder.build().toString()
     }
 
