@@ -22,7 +22,8 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
+    // Keep Compose on the Android 36 / AGP 8.13 compatible line.
+    val composeBom = platform("androidx.compose:compose-bom:2025.12.00")
     implementation(composeBom)
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.ui:ui")
