@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/brand.dart';
 import '../../core/config.dart';
 import '../../data/models/fixture.dart';
+import '../../data/models/channel.dart';
 import '../../data/models/media_ref.dart';
 import '../../data/models/vod.dart';
 import '../../data/repositories/library_repository.dart';
@@ -9,6 +10,10 @@ import '../../data/repositories/settings_repository.dart';
 import '../../data/sources/fixtures_service.dart';
 import '../../data/sources/xtream_source.dart';
 import '../player/player_screen.dart';
+import '../livetv/live_tv_screen.dart';
+import '../vod/vod_screen.dart';
+import '../series/series_screen.dart';
+import '../../data/repositories/iptv_repository.dart';
 import '../series/series_detail_screen.dart';
 import '../sport/channel_picker.dart';
 import '../sport/fixture_tile.dart';
@@ -32,6 +37,7 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
 
   Future<List<Fixture>>? _fixtures;
   Future<List<VodItem>>? _newMovies;
+  Future<List<Channel>>? _livePreview;
   Future<List<Series>>? _newSeries;
   bool _builtSource = false;
   String? _usedSportsKey;
@@ -54,6 +60,7 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
     if (!_builtSource) {
       _builtSource = true;
       _newMovies = _loadNewMovies(source);
+      _livePreview = source.allLiveChannels();
       _newSeries = _loadNewSeries(source);
     }
     final sportsKey = settings.effectiveSportsDbKey;
@@ -82,9 +89,33 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
         final fixtures = _fixtures;
         final newMovies = _newMovies;
         final newSeries = _newSeries;
+        final livePreview = _livePreview;
         return ListView(
           padding: const EdgeInsets.symmetric(vertical: 16),
           children: [
+            if (source != null && newMovies != null)
+              _FeaturedHero(
+                future: newMovies!,
+                onPlay: (item) => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => MovieDetailScreen(source: source, item: item),
+                )),
+              ),
+            _QuickAccessRow(
+              onLive: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => LiveTvScreen(
+                  repo: IptvRepository(source),
+                  embedded: false,
+                ),
+              )),
+              onMovies: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => source == null ? const SizedBox.shrink() : VodScreen(source: source),
+              )),
+              onSeries: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => source == null ? const SizedBox.shrink() : SeriesScreen(source: source),
+              )),
+            ),
+            if (livePreview != null)
+              _LivePreviewRow(future: livePreview),
             if (cont.isNotEmpty) ...[
               const _SectionTitle('Weiterschauen'),
               _Row(children: [
@@ -140,6 +171,153 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
       },
     );
   }
+}
+
+class _FeaturedHero extends StatelessWidget {
+  final Future<List<VodItem>> future;
+  final ValueChanged<VodItem> onPlay;
+  const _FeaturedHero({required this.future, required this.onPlay});
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<VodItem>>(
+    future: future,
+    builder: (context, snap) {
+      final items = snap.data ?? const <VodItem>[];
+      if (items.isEmpty) return const SizedBox.shrink();
+      final item = items.first;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).width >= 720 ? 300 : 250,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Stack(fit: StackFit.expand, children: [
+              if (item.posterUrl != null)
+                AppImage(url: item.posterUrl!, fit: BoxFit.cover,
+                  fallback: const ColoredBox(color: Azeyn.surfaceElevated)),
+              const DecoratedBox(decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft,
+                  colors: [Colors.transparent, Color(0xDD080B14), Color(0xFF080B14)]))),
+              Padding(
+                padding: const EdgeInsets.all(22),
+                child: Align(alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.auto_awesome, color: Azeyn.cyan, size: 16),
+                          SizedBox(width: 7),
+                          Text('JETZT ENTDECKEN', style: TextStyle(color: Azeyn.cyan,
+                            letterSpacing: 1.5, fontSize: 11, fontWeight: FontWeight.w700)),
+                        ]),
+                        const SizedBox(height: 10),
+                        Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 28, height: 1.08,
+                            fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 8),
+                        const Text('Deine Unterhaltung. Deine Auswahl.',
+                          style: TextStyle(color: Azeyn.textSecondary)),
+                        const SizedBox(height: 18),
+                        FilledButton.icon(onPressed: () => onPlay(item),
+                          icon: const Icon(Icons.play_arrow_rounded),
+                          label: const Text('Jetzt ansehen')),
+                      ]),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _QuickAccessRow extends StatelessWidget {
+  final VoidCallback onLive, onMovies, onSeries;
+  const _QuickAccessRow({required this.onLive, required this.onMovies, required this.onSeries});
+  @override
+  Widget build(BuildContext context) {
+    final entries = [
+      ('Live TV', 'Sender & EPG', Icons.live_tv_rounded, Azeyn.cyan, onLive),
+      ('Filme', 'Deine Mediathek', Icons.movie_creation_outlined, Azeyn.lilac, onMovies),
+      ('Serien', 'Staffeln & Folgen', Icons.video_library_outlined, const Color(0xFF638BFF), onSeries),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: LayoutBuilder(builder: (context, box) {
+        final compact = box.maxWidth < 480;
+        return Row(children: [
+          for (var i = 0; i < entries.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(child: InkWell(
+              onTap: entries[i].$5,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 16, vertical: 15),
+                decoration: BoxDecoration(color: Azeyn.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: entries[i].$4.withValues(alpha: .32))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(entries[i].$3, color: entries[i].$4, size: 25),
+                  const SizedBox(height: 10),
+                  Text(entries[i].$1, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  if (!compact) Text(entries[i].$2, style: const TextStyle(
+                    fontSize: 11, color: Azeyn.textSecondary)),
+                ]),
+              ),
+            )),
+          ],
+        ]);
+      }),
+    );
+  }
+}
+
+class _LivePreviewRow extends StatelessWidget {
+  final Future<List<Channel>> future;
+  const _LivePreviewRow({required this.future});
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Channel>>(
+    future: future,
+    builder: (context, snap) {
+      final channels = snap.data ?? const <Channel>[];
+      if (channels.isEmpty) return const SizedBox.shrink();
+      final preview = channels.take(8).toList();
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const _SectionTitle('Live TV · Sender entdecken'),
+        SizedBox(height: 94, child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: preview.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (context, i) {
+            final channel = preview[i];
+            return Container(width: 190, padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Azeyn.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.white.withValues(alpha: .07))),
+              child: Row(children: [
+                Container(width: 48, height: 48, decoration: BoxDecoration(
+                  color: Azeyn.surfaceElevated, borderRadius: BorderRadius.circular(12)),
+                  child: channel.logoUrl == null
+                    ? const Icon(Icons.live_tv, color: Azeyn.cyan)
+                    : ClipRRect(borderRadius: BorderRadius.circular(12),
+                        child: AppImage(url: channel.logoUrl!, fit: BoxFit.contain,
+                          fallback: const Icon(Icons.live_tv, color: Azeyn.cyan))),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text(channel.name, maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600))),
+              ]),
+            );
+          },
+        )),
+      ]);
+    },
+  );
 }
 
 /// Today's fixtures: a header with "See all" and a horizontal preview row.
