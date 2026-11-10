@@ -101,6 +101,7 @@ private fun AzeynApp() {
                     selected == "Home" -> HomeScreen(onOpen={selected=it}, onAdd={showAdd=true})
                     selected == "Favoriten" -> FavoritesScreen(repository = FavoritesRepository(context.applicationContext))
                     selected == "EPG" -> EpgScreen(repository)
+                    selected == "EPG" -> EpgScreen(repository)
                     selected == "Playlists" -> PlaylistListScreen(
                         repository = repository,
                         refreshKey = refreshPlaylists,
@@ -531,24 +532,26 @@ private fun EpgScreen(repository: PlaylistRepository) {
     var playlists by remember { mutableStateOf<List<PlaylistConfig>>(emptyList()) }
     var selectedId by remember { mutableStateOf<String?>(null) }
     var guide by remember { mutableStateOf<XmlTvGuide?>(null) }
-    var channelEntries by remember { mutableStateOf<List<PlaylistEntry>>(emptyList()) }
+    var m3uEntries by remember { mutableStateOf<List<PlaylistEntry>>(emptyList()) }
+    var xtreamEntries by remember { mutableStateOf<List<XtreamStream>>(emptyList()) }
+    var dayOffset by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val epgClient = remember { EpgDownloadClient() }
     val m3uClient = remember { M3uDownloadClient() }
+    val xtream = remember { XtreamApi() }
     val chosen = playlists.firstOrNull { it.id == selectedId }
     LaunchedEffect(Unit) { runCatching { repository.all() }.onSuccess { playlists = it; selectedId = it.firstOrNull()?.id } }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("AZEYN GUIDE", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
         Text("Programmübersicht", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        if (playlists.isEmpty()) Text("Bitte zuerst eine Playlist hinzufügen.", color = Muted)
-        else {
+        if (playlists.isEmpty()) Text("Bitte zuerst eine Playlist hinzufügen.", color = Muted) else {
             Box(Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text(chosen?.name ?: "Quelle wählen") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    playlists.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { selectedId = item.id; guide = null; channelEntries = emptyList(); error = null; menu = false }) }
+                    playlists.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { selectedId = item.id; guide = null; m3uEntries = emptyList(); xtreamEntries = emptyList(); dayOffset = 0; error = null; menu = false }) }
                 }
             }
             Button(enabled = chosen?.epgUrl != null && !loading, onClick = {
@@ -557,7 +560,8 @@ private fun EpgScreen(repository: PlaylistRepository) {
                     loading = true; error = null; guide = null
                     try {
                         guide = epgClient.download(source.epgUrl!!)
-                        if (source.kind == "M3U") channelEntries = m3uClient.download(source.endpoint)
+                        if (source.kind == "M3U") m3uEntries = m3uClient.download(source.endpoint)
+                        else xtreamEntries = xtream.liveStreams(source)
                     } catch (e: Exception) { error = e.message ?: "EPG konnte nicht geladen werden." }
                     finally { loading = false }
                 }
@@ -565,23 +569,37 @@ private fun EpgScreen(repository: PlaylistRepository) {
             if (chosen?.epgUrl == null) Text("Für diese Playlist ist keine XMLTV-EPG-Adresse hinterlegt.", color = Muted)
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
             error?.let { Text(it, color = Color(0xFFFF8585)) }
+            val calendar = java.util.Calendar.getInstance().apply {
+                add(java.util.Calendar.DAY_OF_YEAR, dayOffset)
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }
+            val start = calendar.timeInMillis
+            val finish = start + 86400000L
             val now = System.currentTimeMillis()
-            val current = guide?.programmes.orEmpty().filter { it.startTime.time <= now && it.endTime.time > now }.sortedBy { it.startTime }
+            val programmes = guide?.programmes.orEmpty().filter { it.startTime.time < finish && it.endTime.time > start }.sortedBy { it.startTime }
             val names = guide?.channels.orEmpty().associate { it.id to it.name }
             if (guide != null) {
-                Text("${current.size} laufende Sendungen", color = Muted, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { dayOffset = (dayOffset - 1).coerceAtLeast(0) }, enabled = dayOffset > 0) { Text("‹") }
+                    Text(if (dayOffset == 0) "Heute" else if (dayOffset == 1) "Morgen" else java.text.SimpleDateFormat("EEE, dd.MM.", java.util.Locale.getDefault()).format(calendar.time), color = Color.White)
+                    OutlinedButton(onClick = { dayOffset = (dayOffset + 1).coerceAtMost(6) }) { Text("›") }
+                }
+                Text("${programmes.size} Sendungen · XMLTV", color = Muted, fontSize = 12.sp)
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(current) { programme ->
-                        val channel = channelEntries.firstOrNull { it.tvgId == programme.channelId }
+                    items(programmes) { programme ->
+                        val m3u = m3uEntries.firstOrNull { it.tvgId == programme.channelId }
+                        val xt = xtreamEntries.firstOrNull { it.epgChannelId == programme.channelId }
+                        val isNow = programme.startTime.time <= now && programme.endTime.time > now
                         Column(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(channel?.title ?: names[programme.channelId] ?: programme.channelId, color = Cyan, fontWeight = FontWeight.Bold)
+                            Text(m3u?.title ?: xt?.name ?: names[programme.channelId] ?: programme.channelId, color = Cyan, fontWeight = FontWeight.Bold)
                             Text(programme.title, color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(programme.startTime) + " – " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(programme.endTime), color = Muted, fontSize = 12.sp)
+                            val timeFormat = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                            Text(timeFormat.format(programme.startTime) + " – " + timeFormat.format(programme.endTime) + if (isNow) " · JETZT" else "", color = if (isNow) Cyan else Muted, fontSize = 12.sp)
                             programme.description?.let { Text(it, color = Muted, fontSize = 12.sp, maxLines = 3) }
                         }
                     }
                 }
-                if (current.isEmpty()) Text("Keine aktuell laufenden Sendungen gefunden.", color = Muted)
+                if (programmes.isEmpty()) Text("Für diesen Tag sind keine Sendungen vorhanden.", color = Muted)
             }
         }
     }
