@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.azeyn.player.security.SecretStore
 import kotlinx.coroutines.flow.first
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -13,54 +14,90 @@ import java.util.UUID
 private val Context.playlistStore by preferencesDataStore(name = "azeyn_playlists")
 
 data class PlaylistConfig(
-    val id:String,
-    val name:String,
-    val kind:String,
-    val endpoint:String,
-    val username:String?=null,
-    val secret:String?=null
+    val id: String,
+    val name: String,
+    val kind: String,
+    val endpoint: String,
+    val username: String? = null,
+    val secret: String? = null
 )
 
-class PlaylistRepository(private val context:Context, private val secrets:SecretStore=SecretStore()) {
-    private val key=stringPreferencesKey("playlist_metadata_v1")
+class PlaylistRepository(
+    private val context: Context,
+    private val secrets: SecretStore = SecretStore()
+) {
+    private val key = stringPreferencesKey("playlist_metadata_v1")
 
-    suspend fun all():List<PlaylistConfig> {
-        val raw=context.playlistStore.data.first()[key] ?: return emptyList()
-        val array=JSONArray(raw)
-        return (0 until array.length()).map { i ->
-            val item=array.getJSONObject(i)
-            val endpointStored=item.getString("endpoint")
-            val endpoint=if(item.getString("kind")=="M3U") secrets.decrypt(endpointStored) else endpointStored
-            val secretStored=item.optString("secret").takeIf(String::isNotBlank)
-            PlaylistConfig(item.getString("id"),item.getString("name"),item.getString("kind"),
-                endpoint,item.optString("username").takeIf(String::isNotBlank),
-                secretStored?.let(secrets::decrypt))
+    suspend fun all(): List<PlaylistConfig> {
+        val raw = context.playlistStore.data.first()[key] ?: return emptyList()
+        val array = JSONArray(raw)
+        return (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            val kind = item.getString("kind")
+            val storedEndpoint = item.getString("endpoint")
+            val endpoint = if (kind == KIND_M3U) secrets.decrypt(storedEndpoint) else storedEndpoint
+            val storedSecret = item.stringOrNull("secret")
+            PlaylistConfig(
+                id = item.getString("id"),
+                name = item.getString("name"),
+                kind = kind,
+                endpoint = endpoint,
+                username = item.stringOrNull("username"),
+                secret = storedSecret?.let(secrets::decrypt)
+            )
         }
     }
 
-    suspend fun save(config:PlaylistConfig) {
-        require(config.name.isNotBlank()) { "Playlist name is required" }
-        require(config.endpoint.startsWith("https://") || config.endpoint.startsWith("http://")) { "A valid playlist URL is required" }
-        val id=config.id.ifBlank { UUID.randomUUID().toString() }
-        val next=all().filterNot { it.id==id }+config.copy(id=id)
-        val array=JSONArray()
-        next.forEach { item ->
-            val json=JSONObject().put("id",item.id).put("name",item.name).put("kind",item.kind)
-                .put("endpoint",if(item.kind=="M3U") secrets.encrypt(item.endpoint) else item.endpoint)
-            item.username?.let { json.put("username",it) }
-            if(item.kind=="XTREAM") item.secret?.let { json.put("secret",secrets.encrypt(it)) }
+    suspend fun save(config: PlaylistConfig) {
+        validate(config)
+        val id = config.id.ifBlank { UUID.randomUUID().toString() }
+        val next = all().filterNot { it.id == id } + config.copy(id = id)
+        write(next)
+    }
+
+    suspend fun remove(id: String) {
+        write(all().filterNot { it.id == id })
+    }
+
+    private suspend fun write(playlists: List<PlaylistConfig>) {
+        val array = JSONArray()
+        playlists.forEach { item ->
+            val json = JSONObject()
+                .put("id", item.id)
+                .put("name", item.name.trim())
+                .put("kind", item.kind)
+                .put("endpoint", if (item.kind == KIND_M3U) secrets.encrypt(item.endpoint) else item.endpoint)
+            item.username?.takeIf(String::isNotBlank)?.let { json.put("username", it) }
+            if (item.kind == KIND_XTREAM) {
+                item.secret?.let { json.put("secret", secrets.encrypt(it)) }
+            }
             array.put(json)
         }
-        context.playlistStore.edit { it[key]=array.toString() }
+        context.playlistStore.edit { preferences -> preferences[key] = array.toString() }
     }
 
-    suspend fun remove(id:String) {
-        val array=JSONArray()
-        all().filterNot { it.id==id }.forEach { item ->
-            array.put(JSONObject().put("id",item.id).put("name",item.name).put("kind",item.kind)
-                .put("endpoint",if(item.kind=="M3U") secrets.encrypt(item.endpoint) else item.endpoint)
-                .put("username",item.username).put("secret",item.secret?.let(secrets::encrypt)))
+    private fun validate(config: PlaylistConfig) {
+        require(config.name.isNotBlank()) { "Playlist-Name darf nicht leer sein." }
+        require(config.kind == KIND_M3U || config.kind == KIND_XTREAM) {
+            "Nicht unterstützter Playlist-Typ."
         }
-        context.playlistStore.edit { it[key]=array.toString() }
+        val parsed = runCatching { config.endpoint.trim().toHttpUrl() }.getOrNull()
+        require(parsed != null && (parsed.isHttps || parsed.isHttp)) {
+            "Bitte eine gültige HTTP- oder HTTPS-Adresse eingeben."
+        }
+        if (config.kind == KIND_XTREAM) {
+            require(!config.username.isNullOrBlank()) { "Xtream-Benutzername fehlt." }
+            require(!config.secret.isNullOrBlank()) { "Xtream-Passwort fehlt." }
+        }
+    }
+
+    private fun JSONObject.stringOrNull(name: String): String? {
+        if (!has(name) || isNull(name)) return null
+        return optString(name).takeIf(String::isNotBlank)
+    }
+
+    companion object {
+        private const val KIND_M3U = "M3U"
+        private const val KIND_XTREAM = "XTREAM"
     }
 }
