@@ -37,7 +37,7 @@ class PlaybackHistoryRepository(private val context: Context, private val secret
             val next = JSONArray()
             for (index in 0 until old.length()) {
                 val entry = old.optJSONObject(index) ?: continue
-                val url = runCatching { secrets.decrypt(entry.getString("url")) }.getOrNull()
+                val url = secrets.decrypt(entry.getString("url"))
                 if (url != item.url) next.put(entry)
             }
             next.put(JSONObject().put("title", item.title).put("subtitle", item.subtitle).put("url", secrets.encrypt(item.url)).put("lastPlayed", System.currentTimeMillis()).put("positionMs", item.startPositionMs).put("playlistId", item.playlistId))
@@ -56,7 +56,7 @@ class PlaybackHistoryRepository(private val context: Context, private val secret
             val next = JSONArray()
             for (index in 0 until current.length()) {
                 val entry = current.optJSONObject(index) ?: continue
-                val decoded = runCatching { secrets.decrypt(entry.getString("url")) }.getOrNull()
+                val decoded = secrets.decrypt(entry.getString("url"))
                 if (decoded == url) entry.put("positionMs", positionMs.coerceAtLeast(0L))
                 next.put(entry)
             }
