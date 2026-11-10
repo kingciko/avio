@@ -1,0 +1,109 @@
+package com.azeyn.player.data
+
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
+import java.io.InputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+data class EpgChannel(
+    val id: String,
+    val name: String,
+    val iconUrl: String? = null
+)
+
+data class EpgProgramme(
+    val channelId: String,
+    val title: String,
+    val description: String? = null,
+    val category: String? = null,
+    val startTime: Date,
+    val endTime: Date
+)
+
+data class XmlTvGuide(
+    val channels: List<EpgChannel>,
+    val programmes: List<EpgProgramme>
+)
+
+/** Streaming XMLTV parser; consumes the supplied stream and does not retain raw XML. */
+object XmlTvParser {
+    fun parse(input: InputStream): XmlTvGuide {
+        val parser = Xml.newPullParser()
+        parser.setInput(input, null)
+        val channels = mutableListOf<EpgChannel>()
+        val programmes = mutableListOf<EpgProgramme>()
+        var event = parser.eventType
+
+        while (event != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.START_TAG) {
+                when (parser.name) {
+                    "channel" -> parseChannel(parser)?.let(channels::add)
+                    "programme" -> parseProgramme(parser)?.let(programmes::add)
+                }
+            }
+            event = parser.next()
+        }
+        return XmlTvGuide(channels, programmes)
+    }
+
+    private fun parseChannel(parser: XmlPullParser): EpgChannel? {
+        val id = parser.getAttributeValue(null, "id")?.takeIf(String::isNotBlank) ?: return null
+        var name = id
+        var icon: String? = null
+        val depth = parser.depth
+        var event = parser.next()
+        while (!(event == XmlPullParser.END_TAG && parser.depth == depth)) {
+            if (event == XmlPullParser.START_TAG) {
+                when (parser.name) {
+                    "display-name" -> name = parser.nextText().trim().ifBlank { name }
+                    "icon" -> icon = parser.getAttributeValue(null, "src")
+                }
+            }
+            event = parser.next()
+        }
+        return EpgChannel(id, name, icon)
+    }
+
+    private fun parseProgramme(parser: XmlPullParser): EpgProgramme? {
+        val channelId = parser.getAttributeValue(null, "channel")?.takeIf(String::isNotBlank) ?: return null
+        val start = parseXmlTvDate(parser.getAttributeValue(null, "start")) ?: return null
+        val end = parseXmlTvDate(parser.getAttributeValue(null, "stop")) ?: return null
+        var title = ""
+        var description: String? = null
+        var category: String? = null
+        val depth = parser.depth
+        var event = parser.next()
+        while (!(event == XmlPullParser.END_TAG && parser.depth == depth)) {
+            if (event == XmlPullParser.START_TAG) {
+                when (parser.name) {
+                    "title" -> title = parser.nextText().trim()
+                    "desc" -> description = parser.nextText().trim().takeIf(String::isNotBlank)
+                    "category" -> category = parser.nextText().trim().takeIf(String::isNotBlank)
+                }
+            }
+            event = parser.next()
+        }
+        if (title.isBlank() || !end.after(start)) return null
+        return EpgProgramme(channelId, title, description, category, start, end)
+    }
+
+    private fun parseXmlTvDate(value: String?): Date? {
+        if (value.isNullOrBlank()) return null
+        val patterns = listOf("yyyyMMddHHmmss Z", "yyyyMMddHHmmss")
+        for (pattern in patterns) {
+            try {
+                val format = SimpleDateFormat(pattern, Locale.US).apply {
+                    isLenient = false
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                format.parse(value.trim())?.let { return it }
+            } catch (_: IllegalArgumentException) {
+                // Try the next common XMLTV timestamp form.
+            }
+        }
+        return null
+    }
+}
