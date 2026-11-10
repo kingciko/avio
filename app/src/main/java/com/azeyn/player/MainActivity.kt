@@ -28,6 +28,7 @@ import com.azeyn.player.playback.PlaybackItem
 import com.azeyn.player.data.XtreamMediaType
 import com.azeyn.player.data.XtreamPlaybackUrlBuilder
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azeyn.player.data.PlaylistConfig
@@ -179,7 +180,7 @@ private fun AzeynApp() {
         if(type=="Xtream Codes") {
             OutlinedTextField(server,{server=it},label={Text("Server-URL")},modifier=Modifier.fillMaxWidth(),singleLine=true)
             OutlinedTextField(user,{user=it},label={Text("Benutzername")},modifier=Modifier.fillMaxWidth(),singleLine=true)
-            OutlinedTextField(password,{password=it},label={Text("Passwort")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+            OutlinedTextField(password,{password=it},label={Text("Passwort")},modifier=Modifier.fillMaxWidth(),singleLine=true,visualTransformation=PasswordVisualTransformation())
         } else OutlinedTextField(m3u,{m3u=it},label={Text("M3U-Playlist-URL")},modifier=Modifier.fillMaxWidth(),singleLine=true)
         Text("AZEYN liefert keine Sender oder Streams. Zugangsdaten werden lokal geschützt gespeichert.",color=Muted,fontSize=12.sp)
         error?.let { Text(it,color=Color(0xFFFF7777)) }
