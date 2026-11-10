@@ -334,7 +334,7 @@ private fun AzeynApp() {
             .onFailure { error = it.message ?: "Playlists konnten nicht geladen werden." }
     }
 
-    fun load() {
+    fun load(forceRefresh: Boolean = false) {
         val source = chosen ?: return
         scope.launch {
             loading = true
@@ -347,6 +347,16 @@ private fun AzeynApp() {
                     loaded = true
                     lastLoadedAt = cached.first
                 }
+                if (source.kind == "XTREAM" && section == "Live TV") {
+                    val cachedGroups = contentCache.load(source.id, "Live TV-groups", null)
+                    if (cachedGroups != null) categories = cachedGroups.second.mapNotNull { item ->
+                        item.categoryId?.let { com.azeyn.player.data.XtreamCategory(it, item.title) }
+                    }
+                }
+                if (cached != null && !forceRefresh) {
+                    loading = false
+                    return@launch
+                }
             } catch (_: Exception) { }
             try {
                 if (source.kind == "M3U") {
@@ -355,6 +365,7 @@ private fun AzeynApp() {
                 } else {
                     if (section == "Live TV") {
                         categories = xtream.liveCategories(source)
+                        contentCache.save(source.id, "Live TV-groups", null, categories.map { com.azeyn.player.data.CachedContent(it.name, "", null, null, null, categoryId = it.id) })
                         xtreamEntries = xtream.liveStreams(source, categoryId)
                     } else {
                         categories = emptyList()
@@ -363,6 +374,9 @@ private fun AzeynApp() {
                             else -> xtream.series(source)
                         }
                     }
+                    contentCache.save(source.id, section, if (section == "Live TV") categoryId else null, xtreamEntries.map {
+                        com.azeyn.player.data.CachedContent(it.name, "", it.streamIcon, null, null, it.id, it.categoryId, it.streamType, it.containerExtension, it.epgChannelId)
+                    })
                 }
                 loaded = true
                 lastLoadedAt = System.currentTimeMillis()
@@ -376,6 +390,10 @@ private fun AzeynApp() {
                 loading = false
             }
         }
+    }
+
+    LaunchedEffect(selectedId, section) {
+        if (selectedId != null) load(false)
     }
 
     if (playing != null) {
@@ -436,7 +454,7 @@ private fun AzeynApp() {
                     }
                 }
             }
-            Button(onClick = { load() }, enabled = chosen != null && !loading, colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+            Button(onClick = { load(true) }, enabled = chosen != null && !loading, colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
                 Text(if (loading) "Lädt …" else if (loaded) "Aktualisieren" else "Inhalte laden")
             }
             if (section == "Live TV" && categories.isNotEmpty() && chosen?.kind == "XTREAM") {
