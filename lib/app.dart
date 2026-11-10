@@ -9,6 +9,7 @@ import 'data/sources/source_factory.dart';
 import 'presentation/livetv/live_tv_screen.dart';
 import 'presentation/onboarding/add_playlist_screen.dart';
 import 'presentation/playlists/playlists_screen.dart';
+import 'presentation/settings/settings_screen.dart';
 import 'presentation/shell/main_shell.dart';
 
 class AzeynApp extends StatelessWidget {
@@ -92,6 +93,13 @@ class _M3uShell extends StatelessWidget {
             icon: const Icon(Icons.playlist_play),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const PlaylistsScreen()),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Einstellungen',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
             ),
           ),
         ],

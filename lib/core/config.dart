@@ -7,6 +7,15 @@ class AppConfig {
   static const tmdbApiKey = String.fromEnvironment('TMDB_API_KEY', defaultValue: '');
   static bool get hasTmdb => tmdbApiKey.isNotEmpty;
 
+  /// Azeyn website for buying / managing licenses (no in-app purchase).
+  /// Replace with your real site.
+  static const websiteUrl = String.fromEnvironment('AZEYN_WEBSITE',
+      defaultValue: 'https://azeyn.example');
+
+  /// License backend base URL. Empty = not configured (UI shows a notice).
+  static const licenseApiBase = String.fromEnvironment('AZEYN_LICENSE_API', defaultValue: '');
+  static bool get hasLicenseApi => licenseApiBase.isNotEmpty;
+
   /// TheSportsDB API key for live sports fixtures. '3' is the shared test key
   /// (rate-limited); pass your own with --dart-define=SPORTSDB_KEY=your_key.
   static const sportsDbKey = String.fromEnvironment('SPORTSDB_KEY', defaultValue: '3');

@@ -5,6 +5,7 @@ import '../../data/sources/epg_provider.dart';
 import '../../data/sources/xtream_source.dart';
 import '../home_hub/home_hub_screen.dart';
 import '../playlists/playlists_screen.dart';
+import '../settings/settings_screen.dart';
 import '../livetv/live_tv_screen.dart';
 import '../series/series_screen.dart';
 import '../vod/vod_screen.dart';
@@ -44,6 +45,13 @@ class _MainShellState extends State<MainShell> {
             icon: const Icon(Icons.playlist_play),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const PlaylistsScreen()),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Einstellungen',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
             ),
           ),
         ],

@@ -102,5 +102,5 @@ settings/license screens.
 - [x] Onboarding + Playlist manager (add/edit/delete, Xtream/M3U chooser, connection test, default, status badges). New app bootstrap: empty → onboarding, else → default playlist.
 - [ ] Full EPG grid
 - [x] Player control bar (seekbar / ±10s / audio / subtitles / aspect / speed / fullscreen)
-- [ ] Settings + License
+- [x] Settings + License (playback/language toggles, license card, website link, no in-app purchase)
 - [ ] Hero / Featured on Home
