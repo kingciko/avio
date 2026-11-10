@@ -25,26 +25,48 @@ class Azeyn {
   static const radiusButton = 14.0;
 }
 
-/// The Azeyn play-mark: a rounded square with a gradient and a play triangle.
+/// The Azeyn mark: a clean, luminous play silhouette with a custom outline.
 class AzeynLogo extends StatelessWidget {
   final double size;
   const AzeynLogo({super.key, this.size = 30});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        gradient: Azeyn.brandGradient,
-        borderRadius: BorderRadius.circular(size * 0.28),
-        boxShadow: [
-          BoxShadow(color: Azeyn.cyan.withValues(alpha: 0.35), blurRadius: size * 0.5, spreadRadius: -size * 0.1),
-        ],
-      ),
-      child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: size * 0.66),
-    );
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: CustomPaint(painter: _AzeynMarkPainter()),
+  );
+}
+
+class _AzeynMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final shader = Azeyn.brandGradient.createShader(rect);
+    final outer = Path()
+      ..moveTo(size.width * .18, size.height * .12)
+      ..quadraticBezierTo(size.width * .10, size.height * .08, size.width * .10, size.height * .22)
+      ..lineTo(size.width * .10, size.height * .78)
+      ..quadraticBezierTo(size.width * .10, size.height * .93, size.width * .24, size.height * .86)
+      ..lineTo(size.width * .82, size.height * .57)
+      ..quadraticBezierTo(size.width * .96, size.height * .50, size.width * .82, size.height * .43)
+      ..close();
+    final fill = Paint()..shader = shader..style = PaintingStyle.fill;
+    final glow = Paint()..shader = shader..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * .08..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
+    canvas.drawPath(outer, glow);
+    canvas.drawPath(outer, fill);
+    final cutout = Path()
+      ..moveTo(size.width * .35, size.height * .31)
+      ..lineTo(size.width * .35, size.height * .69)
+      ..lineTo(size.width * .70, size.height * .50)
+      ..close();
+    canvas.drawPath(cutout, Paint()..color = Azeyn.bg);
   }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Wordmark "Azeyn Player" with the two-tone treatment, optional claim.
@@ -64,7 +86,7 @@ class AzeynWordmark extends StatelessWidget {
             style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, letterSpacing: 0.2),
             children: const [
               TextSpan(text: 'Azeyn ', style: TextStyle(color: Azeyn.textPrimary)),
-              TextSpan(text: 'Player', style: TextStyle(color: Azeyn.cyan)),
+              TextSpan(text: 'Player', style: TextStyle(color: Azeyn.lilac)),
             ],
           ),
         ),
