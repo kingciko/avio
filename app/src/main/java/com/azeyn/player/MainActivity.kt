@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
 private fun AzeynApp() {
     var selected by remember { mutableStateOf("Home") }
     var showAdd by remember { mutableStateOf(false) }
+    var editingPlaylist by remember { mutableStateOf<PlaylistConfig?>(null) }
     var refreshPlaylists by remember { mutableIntStateOf(0) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var moreExpanded by remember { mutableStateOf(false) }
@@ -84,7 +85,8 @@ private fun AzeynApp() {
                 if (!wide) Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically) { Brand() }
                 when {
                     showAdd -> AddPlaylistScreen(
-                        onBack = { showAdd = false },
+                        initial = editingPlaylist,
+                        onBack = { showAdd = false; editingPlaylist = null },
                         onSave = { config ->
                             scope.launch {
                                 runCatching { repository.save(config) }
@@ -92,6 +94,7 @@ private fun AzeynApp() {
                                         refreshPlaylists++
                                         statusMessage = "Playlist wurde lokal gespeichert."
                                         showAdd = false
+                                        editingPlaylist = null
                                         selected = "Playlists"
                                     }
                                     .onFailure { statusMessage = it.message ?: "Playlist konnte nicht gespeichert werden." }
@@ -101,11 +104,11 @@ private fun AzeynApp() {
                     selected == "Home" -> HomeScreen(onOpen={selected=it}, onAdd={showAdd=true})
                     selected == "Favoriten" -> FavoritesScreen(repository = FavoritesRepository(context.applicationContext))
                     selected == "EPG" -> EpgScreen(repository)
-                    selected == "EPG" -> EpgScreen(repository)
                     selected == "Playlists" -> PlaylistListScreen(
                         repository = repository,
                         refreshKey = refreshPlaylists,
-                        onAdd = { showAdd = true },
+                        onAdd = { editingPlaylist = null; showAdd = true },
+                        onEdit = { item -> editingPlaylist = item; showAdd = true },
                         onDelete = { id ->
                             scope.launch {
                                 runCatching { repository.remove(id) }
@@ -186,14 +189,14 @@ private fun AzeynApp() {
         Text("Dein Wiedergabeverlauf erscheint hier.",color=Muted)
     }
 }
-@Composable private fun AddPlaylistScreen(onBack:()->Unit,onSave:(PlaylistConfig)->Unit) {
-    var type by remember{mutableStateOf("Xtream Codes")}
-    var name by remember{mutableStateOf("")}; var server by remember{mutableStateOf("")}
-    var user by remember{mutableStateOf("")}; var password by remember{mutableStateOf("")}; var m3u by remember{mutableStateOf("")}; var epgUrl by remember{mutableStateOf("")}
+@Composable private fun AddPlaylistScreen(initial: PlaylistConfig? = null, onBack:()->Unit,onSave:(PlaylistConfig)->Unit) {
+    var type by remember(initial?.id){mutableStateOf(if(initial?.kind=="M3U") "M3U URL" else "Xtream Codes")}
+    var name by remember(initial?.id){mutableStateOf(initial?.name.orEmpty())}; var server by remember(initial?.id){mutableStateOf(initial?.endpoint.orEmpty())}
+    var user by remember(initial?.id){mutableStateOf(initial?.username.orEmpty())}; var password by remember(initial?.id){mutableStateOf(initial?.secret.orEmpty())}; var m3u by remember(initial?.id){mutableStateOf(initial?.endpoint.orEmpty())}; var epgUrl by remember(initial?.id){mutableStateOf(initial?.epgUrl.orEmpty())}
     var error by remember{mutableStateOf<String?>(null)}
     Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text("PLAYLIST VERBINDEN",color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
-        Text("Deine Inhalte. Deine Wahl.",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
+        Text(if(initial==null) "PLAYLIST VERBINDEN" else "PLAYLIST BEARBEITEN",color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
+        Text(if(initial==null) "Deine Inhalte. Deine Wahl." else "Quelle aktualisieren",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             listOf("Xtream Codes","M3U URL").forEach{Button(onClick={type=it;error=null},colors=ButtonDefaults.buttonColors(containerColor=if(type==it)Violet else Elevated)){Text(it)}}
         }
@@ -216,14 +219,14 @@ private fun AzeynApp() {
                     type=="Xtream Codes" && (user.isBlank() || password.isBlank()) -> error="Benutzername und Passwort fehlen."
                     else -> {
                         error=null
-                        onSave(PlaylistConfig(id="",name=name.ifBlank { if(type=="Xtream Codes") "Xtream Playlist" else "M3U Playlist" },kind=if(type=="Xtream Codes") "XTREAM" else "M3U",endpoint=endpoint,username=user.takeIf{type=="Xtream Codes"},secret=password.takeIf{type=="Xtream Codes"},epgUrl=epgUrl.trim().takeIf{it.isNotBlank()}))
+                        onSave(PlaylistConfig(id=initial?.id.orEmpty(),name=name.ifBlank { if(type=="Xtream Codes") "Xtream Playlist" else "M3U Playlist" },kind=if(type=="Xtream Codes") "XTREAM" else "M3U",endpoint=endpoint,username=user.takeIf{type=="Xtream Codes"},secret=password.takeIf{type=="Xtream Codes"},epgUrl=epgUrl.trim().takeIf{it.isNotBlank()}))
                     }
                 }
             },colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Speichern")}
         }
     }
 }
-@Composable private fun PlaylistListScreen(repository:PlaylistRepository,refreshKey:Int,onAdd:()->Unit,onDelete:(String)->Unit) {
+@Composable private fun PlaylistListScreen(repository:PlaylistRepository,refreshKey:Int,onAdd:()->Unit,onEdit:(PlaylistConfig)->Unit,onDelete:(String)->Unit) {
     var playlists by remember { mutableStateOf<List<PlaylistConfig>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(refreshKey) {
@@ -244,6 +247,7 @@ private fun AzeynApp() {
                         Text(item.name,color=Color.White,fontWeight=FontWeight.Bold)
                         Text(if(item.kind=="XTREAM") "Xtream Codes" else "M3U-URL",color=Muted,fontSize=12.sp)
                     }
+                    TextButton(onClick={onEdit(item)}) { Text("Bearbeiten",color=Cyan) }
                     TextButton(onClick={onDelete(item.id)}) { Text("Löschen",color=Color(0xFFFF8585)) }
                 }
             }
