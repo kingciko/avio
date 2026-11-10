@@ -101,7 +101,7 @@ private fun AzeynApp() {
                             }
                         }
                     )
-                    selected == "Home" -> HomeScreen(onOpen={selected=it}, onAdd={showAdd=true})
+                    selected == "Home" -> HomeScreen(repository=repository, onOpen={selected=it}, onAdd={showAdd=true})
                     selected == "Favoriten" -> FavoritesScreen(repository = FavoritesRepository(context.applicationContext))
                     selected == "Verlauf" -> PlaybackHistoryScreen()
                     selected == "EPG" -> EpgScreen(repository)
@@ -162,33 +162,26 @@ private fun AzeynApp() {
         Text(label,color=if(active||focused)Cyan else Muted,fontWeight=if(active)FontWeight.Bold else FontWeight.Medium)
     }
 }
-@Composable private fun HomeScreen(onOpen:(String)->Unit,onAdd:()->Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp)) {
+@Composable private fun HomeScreen(repository: PlaylistRepository, onOpen:(String)->Unit, onAdd:()->Unit) {
+    val context = LocalContext.current
+    val historyRepository = remember(context) { com.azeyn.player.data.PlaybackHistoryRepository(context.applicationContext) }
+    val playback = remember(context) { MediaPlayback(context.applicationContext) }
+    DisposableEffect(playback) { onDispose { playback.release() } }
+    var recent by remember { mutableStateOf<List<com.azeyn.player.data.PlaybackHistoryItem>>(emptyList()) }
+    var playing by remember { mutableStateOf<PlaybackItem?>(null) }
+    LaunchedEffect(Unit) { recent = runCatching { historyRepository.all().filter { it.positionMs > 0L }.take(12) }.getOrDefault(emptyList()) }
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("DEIN ENTERTAINMENT. DEIN PLAYER.",color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
-        Spacer(Modifier.height(12.dp))
         Box(Modifier.fillMaxWidth().heightIn(min=210.dp,max=310.dp).background(Brush.linearGradient(listOf(Color(0xFF202A46),Color(0xFF32165D),Color(0xFF071D2A))),RoundedCornerShape(22.dp)).padding(26.dp),contentAlignment=Alignment.CenterStart) {
-            Column(Modifier.fillMaxWidth(.75f)) {
-                Text("WILLKOMMEN BEI AZEYN",color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
-                Text("Alles an einem Ort.",color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold)
-                Text("Live TV, Filme und Serien – mit deinen eigenen Playlists.",color=Muted)
-                Spacer(Modifier.height(16.dp))
-                Button(onClick=onAdd,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Playlist hinzufügen")}
-            }
+            Column(Modifier.fillMaxWidth(.75f)) { Text("WILLKOMMEN BEI AZEYN",color=Cyan,fontSize=11.sp,letterSpacing=2.sp); Text("Alles an einem Ort.",color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold); Text("Live TV, Filme und Serien – mit deinen eigenen Playlists.",color=Muted); Spacer(Modifier.height(16.dp)); Button(onClick=onAdd,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Playlist hinzufügen")} }
         }
-        Spacer(Modifier.height(26.dp))
         Text("ENTDECKEN",color=Muted,fontSize=11.sp,letterSpacing=2.sp)
-        Spacer(Modifier.height(12.dp))
-        LazyRow(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-            items(listOf("Live TV","Filme","Serien")) { item ->
-                Box(Modifier.width(220.dp).height(124.dp).background(SurfaceAz,RoundedCornerShape(18.dp)).border(1.dp,Elevated,RoundedCornerShape(18.dp)).clickable{onOpen(item)}.padding(18.dp),contentAlignment=Alignment.BottomStart) {
-                    Column { Text(when(item){"Live TV"->"◉";"Filme"->"▣";else->"▤"},color=Cyan,fontSize=24.sp); Text(item,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold) }
-                }
-            }
-        }
-        Spacer(Modifier.height(24.dp))
+        LazyRow(horizontalArrangement=Arrangement.spacedBy(14.dp)) { items(listOf("Live TV","Filme","Serien")) { item -> Box(Modifier.width(220.dp).height(124.dp).background(SurfaceAz,RoundedCornerShape(18.dp)).border(1.dp,Elevated,RoundedCornerShape(18.dp)).clickable{onOpen(item)}.padding(18.dp),contentAlignment=Alignment.BottomStart) { Column { Text(when(item){"Live TV"->"◉";"Filme"->"▣";else->"▤"},color=Cyan,fontSize=24.sp); Text(item,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold) } } } }
         Text("WEITER ANSEHEN",color=Muted,fontSize=11.sp,letterSpacing=2.sp)
-        Text("Dein Wiedergabeverlauf erscheint hier.",color=Muted)
+        if (recent.isEmpty()) Text("Deine begonnenen Filme erscheinen hier.",color=Muted)
+        LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) { items(recent) { entry -> Column(Modifier.width(210.dp).background(SurfaceAz,RoundedCornerShape(12.dp)).clickable { playing = PlaybackItem(entry.title,entry.url,entry.subtitle,entry.positionMs) }.padding(14.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) { Text(entry.title,color=Color.White,fontWeight=FontWeight.SemiBold,maxLines=2); Text((entry.positionMs/60000L).toString()+" Min. gesehen",color=Muted,fontSize=12.sp); Text("Fortsetzen",color=Cyan,fontWeight=FontWeight.Bold) } } }
     }
+    playing?.let { PlaybackScreen(item=it,playback=playback,onBack={playing=null}) }
 }
 @Composable private fun AddPlaylistScreen(initial: PlaylistConfig? = null, onBack:()->Unit,onSave:(PlaylistConfig)->Unit) {
     var type by remember(initial?.id){mutableStateOf(if(initial?.kind=="M3U") "M3U URL" else "Xtream Codes")}
