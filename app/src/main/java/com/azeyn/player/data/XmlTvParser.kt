@@ -4,6 +4,7 @@ import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import java.io.InputStream
 import java.text.SimpleDateFormat
+import java.text.ParsePosition
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -124,7 +125,9 @@ object XmlTvParser {
                     isLenient = false
                     timeZone = TimeZone.getTimeZone("UTC")
                 }
-                format.parse(value.trim())?.let { return it }
+                val input = value.trim()
+                val position = ParsePosition(0)
+                format.parse(input, position)?.takeIf { position.index == input.length }?.let { return it }
             } catch (_: IllegalArgumentException) {
                 // Try the next common XMLTV timestamp form.
             }
