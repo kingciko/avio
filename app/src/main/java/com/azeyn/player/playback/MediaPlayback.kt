@@ -14,6 +14,10 @@ data class PlaybackItem(val title:String,val url:String,val subtitle:String?=nul
 class MediaPlayback(context:Context) {
     var errorMessage by mutableStateOf<String?>(null)
         private set
+    var isBuffering by mutableStateOf(false)
+        private set
+    var playbackStatus by mutableStateOf("Bereit")
+        private set
 
     val player:ExoPlayer = ExoPlayer.Builder(context).build().apply {
         setSeekBackIncrementMs(10_000)
@@ -21,6 +25,14 @@ class MediaPlayback(context:Context) {
     }
 
     fun play(item:PlaybackItem) {
+        if (!item.url.startsWith("http://", true) && !item.url.startsWith("https://", true)) {
+            errorMessage = "Ungültige Stream-Adresse. Bitte Playlist-Eintrag prüfen."
+            playbackStatus = "Fehler"
+            return
+        }
+        errorMessage = null
+        playbackStatus = "Verbinde …"
+        isBuffering = true
         val media=MediaItem.Builder().setUri(item.url)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(item.title).setSubtitle(item.subtitle).build())
             .build()
@@ -34,6 +46,8 @@ class MediaPlayback(context:Context) {
     init {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                isBuffering = false
+                playbackStatus = "Fehler"
                 errorMessage = when (error.errorCode) {
                     androidx.media3.common.PlaybackException.ERROR_CODE_NETWORK_CONNECTION_FAILED,
                     androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> "Netzwerkverbindung fehlgeschlagen. Bitte Verbindung und Playlist prüfen."
@@ -42,12 +56,19 @@ class MediaPlayback(context:Context) {
                 }
             }
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY) errorMessage = null
+                isBuffering = playbackState == Player.STATE_BUFFERING
+                playbackStatus = when (playbackState) {
+                    Player.STATE_BUFFERING -> "Lädt …"
+                    Player.STATE_READY -> { errorMessage = null; "Wiedergabebereit" }
+                    Player.STATE_ENDED -> "Beendet"
+                    Player.STATE_IDLE -> "Bereit"
+                    else -> playbackStatus
+                }
             }
         })
     }
 
     fun retry(item: PlaybackItem) = play(item)
 
-    fun release()=player.release()
+    fun release() { isBuffering = false; playbackStatus = "Beendet"; player.release() }
 }
