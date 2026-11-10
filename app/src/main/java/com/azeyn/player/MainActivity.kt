@@ -705,7 +705,7 @@ private fun SearchScreen(repository: PlaylistRepository) {
                 Text(season.name, color = Cyan, fontWeight = FontWeight.Bold)
                 season.episodes.forEach { episode ->
                     val url = runCatching { XtreamPlaybackUrlBuilder.build(series.playlist!!, XtreamMediaType.SERIES_EPISODE, episode.id, episode.containerExtension) }.getOrNull()
-                    TextButton(enabled = url != null, onClick = { url?.let { playing = PlaybackItem(episode.title, it, season.name, playlistId = chosen?.id) } }) { Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title) }
+                    TextButton(enabled = url != null, onClick = { url?.let { playing = PlaybackItem(episode.title, it, season.name, playlistId = series.playlist?.id) } }) { Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title) }
                 }
             }
         }
