@@ -541,8 +541,13 @@ private fun FavoritesScreen(repository: FavoritesRepository) {
     val playback = remember(context) { MediaPlayback(context.applicationContext) }
     DisposableEffect(playback) { onDispose { playback.release() } }
     var favorites by remember { mutableStateOf<List<FavoriteItem>>(emptyList()) }
+    var loadError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { runCatching { repository.all() }.onSuccess { favorites = it } }
+    LaunchedEffect(Unit) {
+        runCatching { repository.all() }
+            .onSuccess { favorites = it; loadError = null }
+            .onFailure { loadError = it.message ?: "Favoriten konnten nicht geladen werden." }
+    }
     if (playing != null) {
         PlaybackScreen(item = playing!!, playback = playback, onBack = { playing = null })
         return
@@ -550,7 +555,8 @@ private fun FavoritesScreen(repository: FavoritesRepository) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("DEINE MERKLISTE", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
         Text("Favoriten", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        if (favorites.isEmpty()) Text("Noch keine Favoriten gespeichert.", color = Muted)
+        loadError?.let { Text(it, color = Color(0xFFFF8585)) }
+        if (favorites.isEmpty() && loadError == null) Text("Noch keine Favoriten gespeichert.", color = Muted)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(favorites, key = { it.key }) { item ->
                 Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -720,8 +726,13 @@ private fun PlaybackHistoryScreen() {
     DisposableEffect(playback) { onDispose { playback.release() } }
     var entries by remember { mutableStateOf<List<com.azeyn.player.data.PlaybackHistoryItem>>(emptyList()) }
     var playing by remember { mutableStateOf<PlaybackItem?>(null) }
+    var loadError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    suspend fun refresh() { entries = runCatching { repository.all() }.getOrDefault(emptyList()) }
+    suspend fun refresh() {
+        runCatching { repository.all() }
+            .onSuccess { entries = it; loadError = null }
+            .onFailure { loadError = it.message ?: "Wiedergabeverlauf konnte nicht geladen werden." }
+    }
     LaunchedEffect(Unit) { refresh() }
     if (playing != null) { PlaybackScreen(item = playing!!, playback = playback, onBack = { playing = null }); return }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -729,7 +740,8 @@ private fun PlaybackHistoryScreen() {
             Column { Text("DEINE AKTIVITÄTEN", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp); Text("Wiedergabeverlauf", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
             TextButton(onClick = { scope.launch { repository.clear(); refresh() } }, enabled = entries.isNotEmpty()) { Text("Leeren", color = Color(0xFFFF8585)) }
         }
-        if (entries.isEmpty()) Text("Hier erscheinen deine zuletzt gestarteten Streams.", color = Muted)
+        loadError?.let { Text(it, color = Color(0xFFFF8585)) }
+        if (entries.isEmpty() && loadError == null) Text("Hier erscheinen deine zuletzt gestarteten Streams.", color = Muted)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(entries) { entry ->
             Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable { playing = PlaybackItem(entry.title, entry.url, entry.subtitle, entry.positionMs, entry.playlistId) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(if (entry.positionMs > 0L) "Fortsetzen · " + (entry.positionMs / 60000L) + " Min. gesehen" else entry.subtitle ?: "Zuletzt gestartet", color = Muted, fontSize = 12.sp) }
