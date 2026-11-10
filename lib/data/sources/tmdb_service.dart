@@ -72,7 +72,7 @@ class TmdbService {
         if ('${v['type']}' == 'Trailer' && v['official'] == true) { pick = v; break; }
       }
       pick ??= youtube.firstWhere((v) => '${v['type']}' == 'Trailer', orElse: () => youtube.first);
-      final key = pick['key'];
+      final key = pick?['key'];
       return key is String && key.isNotEmpty ? key : null;
     } catch (_) {
       return null;

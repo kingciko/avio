@@ -442,6 +442,80 @@ class _HeroSection extends StatelessWidget {
       );
 }
 
+class _PosterRow<T> extends StatelessWidget {
+  final String title;
+  final Future<List<T>> future;
+  final String? Function(T) poster;
+  final String Function(T) label;
+  final void Function(T) onTap;
+  const _PosterRow({
+    required this.title,
+    required this.future,
+    required this.poster,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<T>>(
+      future: future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) return const SizedBox.shrink();
+        final items = (snap.data ?? const []).take(20).toList();
+        if (items.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _SectionTitle(title),
+            SizedBox(
+              height: 200,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: items.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (context, i) {
+                  final it = items[i];
+                  final p = poster(it);
+                  return SizedBox(
+                    width: 120,
+                    child: FocusableCard(
+                      autofocus: i == 0,
+                      onSelect: () => onTap(it),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+                              child: p != null
+                                  ? Image.network(p, fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => const ColoredBox(
+                                          color: Azeyn.surfaceElevated, child: Icon(Icons.movie)))
+                                  : const ColoredBox(color: Azeyn.surfaceElevated, child: Icon(Icons.movie)),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Text(label(it),
+                                maxLines: 2, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _SectionTitle extends StatelessWidget {
   final String text;
   const _SectionTitle(this.text);

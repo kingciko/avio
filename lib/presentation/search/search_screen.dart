@@ -42,16 +42,17 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     setState(() => _busy = true);
     try {
-      final results = await Future.wait([
-        widget.source.searchLiveChannels(q),
-        widget.source.searchVod(q),
-        widget.source.searchSeries(q),
-      ]);
+      final liveF = widget.source.searchLiveChannels(q);
+      final moviesF = widget.source.searchVod(q);
+      final seriesF = widget.source.searchSeries(q);
+      final live = await liveF;
+      final movies = await moviesF;
+      final series = await seriesF;
       if (!mounted) return;
       setState(() {
-        _live = results[0] as List<Channel>;
-        _movies = results[1] as List<VodItem>;
-        _series = results[2] as List<Series>;
+        _live = live;
+        _movies = movies;
+        _series = series;
       });
     } finally {
       if (mounted) setState(() => _busy = false);
