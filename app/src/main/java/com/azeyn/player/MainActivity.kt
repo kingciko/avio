@@ -76,7 +76,7 @@ private fun AzeynApp() {
                 Column(Modifier.width(210.dp).fillMaxHeight().background(SurfaceAz).padding(18.dp)) {
                     Brand()
                     Spacer(Modifier.height(34.dp))
-                    listOf("Home","Live TV","EPG","Filme","Serien","Suche","Favoriten","Playlists","Einstellungen").forEach {
+                    listOf("Home","Live TV","EPG","Filme","Serien","Suche","Favoriten","Verlauf","Playlists","Einstellungen").forEach {
                         NavItem(it, selected == it) { selected = it; showAdd = false; statusMessage = null }
                     }
                 }
@@ -103,6 +103,7 @@ private fun AzeynApp() {
                     )
                     selected == "Home" -> HomeScreen(onOpen={selected=it}, onAdd={showAdd=true})
                     selected == "Favoriten" -> FavoritesScreen(repository = FavoritesRepository(context.applicationContext))
+                    selected == "Verlauf" -> PlaybackHistoryScreen()
                     selected == "EPG" -> EpgScreen(repository)
                     selected == "Playlists" -> PlaylistListScreen(
                         repository = repository,
@@ -130,7 +131,7 @@ private fun AzeynApp() {
                                     if (item == "Mehr") moreExpanded = true else selected = item
                                 }, icon={Text(when(item){"Home"->"⌂";"Live TV"->"◉";"Filme"->"▣";"Serien"->"▤";else->"⋯"})}, label={Text(item)})
                                 DropdownMenu(expanded = item == "Mehr" && moreExpanded, onDismissRequest = { moreExpanded = false }) {
-                                    listOf("EPG","Suche","Favoriten","Playlists","Einstellungen").forEach { destination ->
+                                    listOf("EPG","Suche","Favoriten","Verlauf","Playlists","Einstellungen").forEach { destination ->
                                         DropdownMenuItem(text = { Text(destination) }, onClick = {
                                             selected = destination
                                             moreExpanded = false
@@ -688,6 +689,32 @@ private fun SearchScreen(repository: PlaylistRepository) {
         }
     }
     playing?.let { PlaybackScreen(item = it, playback = playback, onBack = { playing = null }) }
+}
+@Composable
+private fun PlaybackHistoryScreen() {
+    val context = LocalContext.current
+    val repository = remember(context) { com.azeyn.player.data.PlaybackHistoryRepository(context.applicationContext) }
+    val playback = remember(context) { MediaPlayback(context.applicationContext) }
+    DisposableEffect(playback) { onDispose { playback.release() } }
+    var entries by remember { mutableStateOf<List<com.azeyn.player.data.PlaybackHistoryItem>>(emptyList()) }
+    var playing by remember { mutableStateOf<PlaybackItem?>(null) }
+    val scope = rememberCoroutineScope()
+    suspend fun refresh() { entries = runCatching { repository.all() }.getOrDefault(emptyList()) }
+    LaunchedEffect(Unit) { refresh() }
+    if (playing != null) { PlaybackScreen(item = playing!!, playback = playback, onBack = { playing = null }); return }
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column { Text("DEINE AKTIVITÄTEN", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp); Text("Wiedergabeverlauf", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = { scope.launch { repository.clear(); refresh() } }, enabled = entries.isNotEmpty()) { Text("Leeren", color = Color(0xFFFF8585)) }
+        }
+        if (entries.isEmpty()) Text("Hier erscheinen deine zuletzt gestarteten Streams.", color = Muted)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(entries) { entry ->
+            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable { playing = PlaybackItem(entry.title, entry.url, entry.subtitle) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(entry.subtitle ?: "Zuletzt gestartet", color = Muted, fontSize = 12.sp) }
+                Text("Abspielen", color = Cyan)
+            }
+        } }
+    }
 }
 @Composable private fun PlaceholderScreen(title:String) {
     Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center) {
