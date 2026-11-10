@@ -10,7 +10,7 @@ data class PlaylistEntry(
 
 object M3uParser {
     // Matches quoted EXTINF attributes such as tvg-id="channel.one".
-    private val attributePattern = Regex("([\\\\w-]+)=\\\"([^\\\"]*)\\\"")
+        private val attributePattern = Regex("""([\w-]+)="([^"]*)""")
 
     fun parse(content: String): List<PlaylistEntry> {
         val result = mutableListOf<PlaylistEntry>()
