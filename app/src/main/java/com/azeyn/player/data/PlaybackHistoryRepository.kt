@@ -12,7 +12,7 @@ import org.json.JSONObject
 
 private val Context.playbackHistoryStore by preferencesDataStore(name = "azeyn_playback_history")
 
-data class PlaybackHistoryItem(val title: String, val subtitle: String?, val url: String, val lastPlayed: Long)
+data class PlaybackHistoryItem(val title: String, val subtitle: String?, val url: String, val lastPlayed: Long, val positionMs: Long = 0L)
 
 class PlaybackHistoryRepository(private val context: Context, private val secrets: SecretStore = SecretStore()) {
     private val key = stringPreferencesKey("history_v1")
@@ -23,7 +23,7 @@ class PlaybackHistoryRepository(private val context: Context, private val secret
         return (0 until array.length()).mapNotNull { index ->
             val item = array.optJSONObject(index) ?: return@mapNotNull null
             runCatching {
-                PlaybackHistoryItem(item.getString("title"), item.optString("subtitle").takeIf(String::isNotBlank), secrets.decrypt(item.getString("url")), item.getLong("lastPlayed"))
+                PlaybackHistoryItem(item.getString("title"), item.optString("subtitle").takeIf(String::isNotBlank), secrets.decrypt(item.getString("url")), item.getLong("lastPlayed"), item.optLong("positionMs", 0L))
             }.getOrNull()
         }.sortedByDescending { it.lastPlayed }
     }
@@ -38,13 +38,31 @@ class PlaybackHistoryRepository(private val context: Context, private val secret
                 val url = runCatching { secrets.decrypt(entry.getString("url")) }.getOrNull()
                 if (url != item.url) next.put(entry)
             }
-            next.put(JSONObject().put("title", item.title).put("subtitle", item.subtitle).put("url", secrets.encrypt(item.url)).put("lastPlayed", System.currentTimeMillis()))
+            next.put(JSONObject().put("title", item.title).put("subtitle", item.subtitle).put("url", secrets.encrypt(item.url)).put("lastPlayed", System.currentTimeMillis()).put("positionMs", item.startPositionMs))
             val trimmed = JSONArray()
             val start = (next.length() - 30).coerceAtLeast(0)
             for (index in start until next.length()) trimmed.put(next.getJSONObject(index))
             prefs[key] = trimmed.toString()
         }
     }
+
+
+    suspend fun updateProgress(url: String, positionMs: Long) {
+        if (url.isBlank()) return
+        context.playbackHistoryStore.edit { prefs ->
+            val current = JSONArray(prefs[key] ?: "[]")
+            val next = JSONArray()
+            for (index in 0 until current.length()) {
+                val entry = current.optJSONObject(index) ?: continue
+                val decoded = runCatching { secrets.decrypt(entry.getString("url")) }.getOrNull()
+                if (decoded == url) entry.put("positionMs", positionMs.coerceAtLeast(0L))
+                next.put(entry)
+            }
+            prefs[key] = next.toString()
+        }
+    }
+
+    suspend fun clearProgress(url: String) = updateProgress(url, 0L)
 
     suspend fun clear() { context.playbackHistoryStore.edit { it.remove(key) } }
 }
