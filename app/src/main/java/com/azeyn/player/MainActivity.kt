@@ -487,9 +487,17 @@ private fun AzeynApp() {
 
 @Composable
 private fun FavoritesScreen(repository: FavoritesRepository) {
+    var playing by remember { mutableStateOf<PlaybackItem?>(null) }
+    val context = LocalContext.current
+    val playback = remember(context) { MediaPlayback(context.applicationContext) }
+    DisposableEffect(playback) { onDispose { playback.release() } }
     var favorites by remember { mutableStateOf<List<FavoriteItem>>(emptyList()) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { runCatching { repository.all() }.onSuccess { favorites = it } }
+    if (playing != null) {
+        PlaybackScreen(item = playing!!, playback = playback, onBack = { playing = null })
+        return
+    }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("DEINE MERKLISTE", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
         Text("Favoriten", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
@@ -497,10 +505,11 @@ private fun FavoritesScreen(repository: FavoritesRepository) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(favorites, key = { it.key }) { item ->
                 Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).clickable { playing = PlaybackItem(item.title, item.streamUrl, item.subtitle) }) {
                         Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                         Text(item.subtitle ?: "Gespeicherter Stream", color = Muted, fontSize = 12.sp)
                     }
+                    TextButton(onClick = { playing = PlaybackItem(item.title, item.streamUrl, item.subtitle) }) { Text("Abspielen", color = Cyan) }
                     TextButton(onClick = { scope.launch { repository.setFavorite(item, false); favorites = repository.all() } }) { Text("Entfernen", color = Color(0xFFFF8585)) }
                 }
             }
