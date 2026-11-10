@@ -10,14 +10,14 @@ import org.json.JSONObject
 
 private val Context.contentCacheStore by preferencesDataStore(name = "azeyn_content_cache")
 
-data class CachedContent(val title: String, val url: String, val logoUrl: String?, val group: String?, val tvgId: String?)
+data class CachedContent(val title: String, val url: String, val logoUrl: String?, val group: String?, val tvgId: String?, val streamId: Long = -1L, val categoryId: String? = null, val streamType: String? = null, val extension: String? = null, val epgChannelId: String? = null)
 
 class ContentCacheRepository(private val context: Context) {
     private fun key(playlistId: String, section: String, categoryId: String?) = stringPreferencesKey("cache_" + playlistId + "_" + section + "_" + (categoryId ?: "all"))
 
     suspend fun save(playlistId: String, section: String, categoryId: String?, entries: List<CachedContent>) {
         val array = JSONArray()
-        entries.forEach { entry -> array.put(JSONObject().put("title", entry.title).put("url", entry.url).put("logo", entry.logoUrl).put("group", entry.group).put("tvgId", entry.tvgId)) }
+        entries.forEach { entry -> array.put(JSONObject().put("title", entry.title).put("url", entry.url).put("logo", entry.logoUrl).put("group", entry.group).put("tvgId", entry.tvgId).put("streamId", entry.streamId).put("categoryId", entry.categoryId).put("streamType", entry.streamType).put("extension", entry.extension).put("epgChannelId", entry.epgChannelId)) }
         context.contentCacheStore.edit { it[key(playlistId, section, categoryId)] = JSONObject().put("savedAt", System.currentTimeMillis()).put("entries", array).toString() }
     }
 
@@ -28,7 +28,7 @@ class ContentCacheRepository(private val context: Context) {
             val array = root.getJSONArray("entries")
             val entries = (0 until array.length()).mapNotNull { index ->
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
-                CachedContent(item.optString("title"), item.optString("url"), item.optString("logo").takeIf(String::isNotBlank), item.optString("group").takeIf(String::isNotBlank), item.optString("tvgId").takeIf(String::isNotBlank))
+                CachedContent(item.optString("title"), item.optString("url"), item.optString("logo").takeIf(String::isNotBlank), item.optString("group").takeIf(String::isNotBlank), item.optString("tvgId").takeIf(String::isNotBlank), item.optLong("streamId", -1L), item.optString("categoryId").takeIf(String::isNotBlank), item.optString("streamType").takeIf(String::isNotBlank), item.optString("extension").takeIf(String::isNotBlank), item.optString("epgChannelId").takeIf(String::isNotBlank))
             }
             root.optLong("savedAt") to entries
         }.getOrNull()
