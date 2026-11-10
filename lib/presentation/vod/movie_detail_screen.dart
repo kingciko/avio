@@ -5,7 +5,7 @@ import '../../data/repositories/library_repository.dart';
 import '../../data/sources/xtream_source.dart';
 import '../player/player_screen.dart';
 import '../widgets/detail_header.dart';
-import '../widgets/trailer_button.dart';
+import '../widgets/tmdb_trailer_button.dart';
 
 /// Movie detail page: metadata from get_vod_info, with Play (resume-aware) and
 /// Favorite actions.
@@ -71,7 +71,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       );
                     },
                   ),
-                  TrailerButton(trailerId: d.meta.trailerId, title: d.item.name),
+                  TmdbTrailerButton(title: d.item.name, year: d.meta.releaseDate, isTv: false, fallbackId: d.meta.trailerId),
                 ],
               ),
               DetailBody(meta: d.meta),

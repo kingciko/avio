@@ -4,7 +4,7 @@ import '../../data/models/vod.dart';
 import '../../data/sources/xtream_source.dart';
 import '../player/player_screen.dart';
 import '../widgets/detail_header.dart';
-import '../widgets/trailer_button.dart';
+import '../widgets/tmdb_trailer_button.dart';
 import '../widgets/focusable_card.dart';
 
 /// Loads a series' seasons/episodes and lets the user pick a season and play an
@@ -113,7 +113,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                 posterUrl: widget.series.posterUrl,
                 meta: detail.meta,
                 actions: [
-                  TrailerButton(trailerId: detail.meta.trailerId, title: widget.series.name),
+                  TmdbTrailerButton(title: widget.series.name, year: detail.meta.releaseDate, isTv: true, fallbackId: detail.meta.trailerId),
                 ],
               ),
               DetailBody(meta: detail.meta),

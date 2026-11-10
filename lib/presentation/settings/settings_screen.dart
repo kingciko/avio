@@ -77,9 +77,6 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ]),
 
-              _section('API-Schlüssel'),
-              const _ApiKeysCard(),
-
               _section('Inhalte'),
               _card([
                 ListTile(
@@ -215,68 +212,6 @@ class _LicenseCard extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// In-app fields for TMDB and TheSportsDB keys (saved to settings; take effect
-/// on the next Home load). Keeps keys out of the build.
-class _ApiKeysCard extends StatefulWidget {
-  const _ApiKeysCard();
-  @override
-  State<_ApiKeysCard> createState() => _ApiKeysCardState();
-}
-
-class _ApiKeysCardState extends State<_ApiKeysCard> {
-  final _set = SettingsRepository.instance;
-  late final TextEditingController _tmdb = TextEditingController(text: _set.tmdbKey);
-  late final TextEditingController _sports = TextEditingController(text: _set.sportsDbKey);
-
-  @override
-  void dispose() {
-    _tmdb.dispose();
-    _sports.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Azeyn.surface,
-        borderRadius: BorderRadius.circular(Azeyn.radiusCard),
-      ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Optional. Für „Trending" (TMDB) und „Spielplan" (TheSportsDB). '
-              'Nach dem Eintragen die App einmal neu öffnen.',
-              style: TextStyle(fontSize: 12, color: Azeyn.textSecondary)),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _tmdb,
-            onChanged: _set.setTmdbKey,
-            decoration: const InputDecoration(
-              labelText: 'TMDB API-Key',
-              helperText: 'themoviedb.org → Settings → API',
-              filled: true,
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _sports,
-            onChanged: _set.setSportsDbKey,
-            decoration: const InputDecoration(
-              labelText: 'TheSportsDB API-Key',
-              helperText: 'leer = geteilter Test-Key „3"',
-              filled: true,
-              border: OutlineInputBorder(),
-            ),
           ),
         ],
       ),
