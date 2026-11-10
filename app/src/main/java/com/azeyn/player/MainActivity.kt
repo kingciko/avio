@@ -267,6 +267,19 @@ private fun AzeynApp() {
     val chosen = playlists.firstOrNull { it.id == selectedId }
     val downloader = remember { M3uDownloadClient() }
     val xtream = remember { XtreamApi() }
+    val favoritesRepository = remember(context) { FavoritesRepository(context.applicationContext) }
+    var favoriteKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(selectedId) {
+        favoriteKeys = runCatching { favoritesRepository.all().map { it.key }.toSet() }.getOrDefault(emptySet())
+    }
+    fun toggleFavorite(item: FavoriteItem) {
+        scope.launch {
+            val favorite = item.key !in favoriteKeys
+            runCatching { favoritesRepository.setFavorite(item, favorite) }
+                .onSuccess { favoriteKeys = if (favorite) favoriteKeys + item.key else favoriteKeys - item.key }
+                .onFailure { error = it.message ?: "Favorit konnte nicht gespeichert werden." }
+        }
+    }
 
     LaunchedEffect(section) {
         runCatching { repository.all() }
@@ -407,6 +420,10 @@ private fun AzeynApp() {
                                     Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                                     Text(entry.group ?: section, color = Muted, fontSize = 12.sp)
                                 }
+                                val favoriteKey = FavoritesRepository.key(chosen!!.id, entry.tvgId?.takeIf { it.isNotBlank() } ?: entry.streamUrl)
+                                TextButton(onClick = { toggleFavorite(FavoriteItem(favoriteKey, chosen.id, entry.title, entry.group, entry.streamUrl)) }) {
+                                    Text(if (favoriteKey in favoriteKeys) "★" else "☆", color = Cyan)
+                                }
                                 Text("M3U", color = Cyan, fontSize = 11.sp)
                             }
                         }
@@ -432,6 +449,16 @@ private fun AzeynApp() {
                                 Column(Modifier.weight(1f)) {
                                     Text(entry.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                                     Text(entry.categoryId?.let { "Kategorie $it" } ?: section, color = Muted, fontSize = 12.sp)
+                                }
+                                if (section != "Serien") {
+                                    val mediaType = if (section == "Live TV") XtreamMediaType.LIVE else XtreamMediaType.MOVIE
+                                    val streamUrl = runCatching { XtreamPlaybackUrlBuilder.build(chosen!!, mediaType, entry.id, entry.containerExtension) }.getOrNull()
+                                    if (streamUrl != null) {
+                                        val favoriteKey = FavoritesRepository.key(chosen!!.id, entry.id.toString())
+                                        TextButton(onClick = { toggleFavorite(FavoriteItem(favoriteKey, chosen.id, entry.name, section, streamUrl)) }) {
+                                            Text(if (favoriteKey in favoriteKeys) "★" else "☆", color = Cyan)
+                                        }
+                                    }
                                 }
                                 Text(entry.streamType ?: "STREAM", color = Cyan, fontSize = 11.sp)
                             }
