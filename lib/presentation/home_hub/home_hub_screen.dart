@@ -108,10 +108,10 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
                     : LiveTvScreen(repo: IptvRepository(source), embedded: false),
               )),
               onMovies: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => source == null ? const SizedBox.shrink() : VodScreen(source: source),
+                builder: (_) => source == null ? const PlaylistsScreen() : VodScreen(source: source),
               )),
               onSeries: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => source == null ? const SizedBox.shrink() : SeriesScreen(source: source),
+                builder: (_) => source == null ? const PlaylistsScreen() : SeriesScreen(source: source),
               )),
             ),
             if (livePreview != null)
