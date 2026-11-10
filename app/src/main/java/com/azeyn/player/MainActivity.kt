@@ -239,6 +239,9 @@ private fun AzeynApp() {
     var error by remember(section) { mutableStateOf<String?>(null) }
     var expanded by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf<PlaybackItem?>(null) }
+    var selectedSeries by remember { mutableStateOf<XtreamStream?>(null) }
+    var seasons by remember { mutableStateOf<List<com.azeyn.player.data.XtreamSeason>>(emptyList()) }
+    var seriesLoading by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val mediaPlayback = remember(context) { MediaPlayback(context.applicationContext) }
     DisposableEffect(mediaPlayback) { onDispose { mediaPlayback.release() } }
@@ -282,6 +285,32 @@ private fun AzeynApp() {
 
     if (playing != null) {
         PlaybackScreen(item = playing!!, playback = mediaPlayback, onBack = { playing = null })
+        return
+    }
+    if (selectedSeries != null) {
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { selectedSeries = null; seasons = emptyList() }) { Text("Zurück") }
+                Spacer(Modifier.width(12.dp))
+                Text(selectedSeries!!.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            }
+            if (seriesLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(seasons, key = { it.seasonNumber }) { season ->
+                    item { Text(season.name, color = Cyan, fontWeight = FontWeight.Bold) }
+                    items(season.episodes, key = { it.id }) { episode ->
+                        Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable {
+                            runCatching { XtreamPlaybackUrlBuilder.build(chosen!!, XtreamMediaType.SERIES_EPISODE, episode.id, episode.containerExtension) }
+                                .onSuccess { playing = PlaybackItem(episode.title, it, season.name) }
+                                .onFailure { error = it.message ?: "Episode konnte nicht gestartet werden." }
+                        }.padding(14.dp)) {
+                            Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title, color = Color.White)
+                        }
+                    }
+                }
+            }
+            if (seasons.isEmpty() && !seriesLoading) Text("Keine Episodeninformationen gefunden.", color = Muted)
+        }
         return
     }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -330,10 +359,21 @@ private fun AzeynApp() {
                     } else {
                         items(xtreamEntries, key = { it.id.toString() }) { entry ->
                             Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable {
-                                val mediaType = when (section) { "Live TV" -> XtreamMediaType.LIVE; "Filme" -> XtreamMediaType.MOVIE; else -> XtreamMediaType.SERIES_EPISODE }
-                                runCatching { XtreamPlaybackUrlBuilder.build(chosen!!, mediaType, entry.id, entry.containerExtension) }
-                                    .onSuccess { playing = PlaybackItem(entry.name, it, section) }
-                                    .onFailure { error = it.message ?: "Stream-URL konnte nicht erstellt werden." }
+                                if (section == "Serien") {
+                                    selectedSeries = entry
+                                    seriesLoading = true
+                                    scope.launch {
+                                        runCatching { xtream.seriesDetails(chosen!!, entry.id) }
+                                            .onSuccess { seasons = it }
+                                            .onFailure { error = it.message ?: "Seriendetails konnten nicht geladen werden."; selectedSeries = null }
+                                        seriesLoading = false
+                                    }
+                                } else {
+                                    val mediaType = if (section == "Live TV") XtreamMediaType.LIVE else XtreamMediaType.MOVIE
+                                    runCatching { XtreamPlaybackUrlBuilder.build(chosen!!, mediaType, entry.id, entry.containerExtension) }
+                                        .onSuccess { playing = PlaybackItem(entry.name, it, section) }
+                                        .onFailure { error = it.message ?: "Stream-URL konnte nicht erstellt werden." }
+                                }
                             }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(entry.name, color = Color.White, fontWeight = FontWeight.SemiBold)
