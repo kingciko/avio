@@ -489,7 +489,12 @@ private fun AzeynApp() {
 
 
 @Composable private fun PlaybackScreen(item: PlaybackItem, playback: MediaPlayback, onBack: () -> Unit) {
-    LaunchedEffect(item.url) { playback.play(item) }
+    val context = LocalContext.current
+    val history = remember(context) { com.azeyn.player.data.PlaybackHistoryRepository(context.applicationContext) }
+    LaunchedEffect(item.url) {
+        playback.play(item)
+        runCatching { history.record(item) }
+    }
     Column(Modifier.fillMaxSize().background(Color.Black).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = onBack) { Text("Zurück") }
