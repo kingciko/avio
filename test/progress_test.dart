@@ -18,11 +18,35 @@ void main() {
     expect(q.finished, isFalse);
   });
 
-  test('json round-trip', () {
+  test('library JSON excludes credential-bearing stream URLs', () {
+    final media = MediaRef(
+      kind: 'movie',
+      id: '42',
+      name: 'Test',
+      streamUrl: 'https://provider.example/movie/user/secret/42.mp4',
+    );
+    final json = media.toJson();
+    expect(json.containsKey('streamUrl'), isFalse);
+    expect(jsonEncode(json), isNot(contains('secret')));
+  });
+
+  test('legacy JSON can still be restored for secure-storage migration', () {
+    final legacy = <String, dynamic>{
+      'kind': 'movie',
+      'id': '42',
+      'name': 'Test',
+      'streamUrl': 'https://provider.example/movie/user/secret/42.mp4',
+    };
+    final restored = MediaRef.fromJson(legacy);
+    expect(restored.streamUrl, legacy['streamUrl']);
+  });
+
+  test('progress JSON round-trip keeps metadata and progress', () {
     final p = Progress(ref: ref('episode'), positionSeconds: 42, durationSeconds: 100, updatedAtMs: 123);
     final back = Progress.fromJson(p.toJson());
     expect(back.ref.key, 'episode:1');
     expect(back.positionSeconds, 42);
     expect(back.ref.resumable, isTrue);
+    expect(back.ref.streamUrl, isEmpty);
   });
 }
