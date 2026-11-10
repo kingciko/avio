@@ -100,7 +100,7 @@ settings/license screens.
 
 ### Concept screens progress
 - [x] Onboarding + Playlist manager (add/edit/delete, Xtream/M3U chooser, connection test, default, status badges). New app bootstrap: empty → onboarding, else → default playlist.
-- [ ] Full EPG grid
+- [x] EPG screen (per-channel programme timeline, current show highlighted, category picker, tap to play live)
 - [x] Player control bar (seekbar / ±10s / audio / subtitles / aspect / speed / fullscreen)
 - [x] Settings + License (playback/language toggles, license card, website link, no in-app purchase)
 - [x] Hero / Featured on Home (TMDB backdrop, Ansehen/Details → catalogue search)
