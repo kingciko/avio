@@ -1,32 +1,36 @@
 # AZEYN PLAYER
 
-Native Android IPTV/VOD player for Android TV, Google TV, Fire TV, phones and tablets. The app plays user-provided playlists only; it does not provide channels or media content.
+Native Android player for Android TV, Google TV, Fire TV, phones and tablets. The app plays user-provided playlists only; it does not provide channels or media content.
 
 ## Product decisions
-- Hybrid home: Live TV, Movies and Series equally prominent.
-- One shared profile.
-- Playlist formats: Xtream Codes and M3U URL.
-- Monthly, Annual and Lifetime licenses are purchased and managed on the AZEYN website only; no in-app purchases.
-- Premium dark palette: #080B14, #111827, cyan #00D4FF, violet #7A00FF.
+- Hybrid home: Live TV, Movies and Series are equally prominent.
+- One shared profile; no user-profile switching.
+- Playlist formats: Xtream Codes and M3U URL, with optional XMLTV EPG URL.
+- Monthly, Annual and Lifetime licenses are planned for purchase and management on the AZEYN website only; no in-app purchases.
+- Premium dark palette: #080B14, #111827, cyan #00D4FF and violet #7A00FF.
 
 ## Technology
 Kotlin, Jetpack Compose, Android Media3/ExoPlayer, OkHttp, DataStore Preferences and Android Keystore AES-GCM.
 
-## Build milestone
-The development branch does not trigger builds for every commit. A build is intentionally deferred until core app flows are implemented and ready for device validation. When ready, run the GitHub Actions workflow manually or merge only after explicit approval.
+## Implemented on the development branch
+- Native Android app shell with responsive navigation rail and mobile bottom navigation.
+- Xtream and M3U playlist setup, editing and removal; credentials and EPG URLs are encrypted at rest.
+- M3U parsing and bounded playlist download; Xtream categories, live/VOD/series catalogs and playback URL construction.
+- XMLTV EPG parsing and programme guide with channel mapping and day navigation.
+- Media3 playback with buffering/error states, retry, playback history and resume position.
+- Favorites, global search, series seasons/episodes and direct episode playback.
+- Local catalog cache with 24-hour expiry, manual refresh and cache management.
+- Playlist-scoped cleanup for cache, favorites and playback history.
+- Keystore decryption failures are surfaced to the user instead of being silently treated as empty data.
+- Basic TV remote focus handling on key screens; full device-level navigation has not yet been verified.
 
-## Current implementation
-- Native Android app shell with TV navigation rail and mobile bottom navigation.
-- Xtream and M3U playlist configuration with encrypted credentials.
-- M3U parser and bounded playlist download.
-- Xtream category/content API and playback URL construction.
-- XMLTV parser and bounded EPG download foundation.
-- Media3 playback screen foundation.
-- Local favorites persistence foundation.
+## Not yet ready for release
+- Complete and verify D-pad focus order, focus restoration, keyboard input and remote-control behavior on Android TV / Fire TV hardware.
+- Add and verify launcher artwork, TV banner and store assets.
+- Review network, playlist parsing and playback edge cases against real M3U and Xtream providers.
+- Complete automated tests and a full Android build, then install and validate on phone and TV devices.
+- Implement website licensing/activation integration before enabling paid-license enforcement.
+- Review privacy, data export/reset and recovery flows for encrypted local data.
 
-## Remaining before first usable APK
-- Wire EPG and series seasons/episodes into the UI.
-- Add favorites and global search screens.
-- Complete remote-control focus and navigation behavior.
-- Add playback recovery, error states and real-device verification.
-- Run full build and automated tests at the usable-app milestone.
+## Build policy
+Feature-branch pushes and pull-request updates do not trigger CI builds. A build is intentionally deferred until the core app is genuinely usable and ready for device validation. Do not merge the development branch or trigger a release build without explicit approval.
