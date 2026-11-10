@@ -85,6 +85,7 @@ private fun AzeynApp() {
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 if (!wide) Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically) { Brand() }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     showAdd -> AddPlaylistScreen(
                         initial = editingPlaylist,
@@ -124,6 +125,7 @@ private fun AzeynApp() {
                     selected == "Suche" -> SearchScreen(repository)
                     selected in listOf("Live TV", "Filme", "Serien") -> SourceContentScreen(selected, repository)
                     else -> PlaceholderScreen(selected)
+                }
                 }
                 statusMessage?.let { Text(it, color=Cyan, modifier=Modifier.padding(horizontal=20.dp, vertical=8.dp)) }
                 if (!wide && !showAdd) {
