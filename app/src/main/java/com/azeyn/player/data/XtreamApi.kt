@@ -135,6 +135,7 @@ class XtreamApi(
             categoryId = item.optString("category_id").takeIf(String::isNotBlank),
             streamType = item.optString("stream_type").takeIf(String::isNotBlank),
             containerExtension = item.optString("container_extension").takeIf(String::isNotBlank),
+            epgChannelId = item.optString("epg_channel_id").takeIf(String::isNotBlank),
             epgChannelId = item.optString("epg_channel_id").takeIf(String::isNotBlank)
         )
     }
