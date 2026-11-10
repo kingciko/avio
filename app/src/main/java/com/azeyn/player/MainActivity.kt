@@ -26,6 +26,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azeyn.player.data.PlaylistConfig
 import com.azeyn.player.data.PlaylistRepository
+import com.azeyn.player.data.M3uDownloadClient
+import com.azeyn.player.data.PlaylistEntry
+import com.azeyn.player.data.XtreamApi
+import com.azeyn.player.data.XtreamStream
 import kotlinx.coroutines.launch
 
 private val Bg = Color(0xFF080B14)
@@ -95,6 +99,7 @@ private fun AzeynApp() {
                             }
                         }
                     )
+                    selected in listOf("Live TV", "Filme", "Serien") -> SourceContentScreen(selected, repository)
                     else -> PlaceholderScreen(selected)
                 }
                 statusMessage?.let { Text(it, color=Cyan, modifier=Modifier.padding(horizontal=20.dp, vertical=8.dp)) }
@@ -216,6 +221,116 @@ private fun AzeynApp() {
         }
     }
 }
+
+@Composable private fun SourceContentScreen(section: String, repository: PlaylistRepository) {
+    var playlists by remember { mutableStateOf<List<PlaylistConfig>>(emptyList()) }
+    var selectedId by remember(section) { mutableStateOf<String?>(null) }
+    var m3uEntries by remember(section) { mutableStateOf<List<PlaylistEntry>>(emptyList()) }
+    var xtreamEntries by remember(section) { mutableStateOf<List<XtreamStream>>(emptyList()) }
+    var loading by remember(section) { mutableStateOf(false) }
+    var loaded by remember(section) { mutableStateOf(false) }
+    var error by remember(section) { mutableStateOf<String?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val chosen = playlists.firstOrNull { it.id == selectedId }
+    val downloader = remember { M3uDownloadClient() }
+    val xtream = remember { XtreamApi() }
+
+    LaunchedEffect(section) {
+        runCatching { repository.all() }
+            .onSuccess { playlists = it; selectedId = it.firstOrNull()?.id }
+            .onFailure { error = it.message ?: "Playlists konnten nicht geladen werden." }
+    }
+
+    fun load() {
+        val source = chosen ?: return
+        scope.launch {
+            loading = true
+            loaded = false
+            error = null
+            m3uEntries = emptyList()
+            xtreamEntries = emptyList()
+            try {
+                if (source.kind == "M3U") {
+                    m3uEntries = downloader.download(source.endpoint)
+                } else {
+                    xtreamEntries = when (section) {
+                        "Live TV" -> xtream.liveStreams(source)
+                        "Filme" -> xtream.vodStreams(source)
+                        else -> xtream.series(source)
+                    }
+                }
+                loaded = true
+            } catch (exception: Exception) {
+                error = exception.message ?: "Inhalte konnten nicht geladen werden."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("AZEYN LIBRARY", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
+        Text(section, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        if (playlists.isEmpty()) {
+            Text("Füge zuerst unter Playlists eine Quelle hinzu.", color = Muted)
+        } else {
+            Box(Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(chosen?.name ?: "Quelle auswählen")
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    playlists.forEach { source ->
+                        DropdownMenuItem(text = { Text(source.name) }, onClick = {
+                            selectedId = source.id
+                            expanded = false
+                            loaded = false
+                            error = null
+                        })
+                    }
+                }
+            }
+            Button(onClick = { load() }, enabled = chosen != null && !loading, colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                Text(if (loading) "Lädt …" else "Inhalte laden")
+            }
+            if (loading) {
+                LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
+                Text("Verbinde mit deiner Playlist …", color = Muted)
+            }
+            error?.let { Text(it, color = Color(0xFFFF8585)) }
+            if (loaded) {
+                val count = if (chosen?.kind == "M3U") m3uEntries.size else xtreamEntries.size
+                Text("$count Einträge gefunden", color = Muted, fontSize = 12.sp)
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (chosen?.kind == "M3U") {
+                        items(m3uEntries) { entry ->
+                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text(entry.group ?: section, color = Muted, fontSize = 12.sp)
+                                }
+                                Text("M3U", color = Cyan, fontSize = 11.sp)
+                            }
+                        }
+                    } else {
+                        items(xtreamEntries, key = { it.id.toString() }) { entry ->
+                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text(entry.categoryId?.let { "Kategorie $it" } ?: section, color = Muted, fontSize = 12.sp)
+                                }
+                                Text(entry.streamType ?: "STREAM", color = Cyan, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            } else if (!loading && error == null) {
+                Text("Wähle eine Quelle und lade die Inhalte.", color = Muted)
+            }
+        }
+    }
+}
+
 @Composable private fun PlaceholderScreen(title:String) {
     Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center) {
         Column(horizontalAlignment=Alignment.CenterHorizontally){Text(title,color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold);Text("Dieser Bereich wird als nächstes angebunden.",color=Muted)}
