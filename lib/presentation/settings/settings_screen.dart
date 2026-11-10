@@ -3,7 +3,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/brand.dart';
 import '../../core/config.dart';
 import '../../core/constants.dart';
+import '../../data/repositories/playlist_repository.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../../data/sources/data_cache.dart';
 import '../library/my_list_screen.dart';
 import '../playlists/playlists_screen.dart';
 
@@ -21,6 +23,17 @@ class SettingsScreen extends StatelessWidget {
         SnackBar(content: Text('Website: ${AppConfig.websiteUrl}')),
       );
     }
+  }
+
+  Future<void> _refreshNow(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    await DataCache.instance.clear();
+    PlaylistRepository.instance.requestReload();
+    navigator.popUntil((route) => route.isFirst);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Playlist wird neu geladen …')),
+    );
   }
 
   @override
@@ -74,6 +87,43 @@ class SettingsScreen extends StatelessWidget {
                     ],
                     onChanged: (v) { if (v != null) set.setLanguage(v); },
                   ),
+                ),
+              ]),
+
+              _section('Playlist-Aktualisierung'),
+              _card([
+                ListTile(
+                  leading: const Icon(Icons.schedule),
+                  title: const Text('Automatisch aktualisieren'),
+                  trailing: DropdownButton<String>(
+                    value: set.refreshMode,
+                    underline: const SizedBox.shrink(),
+                    dropdownColor: Azeyn.surfaceElevated,
+                    items: const [
+                      DropdownMenuItem(value: 'daily', child: Text('Alle 24 Stunden')),
+                      DropdownMenuItem(value: 'weekly', child: Text('Einmal pro Woche')),
+                      DropdownMenuItem(value: 'manual', child: Text('Nur manuell')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) set.setRefreshMode(v);
+                    },
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.refresh),
+                  title: const Text('Jetzt aktualisieren'),
+                  subtitle: FutureBuilder<DateTime?>(
+                    future: DataCache.instance.lastUpdated(),
+                    builder: (context, snap) {
+                      final t = snap.data;
+                      if (t == null) return const Text('Noch keine gespeicherten Daten');
+                      String two(int n) => n.toString().padLeft(2, '0');
+                      return Text('Zuletzt geladen: ${two(t.day)}.${two(t.month)}.${t.year} '
+                          '${two(t.hour)}:${two(t.minute)}');
+                    },
+                  ),
+                  onTap: () => _refreshNow(context),
                 ),
               ]),
 

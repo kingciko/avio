@@ -3,6 +3,7 @@ import 'core/constants.dart';
 import 'core/theme.dart';
 import 'data/models/playlist.dart';
 import 'data/repositories/playlist_repository.dart';
+import 'data/repositories/settings_repository.dart';
 import 'data/sources/source_factory.dart';
 import 'presentation/onboarding/add_playlist_screen.dart';
 import 'presentation/shell/m3u_shell.dart';
@@ -42,12 +43,13 @@ class _AppRootState extends State<AppRoot> {
   }
 
   Widget _launch(Playlist p) {
-    if (_builtId == p.id && _built != null) return _built!;
-    _builtId = p.id;
+    final key = '${p.id}#${_repo.reloadToken}';
+    if (_builtId == key && _built != null) return _built!;
+    _builtId = key;
     if (p.isXtream) {
-      _built = MainShell(source: SourceFactory.xtream(p));
+      _built = MainShell(key: ValueKey(key), source: SourceFactory.xtream(p));
     } else {
-      _built = M3uShell(source: SourceFactory.m3u(p));
+      _built = M3uShell(key: ValueKey(key), source: SourceFactory.m3u(p));
     }
     return _built!;
   }
@@ -55,9 +57,10 @@ class _AppRootState extends State<AppRoot> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _repo,
+      listenable: Listenable.merge([_repo, SettingsRepository.instance]),
       builder: (context, _) {
-        if (!_repo.loaded) {
+        // Settings carry the refresh interval, so wait for them before loading data.
+        if (!_repo.loaded || !SettingsRepository.instance.loaded) {
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
         if (_repo.isEmpty) {

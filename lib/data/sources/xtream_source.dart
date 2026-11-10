@@ -3,7 +3,9 @@ import 'package:http/http.dart' as http;
 import '../models/category.dart';
 import '../models/channel.dart';
 import '../models/fixture.dart';
+import '../repositories/settings_repository.dart';
 import 'broadcaster_map.dart';
+import 'data_cache.dart';
 import '../models/epg_entry.dart';
 import '../../core/youtube.dart';
 import '../models/vod.dart';
@@ -35,12 +37,56 @@ class XtreamSource implements PlaylistSource {
         },
       );
 
+  /// Playlist data that is cached on disk and only reloaded after the refresh
+  /// interval from Settings. Login and EPG are always fetched live.
+  static const Set<String> _cachedActions = {
+    'get_live_categories',
+    'get_live_streams',
+    'get_vod_categories',
+    'get_vod_streams',
+    'get_series_categories',
+    'get_series',
+    'get_vod_info',
+    'get_series_info',
+  };
+
+  String? _cacheKey(Map<String, String> params) {
+    final action = params['action'];
+    if (action == null || !_cachedActions.contains(action)) return null;
+    final names = params.keys.toList()..sort();
+    final query = names.map((n) => '$n=${params[n]}').join('&');
+    return 'xtream|${base.host}:${base.port}|$username|$query';
+  }
+
   Future<dynamic> _get(Map<String, String> params) async {
-    final res = await _client.get(_api(params));
-    if (res.statusCode != 200) {
-      throw Exception('Xtream API HTTP ${res.statusCode}');
+    final key = _cacheKey(params);
+    if (key != null) {
+      final cached = await DataCache.instance
+          .read(key, maxAge: SettingsRepository.instance.refreshMaxAge);
+      if (cached != null) {
+        try {
+          return jsonDecode(cached);
+        } catch (_) {
+          // Corrupt entry: fall through and reload.
+        }
+      }
     }
-    return jsonDecode(res.body);
+    try {
+      final res = await _client.get(_api(params));
+      if (res.statusCode != 200) {
+        throw Exception('Xtream API HTTP ${res.statusCode}');
+      }
+      final decoded = jsonDecode(res.body);
+      if (key != null) await DataCache.instance.write(key, res.body);
+      return decoded;
+    } catch (_) {
+      // Offline or server error: fall back to older saved data if there is any.
+      if (key != null) {
+        final stale = await DataCache.instance.read(key);
+        if (stale != null) return jsonDecode(stale);
+      }
+      rethrow;
+    }
   }
 
   /// Validates credentials; returns the raw user/server info map.

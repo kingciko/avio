@@ -12,12 +12,16 @@ class SettingsRepository extends ChangeNotifier {
   static const _kLang = 'set_language';
   static const _kTmdb = 'set_tmdb_key';
   static const _kSports = 'set_sportsdb_key';
+  static const _kRefresh = 'set_refresh_mode';
 
   bool autoplayNext = true;
   bool startOnBoot = false;
   String language = 'de';
   String tmdbKey = '';
   String sportsDbKey = '';
+
+  /// How often playlist data is reloaded: 'daily', 'weekly' or 'manual'.
+  String refreshMode = 'daily';
   bool _loaded = false;
   bool get loaded => _loaded;
 
@@ -28,6 +32,7 @@ class SettingsRepository extends ChangeNotifier {
     language = p.getString(_kLang) ?? 'de';
     tmdbKey = p.getString(_kTmdb) ?? '';
     sportsDbKey = p.getString(_kSports) ?? '';
+    refreshMode = p.getString(_kRefresh) ?? 'daily';
     _loaded = true;
     notifyListeners();
   }
@@ -60,6 +65,24 @@ class SettingsRepository extends ChangeNotifier {
     sportsDbKey = v.trim();
     notifyListeners();
     (await SharedPreferences.getInstance()).setString(_kSports, sportsDbKey);
+  }
+
+  Future<void> setRefreshMode(String mode) async {
+    refreshMode = mode;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setString(_kRefresh, mode);
+  }
+
+  /// Maximum age of cached playlist data; null means "only refresh manually".
+  Duration? get refreshMaxAge {
+    switch (refreshMode) {
+      case 'weekly':
+        return const Duration(days: 7);
+      case 'manual':
+        return null;
+      default:
+        return const Duration(hours: 24);
+    }
   }
 
   /// In-app key wins; otherwise the build-time --dart-define value.

@@ -1,6 +1,8 @@
 import 'package:http/http.dart' as http;
 import '../models/category.dart';
 import '../models/channel.dart';
+import '../repositories/settings_repository.dart';
+import 'data_cache.dart';
 import 'playlist_source.dart';
 
 /// Parses standard extended M3U playlists (#EXTM3U / #EXTINF).
@@ -18,13 +20,26 @@ class M3uSource implements PlaylistSource {
   static final _attr = RegExp(r'([a-zA-Z0-9-]+)="([^"]*)"');
 
   Future<List<Channel>> _load() async {
-    if (_cache != null) return _cache!;
-    final res = await _client.get(source);
-    if (res.statusCode != 200) {
-      throw Exception('Playlist fetch failed: HTTP ${res.statusCode}');
+    final cached = _cache;
+    if (cached != null) return cached;
+    final key = 'm3u|$source';
+    final saved =
+        await DataCache.instance.read(key, maxAge: SettingsRepository.instance.refreshMaxAge);
+    if (saved != null) {
+      return _cache = parse(saved);
     }
-    _cache = parse(res.body);
-    return _cache!;
+    try {
+      final res = await _client.get(source);
+      if (res.statusCode != 200) {
+        throw Exception('Playlist fetch failed: HTTP ${res.statusCode}');
+      }
+      await DataCache.instance.write(key, res.body);
+      return _cache = parse(res.body);
+    } catch (_) {
+      final stale = await DataCache.instance.read(key);
+      if (stale != null) return _cache = parse(stale);
+      rethrow;
+    }
   }
 
   /// All entries of the playlist (cached after the first load).

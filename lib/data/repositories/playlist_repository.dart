@@ -23,6 +23,15 @@ class PlaylistRepository extends ChangeNotifier {
   bool get isEmpty => _items.isEmpty;
   bool get loaded => _loaded;
 
+  /// Bumped to make the app rebuild its screens with freshly loaded data.
+  int get reloadToken => _reloadToken;
+  int _reloadToken = 0;
+
+  void requestReload() {
+    _reloadToken++;
+    notifyListeners();
+  }
+
   Playlist? get defaultPlaylist {
     if (_items.isEmpty) return null;
     return _items.firstWhere((p) => p.isDefault, orElse: () => _items.first);
