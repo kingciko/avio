@@ -17,7 +17,8 @@ data class XtreamStream(
     val name: String,
     val streamIcon: String?,
     val categoryId: String?,
-    val streamType: String?
+    val streamType: String?,
+    val containerExtension: String? = null
 )
 
 class XtreamApi(
@@ -106,7 +107,8 @@ class XtreamApi(
             name = item.optString("name", "Unbenannt"),
             streamIcon = item.optString("stream_icon").takeIf(String::isNotBlank),
             categoryId = item.optString("category_id").takeIf(String::isNotBlank),
-            streamType = item.optString("stream_type").takeIf(String::isNotBlank)
+            streamType = item.optString("stream_type").takeIf(String::isNotBlank),
+            containerExtension = item.optString("container_extension").takeIf(String::isNotBlank)
         )
     }
 }

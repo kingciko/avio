@@ -21,6 +21,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.ui.PlayerView
+import com.azeyn.player.playback.MediaPlayback
+import com.azeyn.player.playback.PlaybackItem
+import com.azeyn.player.data.XtreamMediaType
+import com.azeyn.player.data.XtreamPlaybackUrlBuilder
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -231,6 +237,10 @@ private fun AzeynApp() {
     var loaded by remember(section) { mutableStateOf(false) }
     var error by remember(section) { mutableStateOf<String?>(null) }
     var expanded by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf<PlaybackItem?>(null) }
+    val context = LocalContext.current
+    val mediaPlayback = remember(context) { MediaPlayback(context.applicationContext) }
+    DisposableEffect(mediaPlayback) { onDispose { mediaPlayback.release() } }
     val scope = rememberCoroutineScope()
     val chosen = playlists.firstOrNull { it.id == selectedId }
     val downloader = remember { M3uDownloadClient() }
@@ -269,6 +279,10 @@ private fun AzeynApp() {
         }
     }
 
+    if (playing != null) {
+        PlaybackScreen(item = playing!!, playback = mediaPlayback, onBack = { playing = null })
+        return
+    }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("AZEYN LIBRARY", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
         Text(section, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
@@ -304,7 +318,7 @@ private fun AzeynApp() {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (chosen?.kind == "M3U") {
                         items(m3uEntries) { entry ->
-                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable { playing = PlaybackItem(entry.title, entry.streamUrl, entry.group) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                                     Text(entry.group ?: section, color = Muted, fontSize = 12.sp)
@@ -314,7 +328,12 @@ private fun AzeynApp() {
                         }
                     } else {
                         items(xtreamEntries, key = { it.id.toString() }) { entry ->
-                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable {
+                                val mediaType = when (section) { "Live TV" -> XtreamMediaType.LIVE; "Filme" -> XtreamMediaType.MOVIE; else -> XtreamMediaType.SERIES_EPISODE }
+                                runCatching { XtreamPlaybackUrlBuilder.build(chosen!!, mediaType, entry.id, entry.containerExtension) }
+                                    .onSuccess { playing = PlaybackItem(entry.name, it, section) }
+                                    .onFailure { error = it.message ?: "Stream-URL konnte nicht erstellt werden." }
+                            }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(entry.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                                     Text(entry.categoryId?.let { "Kategorie $it" } ?: section, color = Muted, fontSize = 12.sp)
@@ -328,6 +347,19 @@ private fun AzeynApp() {
                 Text("Wähle eine Quelle und lade die Inhalte.", color = Muted)
             }
         }
+    }
+}
+
+
+@Composable private fun PlaybackScreen(item: PlaybackItem, playback: MediaPlayback, onBack: () -> Unit) {
+    LaunchedEffect(item.url) { playback.play(item) }
+    Column(Modifier.fillMaxSize().background(Color.Black).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = onBack) { Text("Zurück") }
+            Spacer(Modifier.width(14.dp))
+            Column { Text(item.title, color = Color.White, fontWeight = FontWeight.Bold); item.subtitle?.let { Text(it, color = Muted, fontSize = 12.sp) } }
+        }
+        AndroidView(modifier = Modifier.fillMaxWidth().weight(1f), factory = { ctx -> PlayerView(ctx).apply { player = playback.player; useController = true; controllerAutoShow = true; keepScreenOn = true } }, update = { it.player = playback.player })
     }
 }
 
