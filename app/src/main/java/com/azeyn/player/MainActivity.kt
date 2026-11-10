@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -189,19 +191,21 @@ private fun AzeynApp() {
     var name by remember(initial?.id){mutableStateOf(initial?.name.orEmpty())}; var server by remember(initial?.id){mutableStateOf(initial?.endpoint.orEmpty())}
     var user by remember(initial?.id){mutableStateOf(initial?.username.orEmpty())}; var password by remember(initial?.id){mutableStateOf(initial?.secret.orEmpty())}; var m3u by remember(initial?.id){mutableStateOf(initial?.endpoint.orEmpty())}; var epgUrl by remember(initial?.id){mutableStateOf(initial?.epgUrl.orEmpty())}
     var error by remember{mutableStateOf<String?>(null)}
-    Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    var showPassword by remember(initial?.id){mutableStateOf(false)}
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text(if(initial==null) "PLAYLIST VERBINDEN" else "PLAYLIST BEARBEITEN",color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
         Text(if(initial==null) "Deine Inhalte. Deine Wahl." else "Quelle aktualisieren",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             listOf("Xtream Codes","M3U URL").forEach{Button(onClick={type=it;error=null},colors=ButtonDefaults.buttonColors(containerColor=if(type==it)Violet else Elevated)){Text(it)}}
         }
-        OutlinedTextField(name,{name=it},label={Text("Playlist-Name (optional)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+        OutlinedTextField(name,{name=it},label={Text("Playlist-Name (optional)")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true)
         if(type=="Xtream Codes") {
-            OutlinedTextField(server,{server=it},label={Text("Server-URL")},modifier=Modifier.fillMaxWidth(),singleLine=true)
-            OutlinedTextField(user,{user=it},label={Text("Benutzername")},modifier=Modifier.fillMaxWidth(),singleLine=true)
-            OutlinedTextField(password,{password=it},label={Text("Passwort")},modifier=Modifier.fillMaxWidth(),singleLine=true,visualTransformation=PasswordVisualTransformation())
-        } else OutlinedTextField(m3u,{m3u=it},label={Text("M3U-Playlist-URL")},modifier=Modifier.fillMaxWidth(),singleLine=true)
-        OutlinedTextField(epgUrl,{epgUrl=it},label={Text("EPG-URL (optional, XMLTV)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+            OutlinedTextField(server,{server=it},label={Text("Server-URL")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true)
+            OutlinedTextField(user,{user=it},label={Text("Benutzername")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true)
+            OutlinedTextField(password,{password=it},label={Text("Passwort")},modifier=Modifier.weight(1f).focusable(),singleLine=true,visualTransformation=if(showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation())
+            TextButton(onClick={showPassword=!showPassword}){Text(if(showPassword) "Verbergen" else "Anzeigen",color=Cyan)}
+        } else OutlinedTextField(m3u,{m3u=it},label={Text("M3U-Playlist-URL")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true)
+        OutlinedTextField(epgUrl,{epgUrl=it},label={Text("EPG-URL (optional, XMLTV)")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true)
         Text("AZEYN liefert keine Sender oder Streams. Zugangsdaten und EPG-Adresse werden lokal geschützt gespeichert.",color=Muted,fontSize=12.sp)
         error?.let { Text(it,color=Color(0xFFFF7777)) }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
