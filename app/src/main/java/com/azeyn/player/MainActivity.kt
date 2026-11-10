@@ -59,6 +59,7 @@ private fun AzeynApp() {
     var showAdd by remember { mutableStateOf(false) }
     var refreshPlaylists by remember { mutableIntStateOf(0) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var moreExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val repository = remember(context) { PlaylistRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
@@ -112,8 +113,20 @@ private fun AzeynApp() {
                 statusMessage?.let { Text(it, color=Cyan, modifier=Modifier.padding(horizontal=20.dp, vertical=8.dp)) }
                 if (!wide && !showAdd) {
                     NavigationBar(containerColor=SurfaceAz) {
-                        listOf("Home","Live TV","Filme","Serien","Mehr").forEach {
-                            NavigationBarItem(selected==it, {selected=it}, icon={Text(when(it){"Home"->"⌂";"Live TV"->"◉";"Filme"->"▣";"Serien"->"▤";else->"⋯"})}, label={Text(it)})
+                        listOf("Home","Live TV","Filme","Serien","Mehr").forEach { item ->
+                            Box {
+                                NavigationBarItem(selected==item, {
+                                    if (item == "Mehr") moreExpanded = true else selected = item
+                                }, icon={Text(when(item){"Home"->"⌂";"Live TV"->"◉";"Filme"->"▣";"Serien"->"▤";else->"⋯"})}, label={Text(item)})
+                                DropdownMenu(expanded = item == "Mehr" && moreExpanded, onDismissRequest = { moreExpanded = false }) {
+                                    listOf("EPG","Suche","Favoriten","Playlists","Einstellungen").forEach { destination ->
+                                        DropdownMenuItem(text = { Text(destination) }, onClick = {
+                                            selected = destination
+                                            moreExpanded = false
+                                        })
+                                    }
+                                }
+                            }
                         }
                     }
                 }
