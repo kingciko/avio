@@ -40,7 +40,7 @@ class ContentCacheRepository(private val context: Context, private val secrets: 
 
     suspend fun stats(): Pair<Int, Long> {
         cleanupExpired()
-        val values = context.contentCacheStore.data.first().asMap().filterKeys { it.name.startsWith("cache_") }.values
+        val values = context.contentCacheStore.data.first().asMap().filterKeys { it.name.startsWith("cache_") }.values.filterIsInstance<String>()
         return values.size to values.sumOf { it.length.toLong() * 2L }
     }
 
@@ -55,4 +55,6 @@ class ContentCacheRepository(private val context: Context, private val secrets: 
     suspend fun clearAll() { context.contentCacheStore.edit { prefs -> prefs.asMap().keys.filter { it.name.startsWith("cache_") }.forEach { prefs.remove(it) } } }
 
     suspend fun clear(playlistId: String, section: String, categoryId: String?) { context.contentCacheStore.edit { it.remove(key(playlistId, section, categoryId)) } }
+
+    companion object { const val CACHE_TTL_MS = 24L * 60L * 60L * 1000L }
 }
