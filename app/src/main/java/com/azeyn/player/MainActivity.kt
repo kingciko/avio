@@ -336,12 +336,17 @@ private fun AzeynApp() {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(season.name, color = Cyan, fontWeight = FontWeight.Bold)
                         season.episodes.forEach { episode ->
-                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable {
-                                runCatching { XtreamPlaybackUrlBuilder.build(chosen!!, XtreamMediaType.SERIES_EPISODE, episode.id, episode.containerExtension) }
-                                    .onSuccess { playing = PlaybackItem(episode.title, it, season.name) }
-                                    .onFailure { error = it.message ?: "Episode konnte nicht gestartet werden." }
-                            }.padding(14.dp)) {
-                                Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title, color = Color.White)
+                            val episodeUrl = runCatching { XtreamPlaybackUrlBuilder.build(chosen!!, XtreamMediaType.SERIES_EPISODE, episode.id, episode.containerExtension) }.getOrNull()
+                            val episodeKey = chosen?.let { FavoritesRepository.key(it.id, "episode:" + episode.id) }
+                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title, color = Color.White, modifier = Modifier.weight(1f).clickable {
+                                    episodeUrl?.let { playing = PlaybackItem(episode.title, it, season.name) }
+                                })
+                                if (episodeUrl != null && episodeKey != null && chosen != null) {
+                                    TextButton(onClick = { toggleFavorite(FavoriteItem(episodeKey, chosen.id, episode.title, season.name, episodeUrl)) }) {
+                                        Text(if (episodeKey in favoriteKeys) "★" else "☆", color = Cyan)
+                                    }
+                                }
                             }
                         }
                     }
