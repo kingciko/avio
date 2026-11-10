@@ -31,6 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.azeyn.player.data.FavoritesRepository
+import com.azeyn.player.data.FavoriteItem
 import com.azeyn.player.data.PlaylistConfig
 import com.azeyn.player.data.PlaylistRepository
 import com.azeyn.player.data.M3uDownloadClient
@@ -95,6 +97,7 @@ private fun AzeynApp() {
                         }
                     )
                     selected == "Home" -> HomeScreen(onOpen={selected=it}, onAdd={showAdd=true})
+                    selected == "Favoriten" -> FavoritesScreen(repository = FavoritesRepository(context.applicationContext))
                     selected == "Playlists" -> PlaylistListScreen(
                         repository = repository,
                         refreshKey = refreshPlaylists,
@@ -452,6 +455,29 @@ private fun AzeynApp() {
             Column { Text(item.title, color = Color.White, fontWeight = FontWeight.Bold); item.subtitle?.let { Text(it, color = Muted, fontSize = 12.sp) } }
         }
         AndroidView(modifier = Modifier.fillMaxWidth().weight(1f), factory = { ctx -> PlayerView(ctx).apply { player = playback.player; useController = true; controllerAutoShow = true; keepScreenOn = true } }, update = { it.player = playback.player })
+    }
+}
+
+@Composable
+private fun FavoritesScreen(repository: FavoritesRepository) {
+    var favorites by remember { mutableStateOf<List<FavoriteItem>>(emptyList()) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { runCatching { repository.all() }.onSuccess { favorites = it } }
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("DEINE MERKLISTE", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
+        Text("Favoriten", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        if (favorites.isEmpty()) Text("Noch keine Favoriten gespeichert.", color = Muted)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(favorites, key = { it.key }) { item ->
+                Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(item.subtitle ?: "Gespeicherter Stream", color = Muted, fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { scope.launch { repository.setFavorite(item, false); favorites = repository.all() } }) { Text("Entfernen", color = Color(0xFFFF8585)) }
+                }
+            }
+        }
     }
 }
 
