@@ -269,6 +269,7 @@ private fun AzeynApp() {
     var seriesLoading by remember { mutableStateOf(false) }
     var categories by remember { mutableStateOf<List<com.azeyn.player.data.XtreamCategory>>(emptyList()) }
     var categoryId by remember { mutableStateOf<String?>(null) }
+    var lastLoadedAt by remember { mutableStateOf<Long?>(null) }
     val context = LocalContext.current
     val mediaPlayback = remember(context) { MediaPlayback(context.applicationContext) }
     DisposableEffect(mediaPlayback) { onDispose { mediaPlayback.release() } }
@@ -302,8 +303,6 @@ private fun AzeynApp() {
             loading = true
             loaded = false
             error = null
-            m3uEntries = emptyList()
-            xtreamEntries = emptyList()
             try {
                 if (source.kind == "M3U") {
                     m3uEntries = downloader.download(source.endpoint)
@@ -320,8 +319,13 @@ private fun AzeynApp() {
                     }
                 }
                 loaded = true
+                lastLoadedAt = System.currentTimeMillis()
             } catch (exception: Exception) {
-                error = exception.message ?: "Inhalte konnten nicht geladen werden."
+                error = when {
+                    exception.message?.contains("401") == true || exception.message?.contains("403") == true -> "Zugriff verweigert. Bitte Benutzername, Passwort oder Playlist-Berechtigung prüfen."
+                    exception.message?.contains("timeout", true) == true -> "Zeitüberschreitung. Bitte Internetverbindung prüfen und erneut aktualisieren."
+                    else -> exception.message ?: "Inhalte konnten nicht geladen werden. Bitte Verbindung und Playlist prüfen."
+                }
             } finally {
                 loading = false
             }
@@ -387,7 +391,7 @@ private fun AzeynApp() {
                 }
             }
             Button(onClick = { load() }, enabled = chosen != null && !loading, colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
-                Text(if (loading) "Lädt …" else "Inhalte laden")
+                Text(if (loading) "Lädt …" else if (loaded) "Aktualisieren" else "Inhalte laden")
             }
             if (section == "Live TV" && categories.isNotEmpty() && chosen?.kind == "XTREAM") {
                 var categoryExpanded by remember { mutableStateOf(false) }
@@ -418,6 +422,7 @@ private fun AzeynApp() {
                     }
                 }
             }
+            lastLoadedAt?.let { loadedAt -> Text("Zuletzt aktualisiert: " + java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(loadedAt)), color = Muted, fontSize = 11.sp) }
             if (loading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
                 Text("Verbinde mit deiner Playlist …", color = Muted)
