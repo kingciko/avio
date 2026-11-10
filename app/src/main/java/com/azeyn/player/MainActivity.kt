@@ -184,7 +184,7 @@ private fun AzeynApp() {
 @Composable private fun AddPlaylistScreen(onBack:()->Unit,onSave:(PlaylistConfig)->Unit) {
     var type by remember{mutableStateOf("Xtream Codes")}
     var name by remember{mutableStateOf("")}; var server by remember{mutableStateOf("")}
-    var user by remember{mutableStateOf("")}; var password by remember{mutableStateOf("")}; var m3u by remember{mutableStateOf("")}
+    var user by remember{mutableStateOf("")}; var password by remember{mutableStateOf("")}; var m3u by remember{mutableStateOf("")}; var epgUrl by remember{mutableStateOf("")}
     var error by remember{mutableStateOf<String?>(null)}
     Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text("PLAYLIST VERBINDEN",color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
@@ -198,7 +198,8 @@ private fun AzeynApp() {
             OutlinedTextField(user,{user=it},label={Text("Benutzername")},modifier=Modifier.fillMaxWidth(),singleLine=true)
             OutlinedTextField(password,{password=it},label={Text("Passwort")},modifier=Modifier.fillMaxWidth(),singleLine=true,visualTransformation=PasswordVisualTransformation())
         } else OutlinedTextField(m3u,{m3u=it},label={Text("M3U-Playlist-URL")},modifier=Modifier.fillMaxWidth(),singleLine=true)
-        Text("AZEYN liefert keine Sender oder Streams. Zugangsdaten werden lokal geschützt gespeichert.",color=Muted,fontSize=12.sp)
+        OutlinedTextField(epgUrl,{epgUrl=it},label={Text("EPG-URL (optional, XMLTV)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+        Text("AZEYN liefert keine Sender oder Streams. Zugangsdaten und EPG-Adresse werden lokal geschützt gespeichert.",color=Muted,fontSize=12.sp)
         error?.let { Text(it,color=Color(0xFFFF7777)) }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
             OutlinedButton(onClick=onBack){Text("Zurück")}
@@ -210,7 +211,7 @@ private fun AzeynApp() {
                     type=="Xtream Codes" && (user.isBlank() || password.isBlank()) -> error="Benutzername und Passwort fehlen."
                     else -> {
                         error=null
-                        onSave(PlaylistConfig(id="",name=name.ifBlank { if(type=="Xtream Codes") "Xtream Playlist" else "M3U Playlist" },kind=if(type=="Xtream Codes") "XTREAM" else "M3U",endpoint=endpoint,username=user.takeIf{type=="Xtream Codes"},secret=password.takeIf{type=="Xtream Codes"}))
+                        onSave(PlaylistConfig(id="",name=name.ifBlank { if(type=="Xtream Codes") "Xtream Playlist" else "M3U Playlist" },kind=if(type=="Xtream Codes") "XTREAM" else "M3U",endpoint=endpoint,username=user.takeIf{type=="Xtream Codes"},secret=password.takeIf{type=="Xtream Codes"},epgUrl=epgUrl.trim().takeIf{it.isNotBlank()}))
                     }
                 }
             },colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Speichern")}
