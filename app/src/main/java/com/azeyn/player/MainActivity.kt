@@ -497,6 +497,12 @@ private fun AzeynApp() {
             Column { Text(item.title, color = Color.White, fontWeight = FontWeight.Bold); item.subtitle?.let { Text(it, color = Muted, fontSize = 12.sp) } }
         }
         AndroidView(modifier = Modifier.fillMaxWidth().weight(1f), factory = { ctx -> PlayerView(ctx).apply { player = playback.player; useController = true; controllerAutoShow = true; keepScreenOn = true } }, update = { it.player = playback.player })
+        playback.errorMessage?.let { message ->
+            Column(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(message, color = Color(0xFFFF8585))
+                Button(onClick = { playback.retry(item) }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("Erneut versuchen") }
+            }
+        }
     }
 }
 
