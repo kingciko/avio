@@ -1,15 +1,21 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/playlist.dart';
 
-/// Stores the user's playlists (Xtream / M3U) and the default selection.
-/// SharedPreferences is plain text — for production, store passwords with
-/// flutter_secure_storage.
+/// Stores playlists and the default selection. Xtream passwords are kept in the
+/// platform secure storage (Android Keystore), never in SharedPreferences; the
+/// prefs JSON holds everything else with the password stripped.
 class PlaylistRepository extends ChangeNotifier {
   PlaylistRepository._();
   static final PlaylistRepository instance = PlaylistRepository._();
 
   static const _key = 'playlists_v1';
+  static const _secure = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
+  static String _pwKey(String id) => 'pl_pw_$id';
+
   final List<Playlist> _items = [];
   bool _loaded = false;
 
@@ -25,32 +31,55 @@ class PlaylistRepository extends ChangeNotifier {
   Future<void> load() async {
     if (_loaded) return;
     final p = await SharedPreferences.getInstance();
-    final raw = p.getString(_key);
     _items.clear();
+    final raw = p.getString(_key);
+    var needsMigration = false;
     if (raw != null) {
       try {
-        _items.addAll(Playlist.decode(raw));
+        for (final pl in Playlist.decode(raw)) {
+          if (!pl.isXtream) { _items.add(pl); continue; }
+          final sec = await _secure.read(key: _pwKey(pl.id));
+          if (sec != null && sec.isNotEmpty) {
+            _items.add(pl.copyWith(password: sec));
+          } else if ((pl.password ?? '').isNotEmpty) {
+            // Migrate an old plaintext password into secure storage.
+            await _secure.write(key: _pwKey(pl.id), value: pl.password);
+            _items.add(pl);
+            needsMigration = true;
+          } else {
+            _items.add(pl);
+          }
+        }
       } catch (_) {}
     }
     _loaded = true;
+    if (needsMigration) await _persist(); // re-write prefs with passwords stripped
     notifyListeners();
   }
 
   Future<void> add(Playlist playlist) async {
     final isFirst = _items.isEmpty;
-    _items.add(isFirst ? playlist.copyWith(isDefault: true) : playlist);
+    final pl = isFirst ? playlist.copyWith(isDefault: true) : playlist;
+    if (pl.isXtream) await _secure.write(key: _pwKey(pl.id), value: pl.password ?? '');
+    _items.add(pl);
     await _persist();
   }
 
   Future<void> update(Playlist playlist) async {
     final i = _items.indexWhere((p) => p.id == playlist.id);
-    if (i >= 0) _items[i] = playlist;
+    if (i >= 0) {
+      if (playlist.isXtream) {
+        await _secure.write(key: _pwKey(playlist.id), value: playlist.password ?? '');
+      }
+      _items[i] = playlist;
+    }
     await _persist();
   }
 
   Future<void> remove(String id) async {
     final wasDefault = _items.any((p) => p.id == id && p.isDefault);
     _items.removeWhere((p) => p.id == id);
+    await _secure.delete(key: _pwKey(id));
     if (wasDefault && _items.isNotEmpty) {
       _items[0] = _items[0].copyWith(isDefault: true);
     }
@@ -77,7 +106,9 @@ class PlaylistRepository extends ChangeNotifier {
 
   Future<void> _persist() async {
     final p = await SharedPreferences.getInstance();
-    await p.setString(_key, Playlist.encode(_items));
+    // Strip passwords from the prefs copy; they live in secure storage.
+    final stripped = _items.map((pl) => pl.isXtream ? pl.copyWith(password: '') : pl).toList();
+    await p.setString(_key, Playlist.encode(stripped));
     notifyListeners();
   }
 }

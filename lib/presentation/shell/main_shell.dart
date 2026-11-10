@@ -72,17 +72,47 @@ class _MainShellState extends State<MainShell> {
           ),
         ],
       ),
-      body: IndexedStack(index: _index, children: _pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.live_tv), label: 'Live'),
-          NavigationDestination(icon: Icon(Icons.movie), label: 'Movies'),
-          NavigationDestination(icon: Icon(Icons.video_library), label: 'Series'),
-        ],
-      ),
+      body: _buildBody(context),
+      bottomNavigationBar: _wide(context)
+          ? null
+          : NavigationBar(
+              selectedIndex: _index,
+              onDestinationSelected: (i) => setState(() => _index = i),
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
+                NavigationDestination(icon: Icon(Icons.live_tv), label: 'Live'),
+                NavigationDestination(icon: Icon(Icons.movie), label: 'Movies'),
+                NavigationDestination(icon: Icon(Icons.video_library), label: 'Series'),
+              ],
+            ),
+    );
+  }
+
+  bool _wide(BuildContext context) => MediaQuery.sizeOf(context).width >= 720;
+
+  Widget _buildBody(BuildContext context) {
+    final stack = IndexedStack(index: _index, children: _pages);
+    if (!_wide(context)) return stack;
+    // Tablet / large screens: side navigation rail instead of a bottom bar.
+    return Row(
+      children: [
+        NavigationRail(
+          selectedIndex: _index,
+          onDestinationSelected: (i) => setState(() => _index = i),
+          labelType: NavigationRailLabelType.all,
+          backgroundColor: Azeyn.surface,
+          indicatorColor: Azeyn.violet.withValues(alpha: 0.22),
+          selectedIconTheme: const IconThemeData(color: Azeyn.cyan),
+          destinations: const [
+            NavigationRailDestination(icon: Icon(Icons.home), label: Text('Home')),
+            NavigationRailDestination(icon: Icon(Icons.live_tv), label: Text('Live')),
+            NavigationRailDestination(icon: Icon(Icons.movie), label: Text('Movies')),
+            NavigationRailDestination(icon: Icon(Icons.video_library), label: Text('Series')),
+          ],
+        ),
+        const VerticalDivider(width: 1),
+        Expanded(child: stack),
+      ],
     );
   }
 }

@@ -99,6 +99,7 @@ full EPG grid, richer player controls (seekbar/10s/audio/subtitles), and the
 settings/license screens.
 
 ### Concept screens progress
+- [x] Secure passwords (flutter_secure_storage / Keystore) and tablet layout (NavigationRail on wide screens).
 - [x] Home content rows: Neu auf VOD + Neue Serien.
 - [x] Global search (Live/Movies/Series) and "Meine Liste" (favorites + continue watching).
 - [x] Borderless buttons/chips (no outlines).
