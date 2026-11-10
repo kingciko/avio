@@ -8,6 +8,7 @@ import com.azeyn.player.security.SecretStore
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private val Context.favoritesStore by preferencesDataStore(name = "azeyn_favorites")
 
@@ -32,6 +33,7 @@ class FavoritesRepository(
             val item = array.optJSONObject(index) ?: return@mapNotNull null
             val encryptedUrl = runCatching { item.getString("url") }.getOrNull() ?: return@mapNotNull null
             val streamUrl = secrets.decrypt(encryptedUrl)
+            if (streamUrl.toHttpUrlOrNull() == null) return@mapNotNull null
             runCatching {
                 FavoriteItem(
                     key = item.getString("key"),
@@ -46,7 +48,7 @@ class FavoritesRepository(
 
     suspend fun setFavorite(item: FavoriteItem, favorite: Boolean) {
         require(item.key.isNotBlank() && item.title.isNotBlank() && item.playlistId.isNotBlank())
-        require(item.streamUrl.startsWith("https://", true) || item.streamUrl.startsWith("http://", true)) { "Favoriten benötigen eine gültige HTTP- oder HTTPS-Adresse." }
+        require(item.streamUrl.toHttpUrlOrNull() != null) { "Favoriten benötigen eine gültige HTTP- oder HTTPS-Adresse." }
         context.favoritesStore.edit { prefs ->
             val current = runCatching { JSONArray(prefs[key] ?: "[]") }.getOrDefault(JSONArray())
             val next = JSONArray()
@@ -68,7 +70,7 @@ class FavoritesRepository(
 
     suspend fun clearPlaylist(playlistId: String) {
         context.favoritesStore.edit { prefs ->
-            val current = JSONArray(prefs[key] ?: "[]")
+            val current = runCatching { JSONArray(prefs[key] ?: "[]") }.getOrDefault(JSONArray())
             val next = JSONArray()
             for (index in 0 until current.length()) {
                 val item = current.optJSONObject(index) ?: continue
