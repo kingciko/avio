@@ -25,19 +25,19 @@ class ContentCacheRepository(private val context: Context, private val secrets: 
     suspend fun load(playlistId: String, section: String, categoryId: String?): Pair<Long, List<CachedContent>>? {
         cleanupExpired()
         val raw = context.contentCacheStore.data.first()[key(playlistId, section, categoryId)] ?: return null
-        return runCatching {
-            val root = JSONObject(raw)
-            val savedAt = root.optLong("savedAt")
-            if (savedAt <= 0L || System.currentTimeMillis() - savedAt > CACHE_TTL_MS) return null
-            val array = root.getJSONArray("entries")
-            val entries = (0 until array.length()).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                val encryptedUrl = item.optString("url")
-                val decryptedUrl = if (encryptedUrl.isBlank()) "" else runCatching { secrets.decrypt(encryptedUrl) }.getOrNull() ?: return@mapNotNull null
+        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+        val savedAt = root.optLong("savedAt")
+        if (savedAt <= 0L || System.currentTimeMillis() - savedAt > CACHE_TTL_MS) return null
+        val array = runCatching { root.getJSONArray("entries") }.getOrNull() ?: return null
+        val entries = (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val encryptedUrl = item.optString("url")
+            val decryptedUrl = if (encryptedUrl.isBlank()) "" else secrets.decrypt(encryptedUrl)
+            runCatching {
                 CachedContent(item.optString("title"), decryptedUrl, item.optString("logo").takeIf(String::isNotBlank), item.optString("group").takeIf(String::isNotBlank), item.optString("tvgId").takeIf(String::isNotBlank), item.optLong("streamId", -1L), item.optString("categoryId").takeIf(String::isNotBlank), item.optString("streamType").takeIf(String::isNotBlank), item.optString("extension").takeIf(String::isNotBlank), item.optString("epgChannelId").takeIf(String::isNotBlank))
-            }
-            savedAt to entries
-        }.getOrNull()
+            }.getOrNull()
+        }
+        savedAt to entries
     }
 
     suspend fun stats(): Pair<Int, Long> {
