@@ -1,10 +1,11 @@
+import 'dart:convert';
 import '../models/channel.dart';
 
 /// A persistable reference to anything playable (live channel, movie, episode).
-/// Used for favorites and continue-watching so those features work across all
-/// content types with one storage format.
+/// Stream URLs are deliberately excluded from ordinary JSON persistence because
+/// IPTV URLs can contain provider credentials or access tokens.
 class MediaRef {
-  final String kind; // 'live' | 'movie' | 'episode'
+  final String kind;
   final String id;
   final String name;
   final String streamUrl;
@@ -18,32 +19,36 @@ class MediaRef {
     this.posterUrl,
   });
 
-  /// Stable storage/lookup key.
   String get key => '$kind:$id';
-
-  /// Live streams are not resumable (no fixed duration).
   bool get resumable => kind != 'live';
 
   factory MediaRef.live(Channel c) => MediaRef(
         kind: 'live', id: c.id, name: c.name, streamUrl: c.streamUrl, posterUrl: c.logoUrl);
 
-  /// Build a Channel for the player/EPG overlay from this ref.
   Channel toChannel() => Channel(id: id, name: name, streamUrl: streamUrl, logoUrl: posterUrl);
 
-  Map<String, dynamic> toJson() => {
-        'kind': kind, 'id': id, 'name': name, 'streamUrl': streamUrl, 'posterUrl': posterUrl,
+  /// Safe metadata representation. Pass [includeStreamUrl] only for legacy
+  /// migration; new persistence must keep the URL in secure storage.
+  Map<String, dynamic> toJson({bool includeStreamUrl = false}) => {
+        'kind': kind,
+        'id': id,
+        'name': name,
+        if (includeStreamUrl) 'streamUrl': streamUrl,
+        'posterUrl': posterUrl,
       };
 
-  factory MediaRef.fromJson(Map<String, dynamic> j) => MediaRef(
-        kind: j['kind'] as String,
-        id: j['id'] as String,
-        name: j['name'] as String,
-        streamUrl: j['streamUrl'] as String,
-        posterUrl: j['posterUrl'] as String?,
-      );
+  factory MediaRef.fromJson(Map<String, dynamic> j, {String? secureStreamUrl}) {
+    final legacyUrl = j['streamUrl'] as String?;
+    return MediaRef(
+      kind: j['kind'] as String,
+      id: j['id'] as String,
+      name: j['name'] as String,
+      streamUrl: secureStreamUrl ?? legacyUrl ?? '',
+      posterUrl: j['posterUrl'] as String?,
+    );
+  }
 }
 
-/// A resume point for a resumable item.
 class Progress {
   final MediaRef ref;
   final int positionSeconds;
@@ -57,11 +62,9 @@ class Progress {
     required this.updatedAtMs,
   });
 
-  /// Fraction watched (0..1); 0 if duration unknown.
   double get fraction =>
       durationSeconds > 0 ? (positionSeconds / durationSeconds).clamp(0.0, 1.0) : 0.0;
 
-  /// Considered "finished" past 95% — hidden from continue-watching.
   bool get finished => fraction >= 0.95;
 
   Map<String, dynamic> toJson() => {
@@ -71,8 +74,8 @@ class Progress {
         'at': updatedAtMs,
       };
 
-  factory Progress.fromJson(Map<String, dynamic> j) => Progress(
-        ref: MediaRef.fromJson(Map<String, dynamic>.from(j['ref'] as Map)),
+  factory Progress.fromJson(Map<String, dynamic> j, {MediaRef? restoredRef}) => Progress(
+        ref: restoredRef ?? MediaRef.fromJson(Map<String, dynamic>.from(j['ref'] as Map)),
         positionSeconds: j['pos'] as int,
         durationSeconds: j['dur'] as int,
         updatedAtMs: j['at'] as int,
