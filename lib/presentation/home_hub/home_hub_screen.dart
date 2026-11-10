@@ -96,7 +96,7 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
           children: [
             if (source != null && newMovies != null)
               _FeaturedHero(
-                future: newMovies!,
+                future: newMovies,
                 onPlay: (item) => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => MovieDetailScreen(source: source, item: item),
                 )),
