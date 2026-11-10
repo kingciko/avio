@@ -281,7 +281,9 @@ private fun AzeynApp() {
     val contentCache = remember(context) { com.azeyn.player.data.ContentCacheRepository(context.applicationContext) }
     var favoriteKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     LaunchedEffect(selectedId) {
-        favoriteKeys = runCatching { favoritesRepository.all().map { it.key }.toSet() }.getOrDefault(emptySet())
+        runCatching { favoritesRepository.all().map { it.key }.toSet() }
+            .onSuccess { favoriteKeys = it }
+            .onFailure { error = it.message ?: "Favoriten konnten nicht geladen werden." }
     }
     fun toggleFavorite(item: FavoriteItem) {
         scope.launch {
@@ -756,13 +758,18 @@ private fun PlaybackHistoryScreen() {
     val cache = remember(context) { com.azeyn.player.data.ContentCacheRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
+    var dataError by remember { mutableStateOf<String?>(null) }
     var historyCount by remember { mutableIntStateOf(0) }
     var cacheCount by remember { mutableIntStateOf(0) }
     var cacheBytes by remember { mutableStateOf(0L) }
     var version by remember { mutableStateOf("Unbekannt") }
     LaunchedEffect(Unit) {
-        historyCount = runCatching { history.all().size }.getOrDefault(0)
-        runCatching { cache.stats() }.onSuccess { cacheCount = it.first; cacheBytes = it.second }
+        runCatching { history.all().size }
+            .onSuccess { historyCount = it }
+            .onFailure { dataError = it.message ?: "Verschlüsselte Verlaufsdaten konnten nicht gelesen werden." }
+        runCatching { cache.stats() }
+            .onSuccess { cacheCount = it.first; cacheBytes = it.second }
+            .onFailure { dataError = it.message ?: "Verschlüsselte Cache-Daten konnten nicht gelesen werden." }
         version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Unbekannt" }.getOrDefault("Unbekannt")
     }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement=Arrangement.spacedBy(18.dp)) {
@@ -773,6 +780,7 @@ private fun PlaybackHistoryScreen() {
             Text("Android TV · Google TV · Android",color=Muted,fontSize=13.sp)
             Text("Inhalte und Playlists werden vom Nutzer bereitgestellt.",color=Muted,fontSize=13.sp)
         }
+        dataError?.let { Text(it, color = Color(0xFFFF8585)) }
         Text("DATENVERWALTUNG",color=Muted,fontSize=11.sp,letterSpacing=2.sp)
         Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(14.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text("Wiedergabeverlauf",color=Color.White,fontWeight=FontWeight.SemiBold)
