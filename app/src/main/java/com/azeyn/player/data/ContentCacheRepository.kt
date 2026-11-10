@@ -35,5 +35,5 @@ class ContentCacheRepository(private val context: Context, private val secrets: 
         }.getOrNull()
     }
 
-    suspend fun clear(playlistId: String, section: String, categoryId: String?) { context.contentCacheStore.edit { it.remove(key(playlistId, section, categoryId)) } }
+    suspend fun stats(): Pair<Int, Long> {\n        val values = context.contentCacheStore.data.first().asMap().filterKeys { it.name.startsWith("cache_") }.values\n        return values.size to values.sumOf { it.length.toLong() * 2L }\n    }\n\n    suspend fun clearAll() { context.contentCacheStore.edit { prefs -> prefs.asMap().keys.filter { it.name.startsWith("cache_") }.forEach { prefs.remove(it) } } }\n\n    suspend fun clear(playlistId: String, section: String, categoryId: String?) { context.contentCacheStore.edit { it.remove(key(playlistId, section, categoryId)) } }
 }
