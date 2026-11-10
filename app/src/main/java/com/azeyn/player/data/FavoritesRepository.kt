@@ -63,6 +63,18 @@ class FavoritesRepository(
         }
     }
 
+    suspend fun clearPlaylist(playlistId: String) {
+        context.favoritesStore.edit { prefs ->
+            val current = JSONArray(prefs[key] ?: "[]")
+            val next = JSONArray()
+            for (index in 0 until current.length()) {
+                val item = current.optJSONObject(index) ?: continue
+                if (item.optString("playlistId") != playlistId) next.put(item)
+            }
+            prefs[key] = next.toString()
+        }
+    }
+
     companion object {
         fun key(playlistId: String, contentId: String): String = "$playlistId:$contentId"
     }
