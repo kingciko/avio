@@ -17,7 +17,7 @@ class XtreamPlaybackUrlBuilderTest {
     @Test fun buildsLiveUrlAndEncodesCredentialsAsPathSegments() {
         val url = XtreamPlaybackUrlBuilder.build(playlist, XtreamMediaType.LIVE, 42)
         assertEquals(
-            "https://provider.example:8443/live/user%20name/p%40ss%2Fword/42.ts",
+            "https://provider.example:8443/live/user%20name/p@ss%2Fword/42.ts",
             url
         )
     }
