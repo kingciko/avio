@@ -53,17 +53,24 @@ ThemeData buildTheme() {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       ),
     ),
+    // Secondary buttons are tonal (filled), no outline.
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: Azeyn.textPrimary,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+        backgroundColor: Azeyn.surfaceElevated,
+        side: BorderSide.none,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Azeyn.radiusButton)),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: Azeyn.cyan),
     ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: Azeyn.surfaceElevated,
       selectedColor: Azeyn.violet,
-      side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
     ),
     snackBarTheme: const SnackBarThemeData(backgroundColor: Azeyn.surfaceElevated),
   );

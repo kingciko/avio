@@ -184,6 +184,14 @@ class XtreamSource implements PlaylistSource {
         .toList();
   }
 
+  /// Free-text search over live channel names (normalized substring).
+  Future<List<Channel>> searchLiveChannels(String query, {int limit = 15}) async {
+    final all = await allLiveChannels();
+    final q = _normalize(query);
+    if (q.isEmpty) return const [];
+    return all.where((c) => _normalize(c.name).contains(q)).take(limit).toList();
+  }
+
   List<VodItem>? _allVodCache;
 
   /// Searches the full VOD catalogue by normalized title substring. Caches the
@@ -193,6 +201,16 @@ class XtreamSource implements PlaylistSource {
     final q = _normalize(query);
     if (q.isEmpty) return const [];
     return _allVodCache!.where((v) => _normalize(v.name).contains(q)).take(limit).toList();
+  }
+
+  List<Series>? _allSeriesCache;
+
+  /// Searches the full series catalogue by normalized title substring.
+  Future<List<Series>> searchSeries(String query, {int limit = 12}) async {
+    _allSeriesCache ??= await seriesList();
+    final q = _normalize(query);
+    if (q.isEmpty) return const [];
+    return _allSeriesCache!.where((v) => _normalize(v.name).contains(q)).take(limit).toList();
   }
 
   static String _normalize(String s) => s

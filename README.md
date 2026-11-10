@@ -99,6 +99,8 @@ full EPG grid, richer player controls (seekbar/10s/audio/subtitles), and the
 settings/license screens.
 
 ### Concept screens progress
+- [x] Global search (Live/Movies/Series) and "Meine Liste" (favorites + continue watching).
+- [x] Borderless buttons/chips (no outlines).
 - [x] Onboarding + Playlist manager (add/edit/delete, Xtream/M3U chooser, connection test, default, status badges). New app bootstrap: empty → onboarding, else → default playlist.
 - [x] EPG screen (per-channel programme timeline, current show highlighted, category picker, tap to play live)
 - [x] Player control bar (seekbar / ±10s / audio / subtitles / aspect / speed / fullscreen)

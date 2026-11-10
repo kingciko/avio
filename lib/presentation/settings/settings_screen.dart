@@ -4,6 +4,7 @@ import '../../core/brand.dart';
 import '../../core/config.dart';
 import '../../core/constants.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../library/my_list_screen.dart';
 import '../playlists/playlists_screen.dart';
 
 /// Settings + License. No in-app purchase — licenses are bought/managed on the
@@ -78,6 +79,16 @@ class SettingsScreen extends StatelessWidget {
 
               _section('Inhalte'),
               _card([
+                ListTile(
+                  leading: const Icon(Icons.bookmark_border),
+                  title: const Text('Meine Liste'),
+                  subtitle: const Text('Favoriten & Weiterschauen'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const MyListScreen()),
+                  ),
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.playlist_play),
                   title: const Text('Playlists verwalten'),

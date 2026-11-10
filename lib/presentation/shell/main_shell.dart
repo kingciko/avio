@@ -6,6 +6,7 @@ import '../../data/sources/xtream_source.dart';
 import '../home_hub/home_hub_screen.dart';
 import '../playlists/playlists_screen.dart';
 import '../epg/epg_screen.dart';
+import '../search/search_screen.dart';
 import '../settings/settings_screen.dart';
 import '../livetv/live_tv_screen.dart';
 import '../series/series_screen.dart';
@@ -41,6 +42,13 @@ class _MainShellState extends State<MainShell> {
         titleSpacing: 16,
         title: const AzeynHeader(showClaim: true),
         actions: [
+          IconButton(
+            tooltip: 'Suche',
+            icon: const Icon(Icons.search),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => SearchScreen(source: widget.source)),
+            ),
+          ),
           IconButton(
             tooltip: 'EPG',
             icon: const Icon(Icons.grid_view_rounded),
