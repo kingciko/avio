@@ -297,14 +297,16 @@ private fun AzeynApp() {
             if (seriesLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(seasons, key = { it.seasonNumber }) { season ->
-                    item { Text(season.name, color = Cyan, fontWeight = FontWeight.Bold) }
-                    items(season.episodes, key = { it.id }) { episode ->
-                        Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable {
-                            runCatching { XtreamPlaybackUrlBuilder.build(chosen!!, XtreamMediaType.SERIES_EPISODE, episode.id, episode.containerExtension) }
-                                .onSuccess { playing = PlaybackItem(episode.title, it, season.name) }
-                                .onFailure { error = it.message ?: "Episode konnte nicht gestartet werden." }
-                        }.padding(14.dp)) {
-                            Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title, color = Color.White)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(season.name, color = Cyan, fontWeight = FontWeight.Bold)
+                        season.episodes.forEach { episode ->
+                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable {
+                                runCatching { XtreamPlaybackUrlBuilder.build(chosen!!, XtreamMediaType.SERIES_EPISODE, episode.id, episode.containerExtension) }
+                                    .onSuccess { playing = PlaybackItem(episode.title, it, season.name) }
+                                    .onFailure { error = it.message ?: "Episode konnte nicht gestartet werden." }
+                            }.padding(14.dp)) {
+                                Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title, color = Color.White)
+                            }
                         }
                     }
                 }
