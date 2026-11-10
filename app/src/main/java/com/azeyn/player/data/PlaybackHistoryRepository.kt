@@ -9,6 +9,7 @@ import com.azeyn.player.security.SecretStore
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private val Context.playbackHistoryStore by preferencesDataStore(name = "azeyn_playback_history")
 
@@ -31,7 +32,8 @@ class PlaybackHistoryRepository(private val context: Context, private val secret
     }
 
     suspend fun record(item: PlaybackItem) {
-        require(item.title.isNotBlank() && item.url.startsWith("http", ignoreCase = true))
+        require(item.title.isNotBlank())
+        require(item.url.toHttpUrlOrNull() != null) { "Der Wiedergabelink muss eine gültige HTTP- oder HTTPS-Adresse sein." }
         context.playbackHistoryStore.edit { prefs ->
             val old = runCatching { JSONArray(prefs[key] ?: "[]") }.getOrDefault(JSONArray())
             val next = JSONArray()
@@ -50,7 +52,7 @@ class PlaybackHistoryRepository(private val context: Context, private val secret
 
 
     suspend fun updateProgress(url: String, positionMs: Long) {
-        if (url.isBlank()) return
+        if (url.toHttpUrlOrNull() == null) return
         context.playbackHistoryStore.edit { prefs ->
             val current = runCatching { JSONArray(prefs[key] ?: "[]") }.getOrDefault(JSONArray())
             val next = JSONArray()
