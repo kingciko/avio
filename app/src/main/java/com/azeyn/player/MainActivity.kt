@@ -44,6 +44,7 @@ import com.azeyn.player.data.XtreamStream
 import com.azeyn.player.data.EpgDownloadClient
 import com.azeyn.player.data.XmlTvGuide
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 private val Bg = Color(0xFF080B14)
 private val SurfaceAz = Color(0xFF111827)
@@ -222,7 +223,36 @@ private fun AzeynApp() {
                     type=="Xtream Codes" && (user.isBlank() || password.isBlank()) -> error="Benutzername und Passwort fehlen."
                     else -> {
                         error=null
-                        onSave(PlaylistConfig(id=initial?.id.orEmpty(),name=name.ifBlank { if(type=="Xtream Codes") "Xtream Playlist" else "M3U Playlist" },kind=if(type=="Xtream Codes") "XTREAM" else "M3U",endpoint=endpoint,username=user.takeIf{type=="Xtream Codes"},secret=password.takeIf{type=="Xtream Codes"},epgUrl=epgUrl.trim().takeIf{it.isNotBlank()}))
+                        val m3uAsXtream = if (type == "M3U URL") {
+                            runCatching {
+                                val parsed = endpoint.toHttpUrl()
+                                val path = parsed.encodedPathSegments
+                                val urlUser = parsed.queryParameter("username")
+                                val urlPassword = parsed.queryParameter("password")
+                                if (path.lastOrNull()?.equals("get.php", ignoreCase = true) == true &&
+                                    !urlUser.isNullOrBlank() && !urlPassword.isNullOrBlank()
+                                ) {
+                                    val basePath = path.dropLast(1).joinToString("/", prefix = "/").let {
+                                        if (it == "/") "/" else it.trimEnd('/')
+                                    }
+                                    Triple(
+                                        parsed.newBuilder().encodedPath(basePath).query(null).fragment(null).build().toString().trimEnd('/'),
+                                        urlUser,
+                                        urlPassword
+                                    )
+                                } else null
+                            }.getOrNull()
+                        } else null
+                        val useXtream = type == "Xtream Codes" || m3uAsXtream != null
+                        onSave(PlaylistConfig(
+                            id = initial?.id.orEmpty(),
+                            name = name.ifBlank { if (useXtream) "Xtream Playlist" else "M3U Playlist" },
+                            kind = if (useXtream) "XTREAM" else "M3U",
+                            endpoint = m3uAsXtream?.first ?: endpoint,
+                            username = if (m3uAsXtream != null) m3uAsXtream.second else user.takeIf { type == "Xtream Codes" },
+                            secret = if (m3uAsXtream != null) m3uAsXtream.third else password.takeIf { type == "Xtream Codes" },
+                            epgUrl = epgUrl.trim().takeIf { it.isNotBlank() }
+                        ))
                     }
                 }
             },colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Speichern")}
