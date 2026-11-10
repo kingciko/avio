@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/config.dart';
 
 /// Simple persisted app settings (playback, boot, language).
 class SettingsRepository extends ChangeNotifier {
@@ -9,10 +10,14 @@ class SettingsRepository extends ChangeNotifier {
   static const _kAutoplay = 'set_autoplay_next';
   static const _kBoot = 'flutter.start_on_boot'; // shared with BootReceiver
   static const _kLang = 'set_language';
+  static const _kTmdb = 'set_tmdb_key';
+  static const _kSports = 'set_sportsdb_key';
 
   bool autoplayNext = true;
   bool startOnBoot = false;
   String language = 'de';
+  String tmdbKey = '';
+  String sportsDbKey = '';
   bool _loaded = false;
   bool get loaded => _loaded;
 
@@ -21,6 +26,8 @@ class SettingsRepository extends ChangeNotifier {
     autoplayNext = p.getBool(_kAutoplay) ?? true;
     startOnBoot = p.getBool(_kBoot) ?? false;
     language = p.getString(_kLang) ?? 'de';
+    tmdbKey = p.getString(_kTmdb) ?? '';
+    sportsDbKey = p.getString(_kSports) ?? '';
     _loaded = true;
     notifyListeners();
   }
@@ -42,4 +49,21 @@ class SettingsRepository extends ChangeNotifier {
     notifyListeners();
     (await SharedPreferences.getInstance()).setString(_kLang, code);
   }
+
+  Future<void> setTmdbKey(String v) async {
+    tmdbKey = v.trim();
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setString(_kTmdb, tmdbKey);
+  }
+
+  Future<void> setSportsDbKey(String v) async {
+    sportsDbKey = v.trim();
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setString(_kSports, sportsDbKey);
+  }
+
+  /// In-app key wins; otherwise the build-time --dart-define value.
+  String get effectiveTmdbKey => tmdbKey.isNotEmpty ? tmdbKey : AppConfig.tmdbApiKey;
+  String get effectiveSportsDbKey =>
+      sportsDbKey.isNotEmpty ? sportsDbKey : AppConfig.sportsDbKey;
 }

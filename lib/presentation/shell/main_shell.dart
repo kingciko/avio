@@ -25,7 +25,7 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _index = 0;
   late final List<Widget> _pages = [
-    HomeHubScreen(source: widget.source, onQuickNav: (i) => setState(() => _index = i)),
+    HomeHubScreen(source: widget.source),
     LiveTvScreen(
       repo: IptvRepository(widget.source),
       epg: XtreamEpgProvider(widget.source),

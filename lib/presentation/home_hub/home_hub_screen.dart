@@ -6,6 +6,7 @@ import '../../data/models/media_ref.dart';
 import '../../data/models/trending_item.dart';
 import '../../data/models/vod.dart';
 import '../../data/repositories/library_repository.dart';
+import '../../data/repositories/settings_repository.dart';
 import '../../data/sources/fixtures_service.dart';
 import '../../data/sources/tmdb_service.dart';
 import '../../data/sources/xtream_source.dart';
@@ -21,8 +22,7 @@ import '../widgets/focusable_card.dart';
 /// a TMDB "Trending now" row, and "Continue watching". Rows hide when empty.
 class HomeHubScreen extends StatefulWidget {
   final XtreamSource? source;
-  final void Function(int tab)? onQuickNav;
-  const HomeHubScreen({super.key, this.source, this.onQuickNav});
+  const HomeHubScreen({super.key, this.source});
 
   @override
   State<HomeHubScreen> createState() => _HomeHubScreenState();
@@ -33,20 +33,29 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
   Future<List<TrendingItem>>? _trending;
   Future<List<VodItem>>? _newMovies;
   Future<List<Series>>? _newSeries;
+  bool _builtSource = false;
+  String? _usedTmdb;
+  String? _usedSports;
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.source != null) {
-      _fixtures = FixturesService(
-        apiKey: AppConfig.sportsDbKey,
-        sports: AppConfig.sportsToday,
-      ).today();
-      if (AppConfig.hasTmdb) {
-        _trending = TmdbService(apiKey: AppConfig.tmdbApiKey).trending();
-      }
+  /// (Re)builds the data futures from the current source and effective API keys.
+  /// Trending/fixtures are recreated when their key changes (e.g. the user just
+  /// entered a key in Settings), so Home updates without an app restart.
+  void _syncFutures(SettingsRepository s) {
+    if (widget.source == null) return;
+    if (!_builtSource) {
+      _builtSource = true;
       _newMovies = widget.source!.vodItems();
       _newSeries = widget.source!.seriesList();
+    }
+    final sportsKey = s.effectiveSportsDbKey;
+    if (sportsKey != _usedSports) {
+      _usedSports = sportsKey;
+      _fixtures = FixturesService(apiKey: sportsKey, sports: AppConfig.sportsToday).today();
+    }
+    final tmdbKey = s.effectiveTmdbKey;
+    if (tmdbKey != _usedTmdb) {
+      _usedTmdb = tmdbKey;
+      _trending = tmdbKey.isNotEmpty ? TmdbService(apiKey: tmdbKey).trending() : null;
     }
   }
 
@@ -80,15 +89,16 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
   @override
   Widget build(BuildContext context) {
     final lib = LibraryRepository.instance;
+    final settings = SettingsRepository.instance;
     return ListenableBuilder(
-      listenable: lib,
+      listenable: Listenable.merge([lib, settings]),
       builder: (context, _) {
+        _syncFutures(settings);
         final cont = lib.continueWatching;
         return ListView(
           padding: const EdgeInsets.symmetric(vertical: 16),
           children: [
             if (_trending != null) _HeroSection(future: _trending!, onOpen: _openTrending),
-            if (widget.onQuickNav != null) _QuickAccess(onNav: widget.onQuickNav!),
             if (_fixtures != null && widget.source != null)
               _FixturesSection(
                 future: _fixtures!,
@@ -430,151 +440,6 @@ class _HeroSection extends StatelessWidget {
         ),
         child: Text(text, style: TextStyle(fontSize: 11, color: accent ? Azeyn.cyan : Colors.white)),
       );
-}
-
-class _QuickAccess extends StatelessWidget {
-  final void Function(int tab) onNav;
-  const _QuickAccess({required this.onNav});
-
-  @override
-  Widget build(BuildContext context) {
-    final items = [
-      (_QA(Icons.live_tv, 'Live TV', 'Sender & EPG', Azeyn.cyan, 1)),
-      (_QA(Icons.movie_outlined, 'Filme', 'VOD', Azeyn.violet, 2)),
-      (_QA(Icons.video_library_outlined, 'Serien', 'Staffeln', Azeyn.lilac, 3)),
-    ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-      child: Row(
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) const SizedBox(width: 12),
-            Expanded(child: _QuickCard(item: items[i], onTap: () => onNav(items[i].tab))),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _QA {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color accent;
-  final int tab;
-  const _QA(this.icon, this.title, this.subtitle, this.accent, this.tab);
-}
-
-class _QuickCard extends StatelessWidget {
-  final _QA item;
-  final VoidCallback onTap;
-  const _QuickCard({required this.item, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return FocusableCard(
-      onSelect: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [item.accent.withValues(alpha: 0.22), Azeyn.surface],
-          ),
-          borderRadius: BorderRadius.circular(Azeyn.radiusCard),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(item.icon, color: item.accent, size: 24),
-            const SizedBox(height: 10),
-            Text(item.title,
-                maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-            Text(item.subtitle,
-                maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, color: Azeyn.textSecondary)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PosterRow<T> extends StatelessWidget {
-  final String title;
-  final Future<List<T>> future;
-  final String? Function(T) poster;
-  final String Function(T) label;
-  final void Function(T) onTap;
-  const _PosterRow({
-    required this.title,
-    required this.future,
-    required this.poster,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<T>>(
-      future: future,
-      builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) return const SizedBox.shrink();
-        final items = (snap.data ?? const []).take(20).toList();
-        if (items.isEmpty) return const SizedBox.shrink();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _SectionTitle(title),
-            SizedBox(
-              height: 200,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: items.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (context, i) {
-                  final it = items[i];
-                  final p = poster(it);
-                  return SizedBox(
-                    width: 120,
-                    child: FocusableCard(
-                      autofocus: i == 0,
-                      onSelect: () => onTap(it),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
-                              child: p != null
-                                  ? Image.network(p, fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => const ColoredBox(
-                                          color: Azeyn.surfaceElevated, child: Icon(Icons.movie)))
-                                  : const ColoredBox(color: Azeyn.surfaceElevated, child: Icon(Icons.movie)),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.all(6),
-                            child: Text(label(it),
-                                maxLines: 2, overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
 }
 
 class _SectionTitle extends StatelessWidget {

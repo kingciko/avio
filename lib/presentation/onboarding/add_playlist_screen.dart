@@ -91,7 +91,10 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
     } else {
       await _repo.add(pl);
     }
-    if (mounted) Navigator.of(context).pop(true);
+    if (!mounted) return;
+    // On first-run onboarding this screen is the root; AppRoot swaps to the
+    // shell on its own. Only pop when we were pushed (edit / add-from-manager).
+    if (Navigator.of(context).canPop()) Navigator.of(context).pop(true);
   }
 
   @override
