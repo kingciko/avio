@@ -741,6 +741,7 @@ private fun PlaybackHistoryScreen() {
 @Composable private fun SettingsScreen() {
     val context = LocalContext.current
     val history = remember(context) { com.azeyn.player.data.PlaybackHistoryRepository(context.applicationContext) }
+    val cache = remember(context) { com.azeyn.player.data.ContentCacheRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     var historyCount by remember { mutableIntStateOf(0) }
