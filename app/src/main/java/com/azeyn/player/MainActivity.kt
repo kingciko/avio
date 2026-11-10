@@ -443,9 +443,7 @@ private fun AzeynApp() {
         }
         return
     }
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("AZEYN LIBRARY", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
-        Text(section, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (playlists.isEmpty()) {
             Text("Füge zuerst unter Playlists eine Quelle hinzu.", color = Muted)
         } else {
@@ -465,9 +463,6 @@ private fun AzeynApp() {
                         }
                     }
                 }
-            }
-            Button(onClick = { load(true) }, enabled = chosen != null && !loading, colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
-                Text(if (loading) "Lädt …" else if (loaded) "Aktualisieren" else "Inhalte laden")
             }
             if (section == "Live TV" && categories.isNotEmpty() && chosen?.kind == "XTREAM") {
                 var categoryExpanded by remember { mutableStateOf(false) }
@@ -498,15 +493,12 @@ private fun AzeynApp() {
                     }
                 }
             }
-            lastLoadedAt?.let { loadedAt -> Text("Zuletzt aktualisiert: " + java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(loadedAt)), color = Muted, fontSize = 11.sp) }
             if (loading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
                 Text("Verbinde mit deiner Playlist …", color = Muted)
             }
             error?.let { Text(it, color = Color(0xFFFF8585)) }
             if (loaded) {
-                val count = if (chosen?.kind == "M3U") m3uEntries.size else xtreamEntries.size
-                Text("$count Einträge gefunden", color = Muted, fontSize = 12.sp)
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (chosen?.kind == "M3U") {
                         items(m3uEntries) { entry ->
