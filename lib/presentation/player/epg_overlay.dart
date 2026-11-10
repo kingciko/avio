@@ -15,7 +15,7 @@ class EpgOverlay extends StatefulWidget {
 }
 
 class _EpgOverlayState extends State<EpgOverlay> {
-  late Future<List<EpgEntry>> _future = widget.provider.around(widget.channel);
+  late final Future<List<EpgEntry>> _future = widget.provider.around(widget.channel);
 
   String _fmt(DateTime t) {
     final l = t.toLocal();
