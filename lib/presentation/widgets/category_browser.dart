@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../data/models/category.dart';
 import '../widgets/focusable_card.dart';
+import 'app_image.dart';
 
 const kAllCategory = Category(id: '__all__', name: 'All');
 
@@ -210,8 +211,7 @@ class PosterCard extends StatelessWidget {
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
               child: posterUrl != null
-                  ? Image.network(posterUrl!, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const ColoredBox(
+                  ? AppImage(url: posterUrl!, fit: BoxFit.cover, fallback: const ColoredBox(
                           color: Colors.white10, child: Icon(Icons.movie, size: 40)))
                   : const ColoredBox(color: Colors.white10, child: Icon(Icons.movie, size: 40)),
             ),

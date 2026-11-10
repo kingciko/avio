@@ -131,6 +131,7 @@ class XtreamSource implements PlaylistSource {
         posterUrl: e['stream_icon'] as String?,
         categoryId: '${e['category_id']}',
         rating: e['rating']?.toString(),
+        added: int.tryParse('${e['added'] ?? ''}') ?? 0,
       );
     }).toList();
   }
@@ -264,6 +265,7 @@ class XtreamSource implements PlaylistSource {
         posterUrl: (e['cover'] ?? e['stream_icon']) as String?,
         categoryId: '${e['category_id']}',
         plot: e['plot'] as String?,
+        added: int.tryParse('${e['last_modified'] ?? ''}') ?? 0,
       );
     }).toList();
   }

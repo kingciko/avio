@@ -3,6 +3,7 @@ import '../../core/brand.dart';
 import '../../data/models/media_ref.dart';
 import '../../data/repositories/library_repository.dart';
 import '../player/player_screen.dart';
+import '../widgets/app_image.dart';
 
 /// "Meine Liste": favorites and continue-watching in one place.
 class MyListScreen extends StatelessWidget {
@@ -75,8 +76,7 @@ class MyListScreen extends StatelessWidget {
   Widget _thumb(MediaRef ref) => ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: ref.posterUrl != null
-            ? Image.network(ref.posterUrl!, width: 40, height: 56, fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(Icons.tv))
+            ? AppImage(url: ref.posterUrl!, fit: BoxFit.cover, width: 40, height: 56, fallback: const Icon(Icons.tv))
             : const SizedBox(width: 40, height: 56, child: Icon(Icons.tv)),
       );
 

@@ -10,6 +10,7 @@ import '../player/live_player_screen.dart';
 import '../series/series_detail_screen.dart';
 import '../vod/movie_detail_screen.dart';
 import '../widgets/tv_text_field.dart';
+import '../widgets/app_image.dart';
 
 /// Global search across Live TV, Movies and Series (Xtream). Debounced; results
 /// are grouped by type.
@@ -100,8 +101,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       _header('Live TV'),
                       ..._live.map((c) => ListTile(
                             leading: c.logoUrl != null
-                                ? Image.network(c.logoUrl!, width: 36, height: 36,
-                                    errorBuilder: (_, __, ___) => const Icon(Icons.live_tv))
+                                ? AppImage(url: c.logoUrl!, width: 36, height: 36, fallback: const Icon(Icons.live_tv))
                                 : const Icon(Icons.live_tv),
                             title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing: const Icon(Icons.play_arrow),
@@ -119,8 +119,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       _header('Filme'),
                       ..._movies.map((m) => ListTile(
                             leading: m.posterUrl != null
-                                ? Image.network(m.posterUrl!, width: 36, height: 50, fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const Icon(Icons.movie))
+                                ? AppImage(url: m.posterUrl!, fit: BoxFit.cover, width: 36, height: 50, fallback: const Icon(Icons.movie))
                                 : const Icon(Icons.movie),
                             title: Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                             onTap: () => Navigator.of(context).push(MaterialPageRoute(
@@ -132,8 +131,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       _header('Serien'),
                       ..._series.map((sr) => ListTile(
                             leading: sr.posterUrl != null
-                                ? Image.network(sr.posterUrl!, width: 36, height: 50, fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const Icon(Icons.video_library))
+                                ? AppImage(url: sr.posterUrl!, fit: BoxFit.cover, width: 36, height: 50, fallback: const Icon(Icons.video_library))
                                 : const Icon(Icons.video_library),
                             title: Text(sr.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                             onTap: () => Navigator.of(context).push(MaterialPageRoute(

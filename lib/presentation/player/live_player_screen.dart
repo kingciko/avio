@@ -13,6 +13,7 @@ import '../../data/models/media_ref.dart';
 import '../../data/repositories/iptv_repository.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/sources/epg_provider.dart';
+import '../widgets/app_image.dart';
 
 const String _allGroupsId = '__all__';
 
@@ -83,7 +84,10 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
   ScrollController _channelScroll = ScrollController();
   ScrollController _groupScroll = ScrollController();
   final FocusNode _channelTargetFocus = FocusNode(debugLabel: 'live-list-target');
-  final FocusNode _groupTargetFocus = FocusNode(debugLabel: 'live-group-target');
+  final Map<String, FocusNode> _groupNodes = {};
+
+  FocusNode _groupNode(String id) =>
+      _groupNodes.putIfAbsent(id, () => FocusNode(debugLabel: 'live-group-$id'));
 
   Channel get _current => _channels[_index];
 
@@ -277,7 +281,8 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
     setState(() => _groupsOpen = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _groupTargetFocus.context != null) _groupTargetFocus.requestFocus();
+      final node = _groupNodes[_listGroupId];
+      if (mounted && node != null && node.context != null) node.requestFocus();
     });
   }
 
@@ -357,7 +362,9 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
     _rootFocus.dispose();
     _firstButtonFocus.dispose();
     _channelTargetFocus.dispose();
-    _groupTargetFocus.dispose();
+    for (final n in _groupNodes.values) {
+      n.dispose();
+    }
     _channelScroll.dispose();
     _groupScroll.dispose();
     WakelockPlus.disable();
@@ -516,9 +523,7 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
                   borderRadius: BorderRadius.circular(Azeyn.radiusCard),
                 ),
                 child: c.logoUrl != null
-                    ? Image.network(c.logoUrl!,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.tv, size: 36))
+                    ? AppImage(url: c.logoUrl!, fit: BoxFit.contain, fallback: const Icon(Icons.tv, size: 36))
                     : const Icon(Icons.tv, size: 36),
               ),
               const SizedBox(width: 18),
@@ -649,7 +654,7 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
                         final g = _groups[i];
                         final selected = g.id == _listGroupId;
                         return _PanelRow(
-                          focusNode: selected ? _groupTargetFocus : null,
+                          focusNode: _groupNode(g.id),
                           selected: selected,
                           onFocus: () => _browseGroup(g),
                           onTap: () => _browseGroup(g),
@@ -722,10 +727,7 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
                                   width: 36,
                                   height: 36,
                                   child: ch.logoUrl != null
-                                      ? Image.network(ch.logoUrl!,
-                                          fit: BoxFit.contain,
-                                          errorBuilder: (_, __, ___) =>
-                                              const Icon(Icons.tv, size: 20))
+                                      ? AppImage(url: ch.logoUrl!, fit: BoxFit.contain, fallback: const Icon(Icons.tv, size: 20))
                                       : const Icon(Icons.tv, size: 20),
                                 ),
                                 const SizedBox(width: 12),

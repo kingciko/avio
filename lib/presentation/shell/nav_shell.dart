@@ -18,11 +18,17 @@ class NavShell extends StatefulWidget {
   final List<Widget> pages;
   final List<NavDest> destinations;
   final List<Widget> actions;
+
+  /// Tabs where the side navigation hides itself (it slides in when the remote
+  /// goes past the left edge). On all other tabs it stays visible.
+  final Set<int> autoHideTabs;
+
   const NavShell({
     super.key,
     required this.pages,
     required this.destinations,
     this.actions = const [],
+    this.autoHideTabs = const {},
   });
 
   @override
@@ -64,14 +70,37 @@ class _NavShellState extends State<NavShell> {
     });
   }
 
+  bool get _autoHide => widget.autoHideTabs.contains(_index);
+
   void _select(int i) {
     setState(() {
       _index = i;
-      if (_openedByTouch || !_railHasFocus) {
-        _railVisible = false;
-        _openedByTouch = false;
-      }
+      // On auto-hide tabs keep the rail only while the remote is still on it.
+      _railVisible = widget.autoHideTabs.contains(i) && _railHasFocus && !_openedByTouch;
+      _openedByTouch = false;
     });
+  }
+
+  Future<void> _confirmExit() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('App beenden?'),
+        content: const Text('Möchtest du Azeyn Player wirklich verlassen?'),
+        actions: [
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Abbrechen'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Beenden'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true) SystemNavigator.pop();
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -87,7 +116,7 @@ class _NavShellState extends State<NavShell> {
 
   void _onRailFocusChange(bool hasFocus) {
     _railHasFocus = hasFocus;
-    if (!hasFocus && _railVisible && !_openedByTouch && mounted) {
+    if (!hasFocus && _autoHide && _railVisible && !_openedByTouch && mounted) {
       setState(() => _railVisible = false);
     }
   }
@@ -96,17 +125,23 @@ class _NavShellState extends State<NavShell> {
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 720;
     final stack = IndexedStack(index: _index, children: widget.pages);
-    return Scaffold(
+    final showRail = !_autoHide || _railVisible;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _confirmExit();
+      },
+      child: Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leading: wide
+        leading: wide && _autoHide
             ? IconButton(
                 tooltip: 'Menü',
                 icon: const Icon(Icons.menu),
                 onPressed: _toggleByTouch,
               )
             : null,
-        titleSpacing: wide ? 4 : 16,
+        titleSpacing: wide && _autoHide ? 4 : 16,
         title: const AzeynHeader(showClaim: true),
         actions: widget.actions,
       ),
@@ -117,7 +152,7 @@ class _NavShellState extends State<NavShell> {
               onKeyEvent: _onKey,
               child: Row(
                 children: [
-                  if (_railVisible)
+                  if (showRail)
                     Focus(
                       canRequestFocus: false,
                       skipTraversal: true,
@@ -154,6 +189,7 @@ class _NavShellState extends State<NavShell> {
                   NavigationDestination(icon: Icon(d.icon), label: d.label),
               ],
             ),
+      ),
     );
   }
 }

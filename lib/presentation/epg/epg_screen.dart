@@ -7,6 +7,7 @@ import '../../data/sources/epg_provider.dart';
 import '../../data/sources/xtream_source.dart';
 import '../../data/repositories/iptv_repository.dart';
 import '../player/live_player_screen.dart';
+import '../widgets/app_image.dart';
 
 typedef _Row = ({Channel channel, List<EpgEntry> guide});
 
@@ -152,8 +153,7 @@ class _EpgRow extends StatelessWidget {
                 child: Row(
                   children: [
                     row.channel.logoUrl != null
-                        ? Image.network(row.channel.logoUrl!, width: 28, height: 28,
-                            errorBuilder: (_, __, ___) => const Icon(Icons.live_tv, size: 20))
+                        ? AppImage(url: row.channel.logoUrl!, width: 28, height: 28, fallback: const Icon(Icons.live_tv, size: 20))
                         : const Icon(Icons.live_tv, size: 20),
                     const SizedBox(width: 8),
                     Expanded(

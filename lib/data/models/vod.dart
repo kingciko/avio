@@ -6,6 +6,9 @@ class VodItem {
   final String ext;         // container_extension (mp4/mkv/...)
   final String? categoryId;
   final String? rating;
+
+  /// Unix time the panel added this movie (0 = unknown).
+  final int added;
   const VodItem({
     required this.id,
     required this.name,
@@ -13,6 +16,7 @@ class VodItem {
     this.posterUrl,
     this.categoryId,
     this.rating,
+    this.added = 0,
   });
 }
 
@@ -23,12 +27,16 @@ class Series {
   final String? posterUrl;  // cover
   final String? categoryId;
   final String? plot;
+
+  /// Unix time the panel last changed this series (0 = unknown).
+  final int added;
   const Series({
     required this.id,
     required this.name,
     this.posterUrl,
     this.categoryId,
     this.plot,
+    this.added = 0,
   });
 }
 

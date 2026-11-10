@@ -6,6 +6,7 @@ import '../../data/sources/epg_provider.dart';
 import '../../data/sources/xtream_source.dart';
 import '../../data/repositories/iptv_repository.dart';
 import '../player/live_player_screen.dart';
+import '../widgets/app_image.dart';
 
 /// Opens a sheet listing live channels that likely carry [fixture], matched from
 /// the user's catalog by league + team names. Selecting one plays it live.
@@ -95,8 +96,7 @@ class _ChannelPickerState extends State<_ChannelPicker> {
                       final c = m.channel;
                       return ListTile(
                         leading: c.logoUrl != null
-                            ? Image.network(c.logoUrl!, width: 40, height: 40,
-                                errorBuilder: (_, __, ___) => const Icon(Icons.live_tv))
+                            ? AppImage(url: c.logoUrl!, width: 40, height: 40, fallback: const Icon(Icons.live_tv))
                             : const Icon(Icons.live_tv),
                         title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: m.viaBroadcaster

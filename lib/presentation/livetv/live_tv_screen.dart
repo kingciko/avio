@@ -7,6 +7,7 @@ import '../../data/repositories/iptv_repository.dart';
 import '../../data/sources/epg_provider.dart';
 import '../player/live_player_screen.dart';
 import '../widgets/focusable_card.dart';
+import '../widgets/app_image.dart';
 
 /// Sentinel category meaning "no filter".
 const _allCategory = Category(id: '__all__', name: 'All');
@@ -127,13 +128,19 @@ class _CategoryRail extends StatefulWidget {
 }
 
 class _CategoryRailState extends State<_CategoryRail> {
-  final FocusNode _selectedNode = FocusNode(debugLabel: 'selected-category');
+  // One persistent node per group. Swapping nodes on the focused row would
+  // drop focus, which made the cursor jump away and left rows highlighted.
+  final Map<String, FocusNode> _nodes = {};
+
+  FocusNode _nodeFor(String id) => _nodes.putIfAbsent(id, () => FocusNode(debugLabel: 'group-$id'));
   bool _hadFocus = false;
   bool _redirecting = false;
 
   @override
   void dispose() {
-    _selectedNode.dispose();
+    for (final n in _nodes.values) {
+      n.dispose();
+    }
     super.dispose();
   }
 
@@ -142,7 +149,8 @@ class _CategoryRailState extends State<_CategoryRail> {
       _redirecting = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (_selectedNode.context != null) _selectedNode.requestFocus();
+        final node = _nodes[widget.selected.id];
+        if (node != null && node.context != null) node.requestFocus();
         _redirecting = false;
       });
     }
@@ -171,7 +179,7 @@ class _CategoryRailState extends State<_CategoryRail> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             child: FocusableCard(
               scaleOnFocus: false,
-              focusNode: isSel ? _selectedNode : null,
+              focusNode: _nodeFor(c.id),
               onFocus: () => _onItemFocus(c),
               onSelect: () => widget.onSelect(c),
               child: Container(
@@ -273,9 +281,7 @@ class _ChannelList extends StatelessWidget {
                         width: 48,
                         height: 48,
                         child: c.logoUrl != null
-                            ? Image.network(c.logoUrl!,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => const Icon(Icons.tv))
+                            ? AppImage(url: c.logoUrl!, fit: BoxFit.contain, fallback: const Icon(Icons.tv))
                             : const Icon(Icons.tv),
                       ),
                       const SizedBox(width: 14),

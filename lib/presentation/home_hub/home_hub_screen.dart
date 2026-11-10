@@ -3,23 +3,22 @@ import '../../core/brand.dart';
 import '../../core/config.dart';
 import '../../data/models/fixture.dart';
 import '../../data/models/media_ref.dart';
-import '../../data/models/trending_item.dart';
 import '../../data/models/vod.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../data/sources/fixtures_service.dart';
-import '../../data/sources/tmdb_service.dart';
 import '../../data/sources/xtream_source.dart';
 import '../player/player_screen.dart';
+import '../series/series_detail_screen.dart';
 import '../sport/channel_picker.dart';
 import '../sport/fixture_tile.dart';
 import '../sport/fixtures_screen.dart';
-import '../series/series_detail_screen.dart';
 import '../vod/movie_detail_screen.dart';
+import '../widgets/app_image.dart';
 import '../widgets/focusable_card.dart';
 
-/// Landing tab: today's real sports fixtures (each links to a live channel),
-/// a TMDB "Trending now" row, and "Continue watching". Rows hide when empty.
+/// Landing tab: continue watching, today's sports fixtures, and the movies and
+/// series most recently added to the playlist. Rows hide when empty.
 class HomeHubScreen extends StatefulWidget {
   final XtreamSource? source;
   const HomeHubScreen({super.key, this.source});
@@ -29,33 +28,38 @@ class HomeHubScreen extends StatefulWidget {
 }
 
 class _HomeHubScreenState extends State<HomeHubScreen> {
+  static const int _rowLength = 20;
+
   Future<List<Fixture>>? _fixtures;
-  Future<List<TrendingItem>>? _trending;
   Future<List<VodItem>>? _newMovies;
   Future<List<Series>>? _newSeries;
   bool _builtSource = false;
-  String? _usedTmdb;
-  String? _usedSports;
+  String? _usedSportsKey;
 
-  /// (Re)builds the data futures from the current source and effective API keys.
-  /// Trending/fixtures are recreated when their key changes (e.g. the user just
-  /// entered a key in Settings), so Home updates without an app restart.
-  void _syncFutures(SettingsRepository s) {
-    if (widget.source == null) return;
+  Future<List<VodItem>> _loadNewMovies(XtreamSource source) async {
+    final all = [...await source.vodItems()];
+    all.sort((a, b) => b.added.compareTo(a.added));
+    return all.take(_rowLength).toList();
+  }
+
+  Future<List<Series>> _loadNewSeries(XtreamSource source) async {
+    final all = [...await source.seriesList()];
+    all.sort((a, b) => b.added.compareTo(a.added));
+    return all.take(_rowLength).toList();
+  }
+
+  void _syncFutures(SettingsRepository settings) {
+    final source = widget.source;
+    if (source == null) return;
     if (!_builtSource) {
       _builtSource = true;
-      _newMovies = widget.source!.vodItems();
-      _newSeries = widget.source!.seriesList();
+      _newMovies = _loadNewMovies(source);
+      _newSeries = _loadNewSeries(source);
     }
-    final sportsKey = s.effectiveSportsDbKey;
-    if (sportsKey != _usedSports) {
-      _usedSports = sportsKey;
+    final sportsKey = settings.effectiveSportsDbKey;
+    if (sportsKey != _usedSportsKey) {
+      _usedSportsKey = sportsKey;
       _fixtures = FixturesService(apiKey: sportsKey, sports: AppConfig.sportsToday).today();
-    }
-    final tmdbKey = s.effectiveTmdbKey;
-    if (tmdbKey != _usedTmdb) {
-      _usedTmdb = tmdbKey;
-      _trending = tmdbKey.isNotEmpty ? TmdbService(apiKey: tmdbKey).trending() : null;
     }
   }
 
@@ -65,70 +69,24 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
     );
   }
 
-  Future<void> _openTrending(TrendingItem t) async {
-    final src = widget.source;
-    if (src == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    messenger.showSnackBar(SnackBar(content: Text('Searching catalogue for "${t.title}"…')));
-    try {
-      final matches = await src.searchVod(t.title);
-      messenger.hideCurrentSnackBar();
-      if (matches.isEmpty) {
-        messenger.showSnackBar(SnackBar(content: Text('Not in your catalogue: ${t.title}')));
-        return;
-      }
-      navigator.push(MaterialPageRoute(
-        builder: (_) => MovieDetailScreen(source: src, item: matches.first),
-      ));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Search failed: $e')));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final lib = LibraryRepository.instance;
     final settings = SettingsRepository.instance;
+    final source = widget.source;
     return ListenableBuilder(
       listenable: Listenable.merge([lib, settings]),
       builder: (context, _) {
         _syncFutures(settings);
         final cont = lib.continueWatching;
+        final fixtures = _fixtures;
+        final newMovies = _newMovies;
+        final newSeries = _newSeries;
         return ListView(
           padding: const EdgeInsets.symmetric(vertical: 16),
           children: [
-            if (_trending != null) _HeroSection(future: _trending!, onOpen: _openTrending),
-            if (_fixtures != null && widget.source != null)
-              _FixturesSection(
-                future: _fixtures!,
-                onTapFixture: (f) => showChannelPicker(context, widget.source!, f),
-                onSeeAll: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => FixturesScreen(source: widget.source!, fixtures: _fixtures!),
-                )),
-              ),
-            if (_trending != null)
-              _TrendingSection(future: _trending!, onOpen: _openTrending),
-            if (_newMovies != null)
-              _PosterRow<VodItem>(
-                title: 'Neu auf VOD',
-                future: _newMovies!,
-                poster: (m) => m.posterUrl,
-                label: (m) => m.name,
-                onTap: (m) => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => MovieDetailScreen(source: widget.source!, item: m))),
-              ),
-            if (_newSeries != null)
-              _PosterRow<Series>(
-                title: 'Neue Serien',
-                future: _newSeries!,
-                poster: (sr) => sr.posterUrl,
-                label: (sr) => sr.name,
-                onTap: (sr) => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => SeriesDetailScreen(source: widget.source!, series: sr))),
-              ),
             if (cont.isNotEmpty) ...[
-              const _SectionTitle('Continue watching'),
+              const _SectionTitle('Weiterschauen'),
               _Row(children: [
                 for (var i = 0; i < cont.length; i++)
                   _Tile(
@@ -140,13 +98,41 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
                   ),
               ]),
             ],
-            if (_fixtures == null && _trending == null && cont.isEmpty)
+            if (fixtures != null && source != null)
+              _FixturesSection(
+                future: fixtures,
+                onTapFixture: (f) => showChannelPicker(context, source, f),
+                onSeeAll: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => FixturesScreen(source: source, fixtures: fixtures),
+                )),
+              ),
+            if (newMovies != null && source != null)
+              _PosterRow<VodItem>(
+                title: 'Neu hinzugefügte Filme',
+                future: newMovies,
+                poster: (m) => m.posterUrl,
+                label: (m) => m.name,
+                onTap: (m) => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => MovieDetailScreen(source: source, item: m),
+                )),
+              ),
+            if (newSeries != null && source != null)
+              _PosterRow<Series>(
+                title: 'Neu hinzugefügte Serien',
+                future: newSeries,
+                poster: (sr) => sr.posterUrl,
+                label: (sr) => sr.name,
+                onTap: (sr) => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => SeriesDetailScreen(source: source, series: sr),
+                )),
+              ),
+            if (source == null && cont.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'Nothing here yet.\nPlay something — your progress shows up here.',
+                  'Noch nichts hier.\nSieh dir etwas an – dann kannst du hier weiterschauen.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white54),
+                  style: TextStyle(color: Azeyn.textSecondary),
                 ),
               ),
           ],
@@ -172,17 +158,8 @@ class _FixturesSection extends StatelessWidget {
     return FutureBuilder<List<Fixture>>(
       future: future,
       builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return const Padding(
-            padding: EdgeInsets.all(20),
-            child: Row(children: [
-              SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-              SizedBox(width: 12),
-              Text('Loading fixtures…', style: TextStyle(color: Colors.white54)),
-            ]),
-          );
-        }
-        final all = snap.data ?? const [];
+        if (snap.connectionState != ConnectionState.done) return const SizedBox.shrink();
+        final all = snap.data ?? const <Fixture>[];
         if (all.isEmpty) return const SizedBox.shrink();
         final preview = all.take(12).toList();
         return Column(
@@ -193,10 +170,10 @@ class _FixturesSection extends StatelessWidget {
               child: Row(
                 children: [
                   const Expanded(
-                    child: Text('⚽ Today\'s fixtures',
+                    child: Text('Sport heute',
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   ),
-                  TextButton(onPressed: onSeeAll, child: const Text('See all')),
+                  TextButton(onPressed: onSeeAll, child: const Text('Alle')),
                 ],
               ),
             ),
@@ -209,7 +186,6 @@ class _FixturesSection extends StatelessWidget {
                 separatorBuilder: (_, __) => const SizedBox(width: 12),
                 itemBuilder: (context, i) => FixtureCard(
                   fixture: preview[i],
-                  autofocus: i == 0,
                   onTap: () => onTapFixture(preview[i]),
                 ),
               ),
@@ -219,227 +195,6 @@ class _FixturesSection extends StatelessWidget {
       },
     );
   }
-}
-
-class _TrendingSection extends StatelessWidget {
-  final Future<List<TrendingItem>> future;
-  final ValueChanged<TrendingItem> onOpen;
-  const _TrendingSection({required this.future, required this.onOpen});
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<TrendingItem>>(
-      future: future,
-      builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return const Padding(
-            padding: EdgeInsets.all(20),
-            child: Row(children: [
-              SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-              SizedBox(width: 12),
-              Text('Loading trending…', style: TextStyle(color: Colors.white54)),
-            ]),
-          );
-        }
-        final items = snap.data ?? const [];
-        if (items.isEmpty) return const SizedBox.shrink();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const _SectionTitle('Trending now'),
-            SizedBox(
-              height: 210,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: items.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (context, i) => _TrendingCard(
-                  item: items[i],
-                  autofocus: i == 0,
-                  onOpen: () => onOpen(items[i]),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _TrendingCard extends StatelessWidget {
-  final TrendingItem item;
-  final VoidCallback onOpen;
-  final bool autofocus;
-  const _TrendingCard({required this.item, required this.onOpen, this.autofocus = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 120,
-      child: FocusableCard(
-        autofocus: autofocus,
-        onSelect: onOpen,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
-                    child: item.posterUrl != null
-                        ? Image.network(item.posterUrl!, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const ColoredBox(
-                                color: Colors.white10, child: Icon(Icons.movie)))
-                        : const ColoredBox(color: Colors.white10, child: Icon(Icons.movie)),
-                  ),
-                  if (item.rating != null)
-                    Positioned(
-                      top: 4, left: 4,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                            color: Colors.black54, borderRadius: BorderRadius.circular(6)),
-                        child: Text('★ ${item.rating!.toStringAsFixed(1)}',
-                            style: const TextStyle(fontSize: 11)),
-                      ),
-                    ),
-                  Positioned(
-                    top: 4, right: 4,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                      decoration: BoxDecoration(
-                          color: Colors.black54, borderRadius: BorderRadius.circular(6)),
-                      child: Text(item.mediaType == 'tv' ? 'TV' : 'Film',
-                          style: const TextStyle(fontSize: 10, color: Colors.white70)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(6),
-              child: Text(
-                item.year != null ? '${item.title} (${item.year})' : item.title,
-                maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HeroSection extends StatelessWidget {
-  final Future<List<TrendingItem>> future;
-  final ValueChanged<TrendingItem> onOpen;
-  const _HeroSection({required this.future, required this.onOpen});
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<TrendingItem>>(
-      future: future,
-      builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) return const SizedBox.shrink();
-        final items = snap.data ?? const [];
-        TrendingItem? hero;
-        for (final it in items) {
-          if (it.backdropUrl != null) { hero = it; break; }
-        }
-        if (hero == null) return const SizedBox.shrink();
-        final h = hero;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: FocusableCard(
-            onSelect: () => onOpen(h),
-            child: SizedBox(
-              height: 200,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.network(h.backdropUrl!, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const ColoredBox(color: Azeyn.surfaceElevated)),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        colors: [Azeyn.bg.withValues(alpha: 0.92), Azeyn.bg.withValues(alpha: 0.2), Colors.transparent],
-                      ),
-                    ),
-                  ),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        colors: [Azeyn.bg.withValues(alpha: 0.9), Colors.transparent],
-                        stops: const [0, 0.6],
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(h.title,
-                            maxLines: 2, overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            _badge(h.mediaType == 'tv' ? 'Serie' : 'Film'),
-                            if (h.year != null) ...[const SizedBox(width: 8), _badge(h.year!)],
-                            if (h.rating != null) ...[
-                              const SizedBox(width: 8),
-                              _badge('★ ${h.rating!.toStringAsFixed(1)}', accent: true),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            FilledButton.icon(
-                              onPressed: () => onOpen(h),
-                              icon: const Icon(Icons.play_arrow),
-                              label: const Text('Ansehen'),
-                            ),
-                            const SizedBox(width: 10),
-                            OutlinedButton.icon(
-                              onPressed: () => onOpen(h),
-                              icon: const Icon(Icons.info_outline, size: 18),
-                              label: const Text('Details'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _badge(String text, {bool accent = false}) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: (accent ? Azeyn.cyan : Colors.white).withValues(alpha: 0.3)),
-        ),
-        child: Text(text, style: TextStyle(fontSize: 11, color: accent ? Azeyn.cyan : Colors.white)),
-      );
 }
 
 class _PosterRow<T> extends StatelessWidget {
@@ -461,45 +216,57 @@ class _PosterRow<T> extends StatelessWidget {
     return FutureBuilder<List<T>>(
       future: future,
       builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) return const SizedBox.shrink();
-        final items = (snap.data ?? const []).take(20).toList();
+        if (snap.connectionState != ConnectionState.done) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _SectionTitle(title),
+              const SizedBox(
+                height: 60,
+                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              ),
+            ],
+          );
+        }
+        final items = snap.data ?? <T>[];
         if (items.isEmpty) return const SizedBox.shrink();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _SectionTitle(title),
             SizedBox(
-              height: 200,
+              height: 220,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 itemCount: items.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 12),
                 itemBuilder: (context, i) {
                   final it = items[i];
                   final p = poster(it);
                   return SizedBox(
-                    width: 120,
+                    width: 124,
                     child: FocusableCard(
-                      autofocus: i == 0,
                       onSelect: () => onTap(it),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Expanded(
-                            child: ClipRRect(
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
-                              child: p != null
-                                  ? Image.network(p, fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => const ColoredBox(
-                                          color: Azeyn.surfaceElevated, child: Icon(Icons.movie)))
-                                  : const ColoredBox(color: Azeyn.surfaceElevated, child: Icon(Icons.movie)),
-                            ),
+                            child: p != null
+                                ? AppImage(
+                                    url: p,
+                                    fit: BoxFit.cover,
+                                    fallback: const ColoredBox(
+                                        color: Azeyn.surfaceElevated, child: Icon(Icons.movie)),
+                                  )
+                                : const ColoredBox(
+                                    color: Azeyn.surfaceElevated, child: Icon(Icons.movie)),
                           ),
                           Padding(
                             padding: const EdgeInsets.all(6),
                             child: Text(label(it),
-                                maxLines: 2, overflow: TextOverflow.ellipsis,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 12)),
                           ),
                         ],
@@ -519,6 +286,7 @@ class _PosterRow<T> extends StatelessWidget {
 class _SectionTitle extends StatelessWidget {
   final String text;
   const _SectionTitle(this.text);
+
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
@@ -529,12 +297,13 @@ class _SectionTitle extends StatelessWidget {
 class _Row extends StatelessWidget {
   final List<Widget> children;
   const _Row({required this.children});
+
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 170,
+        height: 186,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           itemCount: children.length,
           separatorBuilder: (_, __) => const SizedBox(width: 12),
           itemBuilder: (context, i) => children[i],
@@ -558,6 +327,8 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final poster = ref.posterUrl;
+    final value = progress;
     return SizedBox(
       width: 130,
       child: FocusableCard(
@@ -570,27 +341,32 @@ class _Tile extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
-                    child: ref.posterUrl != null
-                        ? Image.network(ref.posterUrl!, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const ColoredBox(
-                                color: Colors.white10, child: Icon(Icons.tv)))
-                        : const ColoredBox(color: Colors.white10, child: Icon(Icons.tv)),
-                  ),
+                  poster != null
+                      ? AppImage(
+                          url: poster,
+                          fit: BoxFit.cover,
+                          fallback: const ColoredBox(
+                              color: Azeyn.surfaceElevated, child: Icon(Icons.tv)),
+                        )
+                      : const ColoredBox(color: Azeyn.surfaceElevated, child: Icon(Icons.tv)),
                   Positioned(
-                    top: 2, right: 2,
-                    child: IconButton(
-                      icon: const Icon(Icons.close, size: 18),
-                      style: IconButton.styleFrom(backgroundColor: Colors.black45),
-                      onPressed: onRemove,
+                    top: 2,
+                    right: 2,
+                    child: ExcludeFocus(
+                      child: IconButton(
+                        icon: const Icon(Icons.close, size: 18),
+                        style: IconButton.styleFrom(backgroundColor: Colors.black45),
+                        onPressed: onRemove,
+                      ),
                     ),
                   ),
-                  if (progress != null && progress! > 0)
+                  if (value != null && value > 0)
                     Positioned(
-                      left: 0, right: 0, bottom: 0,
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
                       child: LinearProgressIndicator(
-                        value: progress, minHeight: 4, backgroundColor: Colors.black38),
+                          value: value, minHeight: 4, backgroundColor: Colors.black38),
                     ),
                 ],
               ),
@@ -598,7 +374,9 @@ class _Tile extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(6),
               child: Text(ref.name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12)),
             ),
           ],
         ),

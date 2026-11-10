@@ -43,6 +43,7 @@ class _M3uShellState extends State<M3uShell> {
   Widget build(BuildContext context) {
     return NavShell(
       pages: _pages,
+      autoHideTabs: const {1},
       destinations: const [
         NavDest(Icons.home, 'Home'),
         NavDest(Icons.live_tv, 'Live'),

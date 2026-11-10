@@ -16,6 +16,7 @@ dependencies:
   video_player: ^2.9.2
   youtube_player_iframe: ^5.2.0 # trailers
   # IPTV data
+  cached_network_image: ^3.4.1
   google_fonts: ^6.2.1
   http: ^1.2.2
   xml: ^6.5.0            # EPG (XMLTV)
