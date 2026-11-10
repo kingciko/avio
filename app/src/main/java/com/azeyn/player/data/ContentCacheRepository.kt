@@ -32,7 +32,9 @@ class ContentCacheRepository(private val context: Context, private val secrets: 
             val array = root.getJSONArray("entries")
             val entries = (0 until array.length()).mapNotNull { index ->
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
-                CachedContent(item.optString("title"), item.optString("url").takeIf(String::isNotBlank)?.let { runCatching { secrets.decrypt(it) }.getOrDefault(it) }.orEmpty(), item.optString("logo").takeIf(String::isNotBlank), item.optString("group").takeIf(String::isNotBlank), item.optString("tvgId").takeIf(String::isNotBlank), item.optLong("streamId", -1L), item.optString("categoryId").takeIf(String::isNotBlank), item.optString("streamType").takeIf(String::isNotBlank), item.optString("extension").takeIf(String::isNotBlank), item.optString("epgChannelId").takeIf(String::isNotBlank))
+                val encryptedUrl = item.optString("url")
+                val decryptedUrl = if (encryptedUrl.isBlank()) "" else runCatching { secrets.decrypt(encryptedUrl) }.getOrNull() ?: return@mapNotNull null
+                CachedContent(item.optString("title"), decryptedUrl, item.optString("logo").takeIf(String::isNotBlank), item.optString("group").takeIf(String::isNotBlank), item.optString("tvgId").takeIf(String::isNotBlank), item.optLong("streamId", -1L), item.optString("categoryId").takeIf(String::isNotBlank), item.optString("streamType").takeIf(String::isNotBlank), item.optString("extension").takeIf(String::isNotBlank), item.optString("epgChannelId").takeIf(String::isNotBlank))
             }
             savedAt to entries
         }.getOrNull()
@@ -47,7 +49,7 @@ class ContentCacheRepository(private val context: Context, private val secrets: 
     suspend fun cleanupExpired() {
         val snapshot = context.contentCacheStore.data.first().asMap()
         val expired = snapshot.filterKeys { it.name.startsWith("cache_") }.filterValues { raw ->
-            runCatching { val savedAt = JSONObject(raw).optLong("savedAt"); savedAt <= 0L || System.currentTimeMillis() - savedAt > CACHE_TTL_MS }.getOrDefault(true)
+            runCatching { val text = raw as? String ?: return@runCatching true; val savedAt = JSONObject(text).optLong("savedAt"); savedAt <= 0L || System.currentTimeMillis() - savedAt > CACHE_TTL_MS }.getOrDefault(true)
         }.keys
         if (expired.isNotEmpty()) context.contentCacheStore.edit { prefs -> expired.forEach { prefs.remove(it) } }
     }
@@ -55,6 +57,11 @@ class ContentCacheRepository(private val context: Context, private val secrets: 
     suspend fun clearAll() { context.contentCacheStore.edit { prefs -> prefs.asMap().keys.filter { it.name.startsWith("cache_") }.forEach { prefs.remove(it) } } }
 
     suspend fun clear(playlistId: String, section: String, categoryId: String?) { context.contentCacheStore.edit { it.remove(key(playlistId, section, categoryId)) } }
+
+    suspend fun clearPlaylist(playlistId: String) {
+        val prefix = "cache_" + playlistId + "_"
+        context.contentCacheStore.edit { prefs -> prefs.asMap().keys.filter { it.name.startsWith(prefix) }.forEach { prefs.remove(it) } }
+    }
 
     companion object { const val CACHE_TTL_MS = 24L * 60L * 60L * 1000L }
 }
