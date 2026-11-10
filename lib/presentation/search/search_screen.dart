@@ -9,6 +9,7 @@ import '../../data/sources/xtream_source.dart';
 import '../player/player_screen.dart';
 import '../series/series_detail_screen.dart';
 import '../vod/movie_detail_screen.dart';
+import '../widgets/tv_text_field.dart';
 
 /// Global search across Live TV, Movies and Series (Xtream). Debounced; results
 /// are grouped by type.
@@ -70,27 +71,20 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final empty = _live.isEmpty && _movies.isEmpty && _series.isEmpty;
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 12,
-        title: TextField(
-          controller: _ctrl,
-          autofocus: true,
-          onChanged: _onChanged,
-          textInputAction: TextInputAction.search,
-          decoration: const InputDecoration(
-            hintText: 'Sender, Filme, Serien suchen…',
-            border: InputBorder.none,
-          ),
-        ),
-        actions: [
-          if (_ctrl.text.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.clear),
-              onPressed: () { _ctrl.clear(); _run(''); },
+      appBar: AppBar(titleSpacing: 16, title: const Text('Suche')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: TvTextField(
+              controller: _ctrl,
+              label: 'Sender, Filme, Serien suchen',
+              autofocus: true,
+              onChanged: _onChanged,
             ),
-        ],
-      ),
-      body: _busy && empty
+          ),
+          Expanded(
+            child: _busy && empty
           ? const Center(child: CircularProgressIndicator())
           : empty
               ? Center(
@@ -148,6 +142,9 @@ class _SearchScreenState extends State<SearchScreen> {
                     ],
                   ],
                 ),
+          ),
+        ],
+      ),
     );
   }
 

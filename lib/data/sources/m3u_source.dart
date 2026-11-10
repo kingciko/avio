@@ -27,6 +27,9 @@ class M3uSource implements PlaylistSource {
     return _cache!;
   }
 
+  /// All entries of the playlist (cached after the first load).
+  Future<List<Channel>> all() => _load();
+
   /// Pure parser – unit-testable without network.
   static List<Channel> parse(String body) {
     final lines = body.split(RegExp(r'\r?\n'));
