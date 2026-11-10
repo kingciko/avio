@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Many IPTV panels serve over plain HTTP. Allow cleartext; tighten per-domain
+     in production if your provider supports HTTPS. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
