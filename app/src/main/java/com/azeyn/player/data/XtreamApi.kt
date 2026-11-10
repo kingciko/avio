@@ -158,4 +158,8 @@ class XtreamApi(
             epgChannelId = item.optString("epg_channel_id").takeIf(String::isNotBlank)
         )
     }
+
+    companion object {
+        private const val MAX_RESPONSE_BYTES = 20L * 1024L * 1024L
+    }
 }
