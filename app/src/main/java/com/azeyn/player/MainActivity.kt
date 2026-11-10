@@ -237,7 +237,7 @@ private fun AzeynApp() {
         if(playlists.isEmpty()) Text("Noch keine Playlists gespeichert.",color=Muted)
         LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)) {
             items(playlists,key={it.id}) { item ->
-                Row(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(14.dp)).padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                var focused by remember { mutableStateOf(false) }; Row(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz,RoundedCornerShape(14.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(14.dp)).onFocusChanged{focused=it.isFocused}.focusable().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text(item.name,color=Color.White,fontWeight=FontWeight.Bold)
                         Text(if(item.kind=="XTREAM") "Xtream Codes" else "M3U-URL",color=Muted,fontSize=12.sp)
@@ -645,7 +645,7 @@ private fun SearchScreen(repository: PlaylistRepository) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("SUCHEN", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
         Text("Inhalte finden", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Sender, Film oder Serie suchen") })
+        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth().focusable(), singleLine = true, label = { Text("Sender, Film oder Serie suchen") })
         Button(enabled = !loading && playlists.isNotEmpty(), onClick = { scope.launch {
             loading = true; loaded = false; error = null; results = emptyList(); val found = mutableListOf<SearchResult>(); val failures = mutableListOf<String>()
             playlists.forEach { source ->
@@ -666,7 +666,7 @@ private fun SearchScreen(repository: PlaylistRepository) {
         error?.let { Text(it, color = Color(0xFFFF8585), fontSize = 12.sp) }
         if (loaded) Text("${filtered.size} Treffer", color = Muted, fontSize = 12.sp)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) { items(filtered) { result ->
-            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(10.dp)).clickable(enabled = result.item.url.isNotBlank() || result.seriesId != null) {
+            var focused by remember { mutableStateOf(false) }; Row(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz, RoundedCornerShape(10.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(10.dp)).onFocusChanged{focused=it.isFocused}.clickable(enabled = result.item.url.isNotBlank() || result.seriesId != null) {
                 if (result.seriesId != null) {
                     selectedSeries = result; seasons = emptyList(); seriesLoading = true
                     scope.launch { runCatching { xtream.seriesDetails(result.playlist!!, result.seriesId) }.onSuccess { seasons = it }.onFailure { error = it.message ?: "Seriendetails konnten nicht geladen werden." }; seriesLoading = false }
