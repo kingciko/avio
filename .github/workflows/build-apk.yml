@@ -46,6 +46,9 @@ jobs:
           cp /tmp/ovl/xml/network_security_config.xml android/app/src/main/res/xml/
           find android -name "build.gradle*" -exec sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/g; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/g' {} +
 
+      - name: Remove generated sample test
+        run: rm -f test/widget_test.dart
+
       - name: Get dependencies
         run: flutter pub get
 
