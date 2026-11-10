@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../core/brand.dart';
 import '../../data/models/channel.dart';
 import '../../data/models/media_ref.dart';
 import '../../data/repositories/iptv_repository.dart';
@@ -12,6 +11,7 @@ import '../playlists/playlists_screen.dart';
 import '../settings/settings_screen.dart';
 import '../widgets/category_browser.dart';
 import '../widgets/focusable_card.dart';
+import 'nav_shell.dart';
 
 /// Shell for an M3U playlist with the same sections as Xtream: Home, Live,
 /// Movies and Series. Entries are sorted into sections by [m3uKindOf].
@@ -24,7 +24,6 @@ class M3uShell extends StatefulWidget {
 }
 
 class _M3uShellState extends State<M3uShell> {
-  int _index = 0;
   late final M3uKindSource _live = M3uKindSource(widget.source, M3uKind.live);
   late final M3uKindSource _movies = M3uKindSource(widget.source, M3uKind.movie);
   late final M3uKindSource _series = M3uKindSource(widget.source, M3uKind.series);
@@ -36,68 +35,32 @@ class _M3uShellState extends State<M3uShell> {
     _M3uSeriesTab(source: _series),
   ];
 
-  bool _wide(BuildContext context) => MediaQuery.sizeOf(context).width >= 720;
-
   void _open(Widget screen) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
   }
 
   @override
   Widget build(BuildContext context) {
-    final stack = IndexedStack(index: _index, children: _pages);
-    final wide = _wide(context);
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 16,
-        title: const AzeynHeader(showClaim: true),
-        actions: [
-          IconButton(
-            tooltip: 'Playlists',
-            icon: const Icon(Icons.playlist_play),
-            onPressed: () => _open(const PlaylistsScreen()),
-          ),
-          IconButton(
-            tooltip: 'Einstellungen',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => _open(const SettingsScreen()),
-          ),
-        ],
-      ),
-      body: wide
-          ? Row(
-              children: [
-                NavigationRail(
-                  selectedIndex: _index,
-                  onDestinationSelected: (i) => setState(() => _index = i),
-                  labelType: NavigationRailLabelType.all,
-                  backgroundColor: Azeyn.surface,
-                  indicatorColor: Azeyn.violet.withValues(alpha: 0.22),
-                  selectedIconTheme: const IconThemeData(color: Azeyn.cyan),
-                  destinations: const [
-                    NavigationRailDestination(icon: Icon(Icons.home), label: Text('Home')),
-                    NavigationRailDestination(icon: Icon(Icons.live_tv), label: Text('Live')),
-                    NavigationRailDestination(icon: Icon(Icons.movie), label: Text('Movies')),
-                    NavigationRailDestination(
-                        icon: Icon(Icons.video_library), label: Text('Series')),
-                  ],
-                ),
-                const VerticalDivider(width: 1),
-                Expanded(child: stack),
-              ],
-            )
-          : stack,
-      bottomNavigationBar: wide
-          ? null
-          : NavigationBar(
-              selectedIndex: _index,
-              onDestinationSelected: (i) => setState(() => _index = i),
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
-                NavigationDestination(icon: Icon(Icons.live_tv), label: 'Live'),
-                NavigationDestination(icon: Icon(Icons.movie), label: 'Movies'),
-                NavigationDestination(icon: Icon(Icons.video_library), label: 'Series'),
-              ],
-            ),
+    return NavShell(
+      pages: _pages,
+      destinations: const [
+        NavDest(Icons.home, 'Home'),
+        NavDest(Icons.live_tv, 'Live'),
+        NavDest(Icons.movie, 'Movies'),
+        NavDest(Icons.video_library, 'Series'),
+      ],
+      actions: [
+        IconButton(
+          tooltip: 'Playlists',
+          icon: const Icon(Icons.playlist_play),
+          onPressed: () => _open(const PlaylistsScreen()),
+        ),
+        IconButton(
+          tooltip: 'Einstellungen',
+          icon: const Icon(Icons.settings_outlined),
+          onPressed: () => _open(const SettingsScreen()),
+        ),
+      ],
     );
   }
 }

@@ -3,10 +3,10 @@ import '../../core/brand.dart';
 import '../../data/models/channel.dart';
 import '../../data/models/category.dart';
 import '../../data/models/epg_entry.dart';
-import '../../data/models/media_ref.dart';
 import '../../data/sources/epg_provider.dart';
 import '../../data/sources/xtream_source.dart';
-import '../player/player_screen.dart';
+import '../../data/repositories/iptv_repository.dart';
+import '../player/live_player_screen.dart';
 
 typedef _Row = ({Channel channel, List<EpgEntry> guide});
 
@@ -59,10 +59,11 @@ class _EpgScreenState extends State<EpgScreen> {
 
   void _play(Channel c) {
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => PlayerScreen(
-        media: MediaRef.live(c),
+      builder: (_) => LivePlayerScreen(
+        channels: [c],
+        index: 0,
         epg: XtreamEpgProvider(widget.source),
-        liveChannel: c,
+        repo: IptvRepository(widget.source),
       ),
     ));
   }

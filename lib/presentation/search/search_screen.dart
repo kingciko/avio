@@ -2,11 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/brand.dart';
 import '../../data/models/channel.dart';
-import '../../data/models/media_ref.dart';
 import '../../data/models/vod.dart';
 import '../../data/sources/epg_provider.dart';
 import '../../data/sources/xtream_source.dart';
-import '../player/player_screen.dart';
+import '../../data/repositories/iptv_repository.dart';
+import '../player/live_player_screen.dart';
 import '../series/series_detail_screen.dart';
 import '../vod/movie_detail_screen.dart';
 import '../widgets/tv_text_field.dart';
@@ -106,11 +106,12 @@ class _SearchScreenState extends State<SearchScreen> {
                             title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing: const Icon(Icons.play_arrow),
                             onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => PlayerScreen(
-                                media: MediaRef.live(c),
-                                epg: XtreamEpgProvider(widget.source),
-                                liveChannel: c,
-                              ),
+                              builder: (_) => LivePlayerScreen(
+        channels: [c],
+        index: 0,
+        epg: XtreamEpgProvider(widget.source),
+        repo: IptvRepository(widget.source),
+      ),
                             )),
                           )),
                     ],

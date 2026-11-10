@@ -2,16 +2,27 @@ import 'package:flutter/material.dart';
 import '../../core/brand.dart';
 
 /// TV-friendly focusable tile with a visible cyan focus ring and soft glow,
-/// per the Azeyn design system. Scales slightly on focus.
+/// per the Azeyn design system.
 class FocusableCard extends StatefulWidget {
   final Widget child;
   final VoidCallback onSelect;
   final bool autofocus;
+
+  /// Called when the card gains focus (D-pad moved onto it).
+  final VoidCallback? onFocus;
+  final FocusNode? focusNode;
+
+  /// Grow slightly while focused. Turn off for full-width list rows.
+  final bool scaleOnFocus;
+
   const FocusableCard({
     super.key,
     required this.child,
     required this.onSelect,
     this.autofocus = false,
+    this.onFocus,
+    this.focusNode,
+    this.scaleOnFocus = true,
   });
 
   @override
@@ -25,16 +36,20 @@ class _FocusableCardState extends State<FocusableCard> {
   Widget build(BuildContext context) {
     return InkWell(
       autofocus: widget.autofocus,
+      focusNode: widget.focusNode,
       onTap: widget.onSelect,
-      onFocusChange: (f) => setState(() => _focused = f),
+      onFocusChange: (f) {
+        setState(() => _focused = f);
+        if (f) widget.onFocus?.call();
+      },
       borderRadius: BorderRadius.circular(Azeyn.radiusCard),
       child: AnimatedScale(
-        scale: _focused ? 1.06 : 1.0,
+        scale: _focused && widget.scaleOnFocus ? 1.06 : 1.0,
         duration: const Duration(milliseconds: 120),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
           decoration: BoxDecoration(
-            color: Azeyn.surface,
+            color: _focused ? Azeyn.surfaceElevated : Azeyn.surface,
             borderRadius: BorderRadius.circular(Azeyn.radiusCard),
             border: Border.all(
               color: _focused ? Azeyn.cyan : Colors.white.withValues(alpha: 0.07),
