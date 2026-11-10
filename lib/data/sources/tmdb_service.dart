@@ -13,6 +13,7 @@ class TmdbService {
       : _client = client ?? http.Client();
 
   static const _imgBase = 'https://image.tmdb.org/t/p/w342';
+  static const _backdropBase = 'https://image.tmdb.org/t/p/w780';
 
   bool get enabled => apiKey.isNotEmpty;
 
@@ -45,6 +46,8 @@ class TmdbService {
       title: title,
       mediaType: type,
       posterUrl: poster is String && poster.isNotEmpty ? '$_imgBase$poster' : null,
+      backdropUrl: e['backdrop_path'] is String && (e['backdrop_path'] as String).isNotEmpty
+          ? '$_backdropBase${e['backdrop_path']}' : null,
       overview: (e['overview'] as String?)?.trim().isNotEmpty == true ? e['overview'] as String : null,
       rating: vote is num ? vote.toDouble() : null,
       year: date.length >= 4 ? date.substring(0, 4) : null,

@@ -103,4 +103,4 @@ settings/license screens.
 - [ ] Full EPG grid
 - [x] Player control bar (seekbar / ±10s / audio / subtitles / aspect / speed / fullscreen)
 - [x] Settings + License (playback/language toggles, license card, website link, no in-app purchase)
-- [ ] Hero / Featured on Home
+- [x] Hero / Featured on Home (TMDB backdrop, Ansehen/Details → catalogue search)

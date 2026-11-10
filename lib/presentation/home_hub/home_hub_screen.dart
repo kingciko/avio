@@ -81,6 +81,7 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
         return ListView(
           padding: const EdgeInsets.symmetric(vertical: 16),
           children: [
+            if (_trending != null) _HeroSection(future: _trending!, onOpen: _openTrending),
             if (widget.onQuickNav != null) _QuickAccess(onNav: widget.onQuickNav!),
             if (_fixtures != null && widget.source != null)
               _FixturesSection(
@@ -298,6 +299,113 @@ class _TrendingCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _HeroSection extends StatelessWidget {
+  final Future<List<TrendingItem>> future;
+  final ValueChanged<TrendingItem> onOpen;
+  const _HeroSection({required this.future, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<TrendingItem>>(
+      future: future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) return const SizedBox.shrink();
+        final items = snap.data ?? const [];
+        TrendingItem? hero;
+        for (final it in items) {
+          if (it.backdropUrl != null) { hero = it; break; }
+        }
+        if (hero == null) return const SizedBox.shrink();
+        final h = hero;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: FocusableCard(
+            onSelect: () => onOpen(h),
+            child: SizedBox(
+              height: 200,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.network(h.backdropUrl!, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const ColoredBox(color: Azeyn.surfaceElevated)),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [Azeyn.bg.withValues(alpha: 0.92), Azeyn.bg.withValues(alpha: 0.2), Colors.transparent],
+                      ),
+                    ),
+                  ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [Azeyn.bg.withValues(alpha: 0.9), Colors.transparent],
+                        stops: const [0, 0.6],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(h.title,
+                            maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            _badge(h.mediaType == 'tv' ? 'Serie' : 'Film'),
+                            if (h.year != null) ...[const SizedBox(width: 8), _badge(h.year!)],
+                            if (h.rating != null) ...[
+                              const SizedBox(width: 8),
+                              _badge('★ ${h.rating!.toStringAsFixed(1)}', accent: true),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            FilledButton.icon(
+                              onPressed: () => onOpen(h),
+                              icon: const Icon(Icons.play_arrow),
+                              label: const Text('Ansehen'),
+                            ),
+                            const SizedBox(width: 10),
+                            OutlinedButton.icon(
+                              onPressed: () => onOpen(h),
+                              icon: const Icon(Icons.info_outline, size: 18),
+                              label: const Text('Details'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _badge(String text, {bool accent = false}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.4),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: (accent ? Azeyn.cyan : Colors.white).withValues(alpha: 0.3)),
+        ),
+        child: Text(text, style: TextStyle(fontSize: 11, color: accent ? Azeyn.cyan : Colors.white)),
+      );
 }
 
 class _QuickAccess extends StatelessWidget {
