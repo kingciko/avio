@@ -82,7 +82,7 @@ class PlaylistRepository(
             "Nicht unterstützter Playlist-Typ."
         }
         val parsed = runCatching { config.endpoint.trim().toHttpUrl() }.getOrNull()
-        require(parsed != null && (parsed.isHttps || parsed.isHttp)) {
+        require(parsed != null && (parsed.scheme == "https" || parsed.scheme == "http")) {
             "Bitte eine gültige HTTP- oder HTTPS-Adresse eingeben."
         }
         if (config.kind == KIND_XTREAM) {
