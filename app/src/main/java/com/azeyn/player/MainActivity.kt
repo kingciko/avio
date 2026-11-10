@@ -605,43 +605,69 @@ private fun EpgScreen(repository: PlaylistRepository) {
         }
     }
 }
+private data class SearchResult(val item: PlaybackItem, val playlist: PlaylistConfig? = null, val seriesId: Long? = null)
+
 @Composable
 private fun SearchScreen(repository: PlaylistRepository) {
     var playlists by remember { mutableStateOf<List<PlaylistConfig>>(emptyList()) }
     var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<PlaybackItem>>(emptyList()) }
+    var results by remember { mutableStateOf<List<SearchResult>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var playing by remember { mutableStateOf<PlaybackItem?>(null) }
+    var selectedSeries by remember { mutableStateOf<SearchResult?>(null) }
+    var seasons by remember { mutableStateOf<List<com.azeyn.player.data.XtreamSeason>>(emptyList()) }
+    var seriesLoading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope(); val m3u = remember { M3uDownloadClient() }; val xtream = remember { XtreamApi() }
-    LaunchedEffect(Unit) { playlists = runCatching { repository.all() }.getOrDefault(emptyList()) }
-    val filtered = results.filter { it.title.contains(query.trim(), ignoreCase = true) || it.subtitle.contains(query.trim(), ignoreCase = true) }
+    LaunchedEffect(Unit) { runCatching { repository.all() }.onSuccess { playlists = it }.onFailure { error = it.message ?: "Playlists konnten nicht geladen werden." } }
+    val filtered = results.filter { it.item.title.contains(query.trim(), ignoreCase = true) || it.item.subtitle.contains(query.trim(), ignoreCase = true) }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("SUCHEN", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
         Text("Inhalte finden", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Sender, Film oder Serie suchen") })
         Button(enabled = !loading && playlists.isNotEmpty(), onClick = { scope.launch {
-            loading = true; error = null; results = emptyList(); val found = mutableListOf<PlaybackItem>()
-            playlists.forEach { source -> runCatching {
-                if (source.kind == "M3U") m3u.download(source.endpoint).forEach { found += PlaybackItem(it.title, it.streamUrl, it.group ?: "Live TV") }
-                else {
-                    xtream.liveStreams(source).forEach { found += PlaybackItem(it.name, XtreamPlaybackUrlBuilder.build(source, XtreamMediaType.LIVE, it.id), "Live TV") }
-                    xtream.vodStreams(source).forEach { found += PlaybackItem(it.name, XtreamPlaybackUrlBuilder.build(source, XtreamMediaType.MOVIE, it.id, it.containerExtension), "Film") }
-                    xtream.series(source).forEach { found += PlaybackItem(it.name, "", "Serie") }
-                }
-            }.onFailure { if (error == null) error = source.name + ": " + (it.message ?: "Laden fehlgeschlagen") } }
-            results = found.distinctBy { it.title + "|" + it.url }; loaded = true; loading = false
+            loading = true; loaded = false; error = null; results = emptyList(); val found = mutableListOf<SearchResult>(); val failures = mutableListOf<String>()
+            playlists.forEach { source ->
+                try {
+                    if (source.kind == "M3U") m3u.download(source.endpoint).forEach { found += SearchResult(PlaybackItem(it.title, it.streamUrl, it.group ?: "Live TV"), source) }
+                    else {
+                        xtream.liveStreams(source).forEach { found += SearchResult(PlaybackItem(it.name, XtreamPlaybackUrlBuilder.build(source, XtreamMediaType.LIVE, it.id), "Live TV"), source) }
+                        xtream.vodStreams(source).forEach { found += SearchResult(PlaybackItem(it.name, XtreamPlaybackUrlBuilder.build(source, XtreamMediaType.MOVIE, it.id, it.containerExtension), "Film"), source) }
+                        xtream.series(source).forEach { found += SearchResult(PlaybackItem(it.name, "", "Serie"), source, it.id) }
+                    }
+                } catch (e: Exception) { failures += source.name + ": " + (e.message ?: "Laden fehlgeschlagen") }
+            }
+            results = found.distinctBy { it.item.title + "|" + it.item.url + "|" + it.seriesId }
+            if (failures.isNotEmpty()) error = failures.joinToString("\n")
+            loaded = true; loading = false
         } }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(if (loading) "Kataloge werden geladen …" else "Alle Playlists durchsuchen") }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
-        error?.let { Text(it, color = Color(0xFFFF8585)) }
+        error?.let { Text(it, color = Color(0xFFFF8585), fontSize = 12.sp) }
         if (loaded) Text("${filtered.size} Treffer", color = Muted, fontSize = 12.sp)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) { items(filtered) { item ->
-            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(10.dp)).clickable(enabled = item.url.isNotBlank()) { playing = item }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(item.subtitle, color = Muted, fontSize = 12.sp) }
-                Text(if (item.url.isBlank()) "Serie" else "Abspielen", color = Cyan)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) { items(filtered) { result ->
+            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(10.dp)).clickable(enabled = result.item.url.isNotBlank() || result.seriesId != null) {
+                if (result.seriesId != null) {
+                    selectedSeries = result; seasons = emptyList(); seriesLoading = true
+                    scope.launch { runCatching { xtream.seriesDetails(result.playlist!!, result.seriesId) }.onSuccess { seasons = it }.onFailure { error = it.message ?: "Seriendetails konnten nicht geladen werden." }; seriesLoading = false }
+                } else playing = result.item
+            }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text(result.item.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(result.item.subtitle, color = Muted, fontSize = 12.sp) }
+                Text(if (result.seriesId == null) "Abspielen" else "Staffeln", color = Cyan)
             }
         } }
+        selectedSeries?.let { series ->
+            TextButton(onClick = { selectedSeries = null; seasons = emptyList() }) { Text("‹ Zurück zur Suche") }
+            Text(series.item.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            if (seriesLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
+            seasons.forEach { season ->
+                Text(season.name, color = Cyan, fontWeight = FontWeight.Bold)
+                season.episodes.forEach { episode ->
+                    val url = runCatching { XtreamPlaybackUrlBuilder.build(series.playlist!!, XtreamMediaType.SERIES_EPISODE, episode.id, episode.containerExtension) }.getOrNull()
+                    TextButton(enabled = url != null, onClick = { url?.let { playing = PlaybackItem(episode.title, it, season.name) } }) { Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title) }
+                }
+            }
+        }
     }
     playing?.let { PlaybackScreen(item = it, onClose = { playing = null }) }
 }
