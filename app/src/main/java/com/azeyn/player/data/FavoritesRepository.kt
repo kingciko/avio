@@ -27,7 +27,7 @@ class FavoritesRepository(
 
     suspend fun all(): List<FavoriteItem> {
         val raw = context.favoritesStore.data.first()[key] ?: return emptyList()
-        val array = JSONArray(raw)
+        val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
         return (0 until array.length()).mapNotNull { index ->
             val item = array.optJSONObject(index) ?: return@mapNotNull null
             runCatching {
@@ -43,9 +43,10 @@ class FavoritesRepository(
     }
 
     suspend fun setFavorite(item: FavoriteItem, favorite: Boolean) {
-        require(item.key.isNotBlank() && item.title.isNotBlank())
+        require(item.key.isNotBlank() && item.title.isNotBlank() && item.playlistId.isNotBlank())
+        require(item.streamUrl.startsWith("https://", true) || item.streamUrl.startsWith("http://", true)) { "Favoriten benötigen eine gültige HTTP- oder HTTPS-Adresse." }
         context.favoritesStore.edit { prefs ->
-            val current = JSONArray(prefs[key] ?: "[]")
+            val current = runCatching { JSONArray(prefs[key] ?: "[]") }.getOrDefault(JSONArray())
             val next = JSONArray()
             for (index in 0 until current.length()) {
                 val old = current.optJSONObject(index) ?: continue
