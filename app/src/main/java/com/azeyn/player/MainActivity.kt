@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,10 +19,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalConfiguration
+import com.azeyn.player.data.PlaylistConfig
+import com.azeyn.player.data.PlaylistRepository
+import kotlinx.coroutines.launch
 
 private val Bg = Color(0xFF080B14)
 private val SurfaceAz = Color(0xFF111827)
@@ -41,7 +46,13 @@ class MainActivity : ComponentActivity() {
 private fun AzeynApp() {
     var selected by remember { mutableStateOf("Home") }
     var showAdd by remember { mutableStateOf(false) }
+    var refreshPlaylists by remember { mutableIntStateOf(0) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val repository = remember(context) { PlaylistRepository(context.applicationContext) }
+    val scope = rememberCoroutineScope()
     val wide = LocalConfiguration.current.screenWidthDp >= 800
+
     MaterialTheme(colorScheme = darkColorScheme(background=Bg, surface=SurfaceAz, primary=Violet, secondary=Cyan, onBackground=Color.White, onSurface=Color.White)) {
         Row(Modifier.fillMaxSize().background(Bg)) {
             if (wide) {
@@ -49,20 +60,44 @@ private fun AzeynApp() {
                     Brand()
                     Spacer(Modifier.height(34.dp))
                     listOf("Home","Live TV","EPG","Filme","Serien","Suche","Favoriten","Playlists","Einstellungen").forEach {
-                        NavItem(it, selected == it) { selected = it }
+                        NavItem(it, selected == it) { selected = it; showAdd = false; statusMessage = null }
                     }
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                if (!wide) {
-                    Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically) { Brand() }
-                }
-                if (showAdd) AddPlaylistScreen { showAdd=false }
-                else when(selected) {
-                    "Home" -> HomeScreen(onOpen={selected=it}, onAdd={showAdd=true})
-                    "Playlists" -> AddPlaylistScreen { selected="Home" }
+                if (!wide) Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically) { Brand() }
+                when {
+                    showAdd -> AddPlaylistScreen(
+                        onBack = { showAdd = false },
+                        onSave = { config ->
+                            scope.launch {
+                                runCatching { repository.save(config) }
+                                    .onSuccess {
+                                        refreshPlaylists++
+                                        statusMessage = "Playlist wurde lokal gespeichert."
+                                        showAdd = false
+                                        selected = "Playlists"
+                                    }
+                                    .onFailure { statusMessage = it.message ?: "Playlist konnte nicht gespeichert werden." }
+                            }
+                        }
+                    )
+                    selected == "Home" -> HomeScreen(onOpen={selected=it}, onAdd={showAdd=true})
+                    selected == "Playlists" -> PlaylistListScreen(
+                        repository = repository,
+                        refreshKey = refreshPlaylists,
+                        onAdd = { showAdd = true },
+                        onDelete = { id ->
+                            scope.launch {
+                                runCatching { repository.remove(id) }
+                                    .onSuccess { refreshPlaylists++; statusMessage = "Playlist gelöscht." }
+                                    .onFailure { statusMessage = it.message ?: "Löschen fehlgeschlagen." }
+                            }
+                        }
+                    )
                     else -> PlaceholderScreen(selected)
                 }
+                statusMessage?.let { Text(it, color=Cyan, modifier=Modifier.padding(horizontal=20.dp, vertical=8.dp)) }
                 if (!wide && !showAdd) {
                     NavigationBar(containerColor=SurfaceAz) {
                         listOf("Home","Live TV","Filme","Serien","Mehr").forEach {
@@ -118,24 +153,67 @@ private fun AzeynApp() {
         Text("Dein Wiedergabeverlauf erscheint hier.",color=Muted)
     }
 }
-@Composable private fun AddPlaylistScreen(onBack:()->Unit) {
+@Composable private fun AddPlaylistScreen(onBack:()->Unit,onSave:(PlaylistConfig)->Unit) {
     var type by remember{mutableStateOf("Xtream Codes")}
     var name by remember{mutableStateOf("")}; var server by remember{mutableStateOf("")}
     var user by remember{mutableStateOf("")}; var password by remember{mutableStateOf("")}; var m3u by remember{mutableStateOf("")}
+    var error by remember{mutableStateOf<String?>(null)}
     Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text("PLAYLIST VERBINDEN",color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
         Text("Deine Inhalte. Deine Wahl.",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            listOf("Xtream Codes","M3U URL").forEach{Button(onClick={type=it},colors=ButtonDefaults.buttonColors(containerColor=if(type==it)Violet else Elevated)){Text(it)}}
+            listOf("Xtream Codes","M3U URL").forEach{Button(onClick={type=it;error=null},colors=ButtonDefaults.buttonColors(containerColor=if(type==it)Violet else Elevated)){Text(it)}}
         }
-        OutlinedTextField(name,{name=it},label={Text("Playlist-Name (optional)")},modifier=Modifier.fillMaxWidth())
+        OutlinedTextField(name,{name=it},label={Text("Playlist-Name (optional)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
         if(type=="Xtream Codes") {
-            OutlinedTextField(server,{server=it},label={Text("Server-URL")},modifier=Modifier.fillMaxWidth())
-            OutlinedTextField(user,{user=it},label={Text("Benutzername")},modifier=Modifier.fillMaxWidth())
-            OutlinedTextField(password,{password=it},label={Text("Passwort")},modifier=Modifier.fillMaxWidth())
-        } else OutlinedTextField(m3u,{m3u=it},label={Text("M3U-Playlist-URL")},modifier=Modifier.fillMaxWidth())
+            OutlinedTextField(server,{server=it},label={Text("Server-URL")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+            OutlinedTextField(user,{user=it},label={Text("Benutzername")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+            OutlinedTextField(password,{password=it},label={Text("Passwort")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+        } else OutlinedTextField(m3u,{m3u=it},label={Text("M3U-Playlist-URL")},modifier=Modifier.fillMaxWidth(),singleLine=true)
         Text("AZEYN liefert keine Sender oder Streams. Zugangsdaten werden lokal geschützt gespeichert.",color=Muted,fontSize=12.sp)
-        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){OutlinedButton(onClick=onBack){Text("Zurück")};Button(onClick=onBack,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Speichern")}}
+        error?.let { Text(it,color=Color(0xFFFF7777)) }
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            OutlinedButton(onClick=onBack){Text("Zurück")}
+            Button(onClick={
+                val endpoint=if(type=="Xtream Codes") server.trim().trimEnd('/') else m3u.trim()
+                when {
+                    endpoint.isBlank() -> error="Bitte eine Server- oder M3U-URL eingeben."
+                    !endpoint.startsWith("https://",true) && !endpoint.startsWith("http://",true) -> error="Die URL muss mit http:// oder https:// beginnen."
+                    type=="Xtream Codes" && (user.isBlank() || password.isBlank()) -> error="Benutzername und Passwort fehlen."
+                    else -> {
+                        error=null
+                        onSave(PlaylistConfig(id="",name=name.ifBlank { if(type=="Xtream Codes") "Xtream Playlist" else "M3U Playlist" },kind=if(type=="Xtream Codes") "XTREAM" else "M3U",endpoint=endpoint,username=user.takeIf{type=="Xtream Codes"},secret=password.takeIf{type=="Xtream Codes"}))
+                    }
+                }
+            },colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Speichern")}
+        }
+    }
+}
+@Composable private fun PlaylistListScreen(repository:PlaylistRepository,refreshKey:Int,onAdd:()->Unit,onDelete:(String)->Unit) {
+    var playlists by remember { mutableStateOf<List<PlaylistConfig>>(emptyList()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(refreshKey) {
+        runCatching { repository.all() }.onSuccess { playlists=it;error=null }.onFailure { error=it.message ?: "Playlists konnten nicht geladen werden." }
+    }
+    Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        Text("DEINE QUELLEN",color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+            Text("Playlists",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
+            Button(onClick=onAdd,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Hinzufügen")}
+        }
+        error?.let { Text(it,color=Color(0xFFFF7777)) }
+        if(playlists.isEmpty()) Text("Noch keine Playlists gespeichert.",color=Muted)
+        LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            items(playlists,key={it.id}) { item ->
+                Row(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(14.dp)).padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text(item.name,color=Color.White,fontWeight=FontWeight.Bold)
+                        Text(if(item.kind=="XTREAM") "Xtream Codes" else "M3U-URL",color=Muted,fontSize=12.sp)
+                    }
+                    TextButton(onClick={onDelete(item.id)}) { Text("Löschen",color=Color(0xFFFF8585)) }
+                }
+            }
+        }
     }
 }
 @Composable private fun PlaceholderScreen(title:String) {
