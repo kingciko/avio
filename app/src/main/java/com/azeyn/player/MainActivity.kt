@@ -114,6 +114,7 @@ private fun AzeynApp() {
                             }
                         }
                     )
+                    selected == "Suche" -> SearchScreen(repository)
                     selected in listOf("Live TV", "Filme", "Serien") -> SourceContentScreen(selected, repository)
                     else -> PlaceholderScreen(selected)
                 }
@@ -603,6 +604,46 @@ private fun EpgScreen(repository: PlaylistRepository) {
             }
         }
     }
+}
+@Composable
+private fun SearchScreen(repository: PlaylistRepository) {
+    var playlists by remember { mutableStateOf<List<PlaylistConfig>>(emptyList()) }
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<PlaybackItem>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var loaded by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var playing by remember { mutableStateOf<PlaybackItem?>(null) }
+    val scope = rememberCoroutineScope(); val m3u = remember { M3uDownloadClient() }; val xtream = remember { XtreamApi() }
+    LaunchedEffect(Unit) { playlists = runCatching { repository.all() }.getOrDefault(emptyList()) }
+    val filtered = results.filter { it.title.contains(query.trim(), ignoreCase = true) || it.subtitle.contains(query.trim(), ignoreCase = true) }
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("SUCHEN", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
+        Text("Inhalte finden", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Sender, Film oder Serie suchen") })
+        Button(enabled = !loading && playlists.isNotEmpty(), onClick = { scope.launch {
+            loading = true; error = null; results = emptyList(); val found = mutableListOf<PlaybackItem>()
+            playlists.forEach { source -> runCatching {
+                if (source.kind == "M3U") m3u.download(source.endpoint).forEach { found += PlaybackItem(it.title, it.streamUrl, it.group ?: "Live TV") }
+                else {
+                    xtream.liveStreams(source).forEach { found += PlaybackItem(it.name, XtreamPlaybackUrlBuilder.build(source, XtreamMediaType.LIVE, it.id), "Live TV") }
+                    xtream.vodStreams(source).forEach { found += PlaybackItem(it.name, XtreamPlaybackUrlBuilder.build(source, XtreamMediaType.MOVIE, it.id, it.containerExtension), "Film") }
+                    xtream.series(source).forEach { found += PlaybackItem(it.name, "", "Serie") }
+                }
+            }.onFailure { if (error == null) error = source.name + ": " + (it.message ?: "Laden fehlgeschlagen") } }
+            results = found.distinctBy { it.title + "|" + it.url }; loaded = true; loading = false
+        } }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(if (loading) "Kataloge werden geladen …" else "Alle Playlists durchsuchen") }
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
+        error?.let { Text(it, color = Color(0xFFFF8585)) }
+        if (loaded) Text("${filtered.size} Treffer", color = Muted, fontSize = 12.sp)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) { items(filtered) { item ->
+            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(10.dp)).clickable(enabled = item.url.isNotBlank()) { playing = item }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(item.subtitle, color = Muted, fontSize = 12.sp) }
+                Text(if (item.url.isBlank()) "Serie" else "Abspielen", color = Cyan)
+            }
+        } }
+    }
+    playing?.let { PlaybackScreen(item = it, onClose = { playing = null }) }
 }
 @Composable private fun PlaceholderScreen(title:String) {
     Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center) {
