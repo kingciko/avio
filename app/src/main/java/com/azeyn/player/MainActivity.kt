@@ -346,7 +346,7 @@ private fun AzeynApp() {
                             Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title, color = Color.White, modifier = Modifier.weight(1f).clickable {
                                     episodeUrl?.let { playing = PlaybackItem(episode.title, it, season.name) }
-                                })
+                                }.focusable())
                                 if (episodeUrl != null && episodeKey != null && chosen != null) {
                                     TextButton(onClick = { toggleFavorite(FavoriteItem(episodeKey, chosen.id, episode.title, season.name, episodeUrl)) }) {
                                         Text(if (episodeKey in favoriteKeys) "★" else "☆", color = Cyan)
@@ -425,7 +425,7 @@ private fun AzeynApp() {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (chosen?.kind == "M3U") {
                         items(m3uEntries) { entry ->
-                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable { playing = PlaybackItem(entry.title, entry.streamUrl, entry.group) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable { playing = PlaybackItem(entry.title, entry.streamUrl, entry.group) }.focusable().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                                     Text(entry.group ?: section, color = Muted, fontSize = 12.sp)
@@ -455,7 +455,7 @@ private fun AzeynApp() {
                                         .onSuccess { playing = PlaybackItem(entry.name, it, section) }
                                         .onFailure { error = it.message ?: "Stream-URL konnte nicht erstellt werden." }
                                 }
-                            }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            }.focusable().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(entry.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                                     Text(entry.categoryId?.let { "Kategorie $it" } ?: section, color = Muted, fontSize = 12.sp)
@@ -533,7 +533,7 @@ private fun FavoritesScreen(repository: FavoritesRepository) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(favorites, key = { it.key }) { item ->
                 Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).clickable { playing = PlaybackItem(item.title, item.streamUrl, item.subtitle) }) {
+                    Column(Modifier.weight(1f).clickable { playing = PlaybackItem(item.title, item.streamUrl, item.subtitle) }.focusable()) {
                         Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                         Text(item.subtitle ?: "Gespeicherter Stream", color = Muted, fontSize = 12.sp)
                     }
