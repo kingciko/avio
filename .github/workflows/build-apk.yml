@@ -4,7 +4,7 @@ on:
   # Release branches are checked automatically. Feature development uses
   # workflow_dispatch so a build runs only at a meaningful milestone.
   push:
-    branches: [main, master]
+    branches: [main, master, develop/security-storage]
   workflow_dispatch:
 
 permissions:
