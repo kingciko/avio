@@ -55,7 +55,17 @@ private val Muted = Color(0xFFAAB4C8)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         super.onCreate(savedInstanceState)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = (
+            android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+            android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        )
         setContent { AzeynApp() }
     }
 }
@@ -439,18 +449,20 @@ private fun AzeynApp() {
         if (playlists.isEmpty()) {
             Text("Füge zuerst unter Playlists eine Quelle hinzu.", color = Muted)
         } else {
-            Box(Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(chosen?.name ?: "Quelle auswählen")
-                }
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    playlists.forEach { source ->
-                        DropdownMenuItem(text = { Text(source.name) }, onClick = {
-                            selectedId = source.id
-                            expanded = false
-                            loaded = false
-                            error = null
-                        })
+            if (playlists.size > 1) {
+                Box(Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(chosen?.name ?: "Quelle auswählen")
+                    }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        playlists.forEach { source ->
+                            DropdownMenuItem(text = { Text(source.name) }, onClick = {
+                                selectedId = source.id
+                                expanded = false
+                                loaded = false
+                                error = null
+                            })
+                        }
                     }
                 }
             }
