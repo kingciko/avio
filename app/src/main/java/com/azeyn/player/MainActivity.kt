@@ -207,7 +207,7 @@ private fun AzeynApp() {
         if(type=="Xtream Codes") {
             OutlinedTextField(server,{server=it},label={Text("Server-URL")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true)
             OutlinedTextField(user,{user=it},label={Text("Benutzername")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true)
-            OutlinedTextField(password,{password=it},label={Text("Passwort")},modifier=Modifier.weight(1f).focusable(),singleLine=true,visualTransformation=if(showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation())
+            OutlinedTextField(password,{password=it},label={Text("Passwort")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true,visualTransformation=if(showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation())
             TextButton(onClick={showPassword=!showPassword}){Text(if(showPassword) "Verbergen" else "Anzeigen",color=Cyan)}
         } else OutlinedTextField(m3u,{m3u=it},label={Text("M3U-Playlist-URL")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true)
         OutlinedTextField(epgUrl,{epgUrl=it},label={Text("EPG-URL (optional, XMLTV)")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true)
