@@ -3,6 +3,7 @@ import '../../core/brand.dart';
 import '../../data/models/playlist.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../../data/sources/source_factory.dart';
+import '../widgets/tv_text_field.dart';
 
 /// Add or edit a playlist: choose Xtream Codes or M3U, fill the form, test the
 /// connection, save. Matches the concept's two-card chooser.
@@ -193,26 +194,28 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
 
   Widget _field(TextEditingController c, String label,
       {String? hint, bool obscure = false, VoidCallback? toggle}) {
+    final field = TvTextField(
+      controller: c,
+      label: label,
+      hint: hint,
+      obscure: obscure,
+      onChanged: (_) => setState(() => _testOk = null),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        controller: c,
-        obscureText: obscure,
-        onChanged: (_) => setState(() => _testOk = null),
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          border: const OutlineInputBorder(),
-          filled: true,
-          fillColor: Azeyn.surface,
-          suffixIcon: toggle != null
-              ? IconButton(
+      child: toggle == null
+          ? field
+          : Row(
+              children: [
+                Expanded(child: field),
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'Passwort anzeigen',
                   icon: Icon(obscure ? Icons.visibility : Icons.visibility_off),
                   onPressed: toggle,
-                )
-              : null,
-        ),
-      ),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -237,6 +240,7 @@ class _TypeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
+      focusColor: accent.withValues(alpha: 0.3),
       borderRadius: BorderRadius.circular(Azeyn.radiusCard),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
