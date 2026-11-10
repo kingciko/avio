@@ -26,6 +26,7 @@ class XtreamApi(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
+        .callTimeout(60, TimeUnit.SECONDS)
         .build()
 ) {
     suspend fun authenticate(playlist: PlaylistConfig): JSONObject = request(playlist)
@@ -120,7 +121,26 @@ class XtreamApi(
         val request = Request.Builder().url(url).header("Accept", "application/json").get().build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Xtream-Server antwortet mit HTTP ${response.code}.")
-            response.body?.string()?.takeIf(String::isNotBlank)
+            val body = response.body ?: throw IOException("Xtream-Server hat keinen Inhalt geliefert.")
+            if (body.contentLength() > MAX_RESPONSE_BYTES) {
+                throw IOException("Die Xtream-Antwort überschreitet das erlaubte Größenlimit.")
+            }
+            val bytes = body.byteStream().use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > MAX_RESPONSE_BYTES) {
+                        throw IOException("Die Xtream-Antwort überschreitet das erlaubte Größenlimit.")
+                    }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+            bytes.toString(Charsets.UTF_8).takeIf(String::isNotBlank)
                 ?: throw IOException("Xtream-Server hat eine leere Antwort geliefert.")
         }
     }
