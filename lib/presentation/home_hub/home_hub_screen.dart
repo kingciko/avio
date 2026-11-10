@@ -4,6 +4,7 @@ import '../../core/config.dart';
 import '../../data/models/fixture.dart';
 import '../../data/models/media_ref.dart';
 import '../../data/models/trending_item.dart';
+import '../../data/models/vod.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/sources/fixtures_service.dart';
 import '../../data/sources/tmdb_service.dart';
@@ -12,6 +13,7 @@ import '../player/player_screen.dart';
 import '../sport/channel_picker.dart';
 import '../sport/fixture_tile.dart';
 import '../sport/fixtures_screen.dart';
+import '../series/series_detail_screen.dart';
 import '../vod/movie_detail_screen.dart';
 import '../widgets/focusable_card.dart';
 
@@ -29,6 +31,8 @@ class HomeHubScreen extends StatefulWidget {
 class _HomeHubScreenState extends State<HomeHubScreen> {
   Future<List<Fixture>>? _fixtures;
   Future<List<TrendingItem>>? _trending;
+  Future<List<VodItem>>? _newMovies;
+  Future<List<Series>>? _newSeries;
 
   @override
   void initState() {
@@ -41,6 +45,8 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
       if (AppConfig.hasTmdb) {
         _trending = TmdbService(apiKey: AppConfig.tmdbApiKey).trending();
       }
+      _newMovies = widget.source!.vodItems();
+      _newSeries = widget.source!.seriesList();
     }
   }
 
@@ -93,6 +99,24 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
               ),
             if (_trending != null)
               _TrendingSection(future: _trending!, onOpen: _openTrending),
+            if (_newMovies != null)
+              _PosterRow<VodItem>(
+                title: 'Neu auf VOD',
+                future: _newMovies!,
+                poster: (m) => m.posterUrl,
+                label: (m) => m.name,
+                onTap: (m) => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => MovieDetailScreen(source: widget.source!, item: m))),
+              ),
+            if (_newSeries != null)
+              _PosterRow<Series>(
+                title: 'Neue Serien',
+                future: _newSeries!,
+                poster: (sr) => sr.posterUrl,
+                label: (sr) => sr.name,
+                onTap: (sr) => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => SeriesDetailScreen(source: widget.source!, series: sr))),
+              ),
             if (cont.isNotEmpty) ...[
               const _SectionTitle('Continue watching'),
               _Row(children: [
@@ -475,6 +499,80 @@ class _QuickCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PosterRow<T> extends StatelessWidget {
+  final String title;
+  final Future<List<T>> future;
+  final String? Function(T) poster;
+  final String Function(T) label;
+  final void Function(T) onTap;
+  const _PosterRow({
+    required this.title,
+    required this.future,
+    required this.poster,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<T>>(
+      future: future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) return const SizedBox.shrink();
+        final items = (snap.data ?? const []).take(20).toList();
+        if (items.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _SectionTitle(title),
+            SizedBox(
+              height: 200,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: items.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (context, i) {
+                  final it = items[i];
+                  final p = poster(it);
+                  return SizedBox(
+                    width: 120,
+                    child: FocusableCard(
+                      autofocus: i == 0,
+                      onSelect: () => onTap(it),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+                              child: p != null
+                                  ? Image.network(p, fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => const ColoredBox(
+                                          color: Azeyn.surfaceElevated, child: Icon(Icons.movie)))
+                                  : const ColoredBox(color: Azeyn.surfaceElevated, child: Icon(Icons.movie)),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Text(label(it),
+                                maxLines: 2, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
