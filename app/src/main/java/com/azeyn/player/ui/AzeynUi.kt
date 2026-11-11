@@ -35,8 +35,14 @@ import coil3.compose.AsyncImage
  */
 object Az {
     val Bg = Color(0xFF0B1220)
-    val Surface = Color(0xFF131C2E)
-    val Elevated = Color(0xFF1C2840)
+    /** Frosted, see-through card colours over the dynamic background. */
+    val Surface = Color(0x8C131C2E)
+    val Elevated = Color(0xB32A3A5C)
+    /** Opaque variants for menus and dialogs. */
+    val SurfaceSolid = Color(0xFF131C2E)
+    val ElevatedSolid = Color(0xFF1C2840)
+    val Glass = Color(0x24FFFFFF)
+    val GlassEdge = Color(0x59FFFFFF)
     val Cyan = Color(0xFF8EAEDC)
     val Violet = Color(0xFF3A63B8)
     val Muted = Color(0xFF9AA6BB)

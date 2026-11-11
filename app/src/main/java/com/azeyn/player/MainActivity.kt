@@ -24,6 +24,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -110,11 +111,14 @@ private fun AzeynApp() {
         }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme(background=Bg, surface=SurfaceAz, primary=Violet, secondary=Cyan, onBackground=Color.White, onSurface=Color.White)) {
+    val backdrop = remember { com.azeyn.player.ui.BackdropState() }
+    com.azeyn.player.ui.BackdropDriver(backdrop, context, repository, refreshPlaylists)
+
+    MaterialTheme(colorScheme = darkColorScheme(background=Bg, surface=com.azeyn.player.ui.Az.SurfaceSolid, primary=Violet, secondary=Cyan, onBackground=Color.White, onSurface=Color.White)) {
         if (confirmExit) {
             AlertDialog(
                 onDismissRequest = { confirmExit = false },
-                containerColor = Elevated,
+                containerColor = com.azeyn.player.ui.Az.ElevatedSolid,
                 title = { Text("App beenden?", color = Color.White) },
                 text = { Text("Möchtest du AZEYN Player wirklich verlassen?", color = Muted) },
                 confirmButton = {
@@ -132,10 +136,33 @@ private fun AzeynApp() {
         if (fullscreenContent != null) {
             Box(Modifier.fillMaxSize().background(Color.Black)) { fullscreenContent() }
         } else
-        Row(Modifier.fillMaxSize().background(Bg)) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screenW = maxWidth
+        val screenH = maxHeight
+        com.azeyn.player.ui.BackdropLayer(backdrop, Modifier.fillMaxSize())
+        Row(Modifier.fillMaxSize()) {
             if (wide) {
+                val railShape = RoundedCornerShape(26.dp)
+                Box(
+                    Modifier.padding(12.dp).width(204.dp).fillMaxHeight()
+                        .shadow(18.dp, railShape, ambientColor = Color.Black, spotColor = Color.Black)
+                        .clip(railShape)
+                ) {
+                    // Frosted glass: the same background again, blurred and lit from the top.
+                    Box(
+                        Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
+                            .offset((-12).dp, (-12).dp)
+                            .requiredSize(screenW, screenH)
+                    ) {
+                        com.azeyn.player.ui.BackdropLayer(backdrop, Modifier.fillMaxSize(), blur = 28.dp)
+                    }
+                    Box(
+                        Modifier.matchParentSize()
+                            .background(Brush.verticalGradient(listOf(Color(0x2EFFFFFF), Color(0x0FFFFFFF), Color(0x1AFFFFFF))))
+                            .border(1.dp, Brush.verticalGradient(listOf(Color(0x66FFFFFF), Color(0x14FFFFFF), Color(0x33FFFFFF))), railShape)
+                    )
                 Column(
-                    Modifier.width(196.dp).fillMaxHeight().background(SurfaceAz)
+                    Modifier.fillMaxHeight()
                         .padding(horizontal = 14.dp, vertical = 18.dp)
                         // Nothing lies left of the menu: keep focus here instead of losing it off-screen.
                         .onPreviewKeyEvent { event ->
@@ -152,6 +179,7 @@ private fun AzeynApp() {
                     NavItem("Einstellungen", (selected == "Einstellungen" || selected == "Playlists") && !showAdd) {
                         selected = "Einstellungen"; showAdd = false; statusMessage = null
                     }
+                }
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -188,7 +216,8 @@ private fun AzeynApp() {
                     selected == "Verlauf" -> PlaybackHistoryScreen()
                     selected == "Einstellungen" -> com.azeyn.player.ui.settings.AppSettingsScreen(
                         onOpenPlaylists = { selected = "Playlists" },
-                        onDataRefreshed = { refreshPlaylists++ }
+                        onDataRefreshed = { refreshPlaylists++ },
+                        onBackdropChanged = { backdrop.reload(context) }
                     )
                     selected == "EPG" -> EpgScreen(repository)
                     selected == "Playlists" -> PlaylistListScreen(
@@ -228,6 +257,7 @@ private fun AzeynApp() {
                 }
             }
         }
+        }
     }
 }
 
@@ -244,11 +274,11 @@ private val MainSections = listOf("Home", "Live TV", "Filme", "Serien")
     var focused by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(vertical=2.dp)
         .clip(RoundedCornerShape(12.dp))
-        .background(when { focused -> Violet; active -> Elevated; else -> Color.Transparent })
+        .background(when { focused -> Violet.copy(alpha = 0.85f); active -> Color(0x26FFFFFF); else -> Color.Transparent })
         .onFocusChanged{focused=it.isFocused}
         .clickable(onClick=onClick)
         .padding(horizontal=14.dp, vertical=11.dp)) {
-        Text(label,color=if(focused) Color.White else if(active) Cyan else Muted,fontWeight=if(active)FontWeight.Bold else FontWeight.Medium)
+        Text(label,color=if(focused || active) Color.White else Color(0xCCDDE6F5),fontWeight=if(active)FontWeight.Bold else FontWeight.Medium)
     }
 }
 @Composable private fun AddPlaylistScreen(initial: PlaylistConfig? = null, onBack:()->Unit,onSave:(PlaylistConfig)->Unit) {
