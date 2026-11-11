@@ -194,7 +194,12 @@ private fun AzeynApp() {
                             }
                         }
                     )
-                    selected == "Suche" -> SearchScreen(repository)
+                    selected == "Suche" -> com.azeyn.player.ui.search.SearchScreen(
+                        repository = repository,
+                        onOpenMovie = { movieState.detail = it; selected = "Filme" },
+                        onOpenSeries = { seriesState.detail = it; selected = "Serien" },
+                        openFullscreen = { fullscreen = it }
+                    )
                     selected == "Live TV" -> key(refreshPlaylists) { LiveTvScreen(repository, liveState) { fullscreen = it } }
                     selected == "Filme" -> key(refreshPlaylists) { VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it } }
                     selected == "Serien" -> key(refreshPlaylists) { VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it } }

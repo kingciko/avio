@@ -43,7 +43,20 @@ import com.azeyn.player.data.VodCatalog
 import com.azeyn.player.data.VodItem
 import com.azeyn.player.data.VodKind
 import com.azeyn.player.ui.Az
+import com.azeyn.player.data.Fixture
+import com.azeyn.player.data.LiveCatalog
+import com.azeyn.player.data.LiveChannel
+import com.azeyn.player.data.SportsRepository
+import com.azeyn.player.ui.FocusRow
+import com.azeyn.player.ui.NetImage
+import com.azeyn.player.ui.live.LivePlayerScreen
 import com.azeyn.player.ui.player.VodPlayerScreen
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.window.Dialog
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.azeyn.player.ui.vod.PosterCard
 
 private const val ROW_LENGTH = 20
@@ -66,6 +79,8 @@ fun HomeScreen(
     var recent by remember { mutableStateOf<List<PlaybackHistoryItem>>(emptyList()) }
     var newMovies by remember { mutableStateOf<List<VodItem>?>(null) }
     var newSeries by remember { mutableStateOf<List<VodItem>?>(null) }
+    var fixtures by remember { mutableStateOf<List<Fixture>>(emptyList()) }
+    var pickedFixture by remember { mutableStateOf<Fixture?>(null) }
 
     LaunchedEffect(Unit) {
         playlist = runCatching { repository.all().firstOrNull() }.getOrNull()
@@ -80,6 +95,7 @@ fun HomeScreen(
         newMovies = runCatching { VodCatalog(context, source, VodKind.MOVIES).newest(ROW_LENGTH) }.getOrDefault(emptyList())
         newSeries = runCatching { VodCatalog(context, source, VodKind.SERIES).newest(ROW_LENGTH) }.getOrDefault(emptyList())
     }
+    LaunchedEffect(Unit) { fixtures = runCatching { SportsRepository.today() }.getOrDefault(emptyList()) }
 
     if (!playlistsLoaded) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Az.Cyan) }
@@ -126,8 +142,115 @@ fun HomeScreen(
                 }
             }
         }
+        if (fixtures.isNotEmpty()) {
+            item { SectionTitle("Sport heute") }
+            item {
+                LazyRow(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(fixtures.take(30), key = { it.sport + it.id }) { fixture ->
+                        FixtureCard(fixture) { pickedFixture = fixture }
+                    }
+                }
+            }
+        }
         item { PosterRow("Neu hinzugefügte Filme", newMovies, onOpenMovie) }
         item { PosterRow("Neu hinzugefügte Serien", newSeries, onOpenSeries) }
+    }
+
+    pickedFixture?.let { fixture ->
+        ChannelPicker(
+            catalog = remember(source.id) { LiveCatalog(context, source) },
+            fixture = fixture,
+            onDismiss = { pickedFixture = null },
+            onPlay = { catalog, list, index ->
+                pickedFixture = null
+                openFullscreen {
+                    LivePlayerScreen(
+                        catalog = catalog,
+                        groups = emptyList(),
+                        initialChannels = list,
+                        initialIndex = index,
+                        initialGroupId = null,
+                        onClose = { openFullscreen(null) }
+                    )
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun FixtureCard(fixture: Fixture, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .width(250.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (focused) Az.Elevated else Az.Surface)
+            .border(if (focused) 3.dp else 0.dp, if (focused) Az.Cyan else Color.Transparent, RoundedCornerShape(14.dp))
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (fixture.isLive) {
+                Text("LIVE", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.background(Az.Error, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+            } else {
+                Text(if (fixture.startMs > 0) SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(fixture.startMs)) else "--:--",
+                    color = Color.White, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.weight(1f))
+            Text(fixture.sport, color = Az.Muted, fontSize = 11.sp)
+        }
+        Text(fixture.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(fixture.league, color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Lists live channels that probably show the fixture; selecting one starts the live player. */
+@Composable
+private fun ChannelPicker(
+    catalog: LiveCatalog,
+    fixture: Fixture,
+    onDismiss: () -> Unit,
+    onPlay: (LiveCatalog, List<LiveChannel>, Int) -> Unit
+) {
+    var matches by remember(fixture.id) { mutableStateOf<List<LiveChannel>?>(null) }
+    LaunchedEffect(fixture.id) {
+        matches = runCatching { SportsRepository.matchChannels(fixture, catalog.channels(null)) }.getOrDefault(emptyList())
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.width(460.dp).background(Az.Bg, RoundedCornerShape(18.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(fixture.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(fixture.league, color = Az.Muted, fontSize = 13.sp)
+            Spacer(Modifier.height(8.dp))
+            val list = matches
+            when {
+                list == null -> CircularProgressIndicator(color = Az.Cyan)
+                list.isEmpty() -> FocusRow(onClick = onDismiss) {
+                    Text("Keine passenden Sender gefunden.", color = Az.Muted)
+                }
+                else -> LazyColumn(Modifier.height(360.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(list.size) { i ->
+                        val channel = list[i]
+                        FocusRow(onClick = { onPlay(catalog, list, i) }) {
+                            NetImage(channel.logoUrl, Modifier.size(36.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text(channel.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f))
+                            Text("▶", color = Az.Cyan)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

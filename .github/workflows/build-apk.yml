@@ -44,6 +44,8 @@ jobs:
           fi
 
       - name: Build debug APK
+        env:
+          SPORTSDB_KEY: ${{ secrets.SPORTSDB_KEY }}
         run: gradle --no-daemon :app:assembleDebug
 
       - name: Unit tests
