@@ -1,0 +1,628 @@
+package com.azeyn.player.ui.live
+
+import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import com.azeyn.player.data.FavoriteItem
+import com.azeyn.player.data.FavoritesRepository
+import com.azeyn.player.data.LiveCatalog
+import com.azeyn.player.data.LiveChannel
+import com.azeyn.player.data.LiveGroup
+import com.azeyn.player.data.NowNext
+import com.azeyn.player.ui.Az
+import com.azeyn.player.ui.FocusRow
+import com.azeyn.player.ui.NetImage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private class AudioOption(val label: String, val group: Tracks.Group, val trackIndex: Int, val selected: Boolean)
+
+private val ResizeLabels = listOf("Original", "Zoom", "Strecken")
+
+/**
+ * Live TV player that behaves like a set-top box.
+ *
+ * Remote: up/down zaps, OK shows the info bar, left/right reaches the buttons at
+ * the top right (audio track, aspect ratio, favorite). Back opens the channel
+ * list; left inside the list opens the groups and moving over a group shows its
+ * channels at once. Back with the list open leaves the player.
+ * Touch: tap for the info bar, swipe up/down to zap.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+fun LivePlayerScreen(
+    catalog: LiveCatalog,
+    groups: List<LiveGroup>,
+    initialChannels: List<LiveChannel>,
+    initialIndex: Int,
+    initialGroupId: String?,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val player = remember { ExoPlayer.Builder(context.applicationContext).build() }
+    val favorites = remember { FavoritesRepository(context.applicationContext) }
+    val resizeModes = remember {
+        listOf(
+            AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+            AspectRatioFrameLayout.RESIZE_MODE_FILL
+        )
+    }
+
+    // What is playing.
+    var channels by remember { mutableStateOf(initialChannels) }
+    var index by remember { mutableIntStateOf(initialIndex.coerceIn(0, (initialChannels.size - 1).coerceAtLeast(0))) }
+    var playGroupId by remember { mutableStateOf(initialGroupId) }
+    var videoSize by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var resizeIndex by remember { mutableIntStateOf(0) }
+    var audioOptions by remember { mutableStateOf<List<AudioOption>>(emptyList()) }
+    var nowNext by remember { mutableStateOf<NowNext?>(null) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var favoriteKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    // Overlays.
+    var infoVisible by remember { mutableStateOf(true) }
+    var infoTick by remember { mutableIntStateOf(0) }
+    var buttonFocused by remember { mutableStateOf(false) }
+    var buttonFocusTick by remember { mutableIntStateOf(0) }
+    var audioOpen by remember { mutableStateOf(false) }
+    var listOpen by remember { mutableStateOf(false) }
+    var groupsOpen by remember { mutableStateOf(false) }
+    var focusInGroups by remember { mutableStateOf(false) }
+    var listGroupId by remember { mutableStateOf(initialGroupId) }
+    var listChannels by remember { mutableStateOf(initialChannels) }
+
+    val rootFocus = remember { FocusRequester() }
+    val firstButtonFocus = remember { FocusRequester() }
+    val listTargetFocus = remember { FocusRequester() }
+    val groupTargetFocus = remember { FocusRequester() }
+    val audioTargetFocus = remember { FocusRequester() }
+    val channelListState = rememberLazyListState()
+    val groupListState = rememberLazyListState()
+
+    val current = channels.getOrNull(index)
+    val allGroups = remember(groups) { listOf<LiveGroup?>(null) + groups }
+
+    fun showInfo() {
+        infoVisible = true
+        infoTick++
+    }
+
+    fun zap(delta: Int) {
+        val n = channels.size
+        if (n >= 2) index = ((index + delta) % n + n) % n
+        showInfo()
+    }
+
+    fun openList() {
+        listChannels = channels
+        listGroupId = playGroupId
+        groupsOpen = false
+        focusInGroups = false
+        infoVisible = false
+        listOpen = true
+    }
+
+    fun closeList() {
+        listOpen = false
+        groupsOpen = false
+        focusInGroups = false
+    }
+
+    fun browseGroup(groupId: String?) {
+        if (groupId == listGroupId) return
+        listGroupId = groupId
+        scope.launch {
+            val loaded = runCatching { catalog.channels(groupId) }.getOrDefault(emptyList())
+            if (listGroupId == groupId) listChannels = loaded
+        }
+    }
+
+    fun handleKey(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown) return false
+        if (audioOpen) return false
+        if (listOpen) {
+            if (event.key == Key.DirectionLeft && !focusInGroups) {
+                groupsOpen = true
+                return true
+            }
+            return false
+        }
+        when (event.key) {
+            Key.DirectionUp, Key.ChannelDown -> {
+                zap(-1)
+                return true
+            }
+            Key.DirectionDown, Key.ChannelUp -> {
+                zap(1)
+                return true
+            }
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                if (buttonFocused) return false
+                if (infoVisible) infoVisible = false else showInfo()
+                return true
+            }
+            Key.DirectionLeft, Key.DirectionRight -> {
+                if (buttonFocused) return false
+                showInfo()
+                buttonFocusTick++
+                return true
+            }
+            else -> return false
+        }
+    }
+
+    // ---- player lifecycle ----
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onVideoSizeChanged(size: VideoSize) {
+                videoSize = if (size.width > 0 && size.height > 0) size.width to size.height else null
+            }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                val options = ArrayList<AudioOption>()
+                tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.forEach { group ->
+                    for (i in 0 until group.length) {
+                        val format = group.getTrackFormat(i)
+                        val parts = listOfNotNull(
+                            format.label?.takeIf { it.isNotBlank() },
+                            format.language?.takeIf { it.isNotBlank() && it != "und" }?.uppercase(Locale.ROOT)
+                        )
+                        val label = if (parts.isEmpty()) "Spur ${options.size + 1}" else parts.joinToString(" · ")
+                        options.add(AudioOption(label, group, i, group.isTrackSelected(i)))
+                    }
+                }
+                audioOptions = options
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                errorText = "Dieser Sender lässt sich gerade nicht abspielen."
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+
+    LaunchedEffect(current?.streamUrl) {
+        val channel = current ?: return@LaunchedEffect
+        errorText = null
+        videoSize = null
+        nowNext = null
+        player.setMediaItem(MediaItem.fromUri(channel.streamUrl))
+        player.prepare()
+        player.playWhenReady = true
+        nowNext = catalog.nowNext(channel)
+    }
+
+    LaunchedEffect(Unit) {
+        favoriteKeys = runCatching { favorites.all().map { it.key }.toSet() }.getOrDefault(emptySet())
+        runCatching { rootFocus.requestFocus() }
+    }
+
+    // Info bar hides itself after a few seconds.
+    LaunchedEffect(infoTick, infoVisible, audioOpen) {
+        if (infoVisible && !audioOpen) {
+            delay(6000)
+            infoVisible = false
+        }
+    }
+    // Whenever no overlay holds focus, the video itself must have it so keys keep working.
+    LaunchedEffect(infoVisible, listOpen, audioOpen) {
+        if (!infoVisible && !listOpen && !audioOpen) runCatching { rootFocus.requestFocus() }
+    }
+    LaunchedEffect(buttonFocusTick) {
+        if (buttonFocusTick > 0) {
+            withFrameNanos { }
+            runCatching { firstButtonFocus.requestFocus() }
+        }
+    }
+    LaunchedEffect(listOpen) {
+        if (listOpen) {
+            runCatching { channelListState.scrollToItem((index - 3).coerceAtLeast(0)) }
+            withFrameNanos { }
+            runCatching { listTargetFocus.requestFocus() }
+        }
+    }
+    LaunchedEffect(groupsOpen) {
+        if (groupsOpen) {
+            val selected = allGroups.indexOfFirst { it?.id == listGroupId }.coerceAtLeast(0)
+            runCatching { groupListState.scrollToItem((selected - 3).coerceAtLeast(0)) }
+            withFrameNanos { }
+            runCatching { groupTargetFocus.requestFocus() }
+        }
+    }
+    LaunchedEffect(audioOpen) {
+        if (audioOpen) {
+            withFrameNanos { }
+            runCatching { audioTargetFocus.requestFocus() }
+        }
+    }
+
+    BackHandler {
+        when {
+            audioOpen -> audioOpen = false
+            listOpen -> onClose()
+            else -> openList()
+        }
+    }
+
+    var dragTotal by remember { mutableStateOf(0f) }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .onPreviewKeyEvent { handleKey(it) }
+            .focusRequester(rootFocus)
+            .focusable()
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = {
+                    if (listOpen) closeList() else if (infoVisible) infoVisible = false else showInfo()
+                })
+            }
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = { dragTotal = 0f },
+                    onVerticalDrag = { _, amount -> dragTotal += amount },
+                    onDragEnd = {
+                        if (!listOpen) {
+                            if (dragTotal < -120f) zap(1)
+                            if (dragTotal > 120f) zap(-1)
+                        }
+                    }
+                )
+            }
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext ->
+                PlayerView(viewContext).apply {
+                    useController = false
+                    this.player = player
+                    keepScreenOn = true
+                    isFocusable = false
+                    isFocusableInTouchMode = false
+                    descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                }
+            },
+            update = { view -> view.resizeMode = resizeModes[resizeIndex] }
+        )
+
+        val message = errorText
+        if (message != null) {
+            Text(
+                message,
+                color = Color.White,
+                modifier = Modifier.align(Alignment.Center)
+                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
+            )
+        }
+
+        if (infoVisible && !listOpen && current != null) {
+            // Top bar: close / list on the left, actions on the right.
+            Row(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .onFocusChanged { buttonFocused = it.hasFocus },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TopAction("←  Schließen", onClick = onClose)
+                TopAction("☰  Senderliste", onClick = { openList() })
+                Spacer(Modifier.weight(1f))
+                TopAction(
+                    "♪  Tonspur",
+                    modifier = Modifier.focusRequester(firstButtonFocus),
+                    onClick = { audioOpen = true }
+                )
+                TopAction("▭  " + ResizeLabels[resizeIndex], onClick = {
+                    resizeIndex = (resizeIndex + 1) % resizeModes.size
+                    showInfo()
+                })
+                val favoriteKey = FavoritesRepository.key(catalog.playlist.id, current.key)
+                val isFavorite = favoriteKey in favoriteKeys
+                TopAction(if (isFavorite) "★  Favorit" else "☆  Favorit", onClick = {
+                    val item = FavoriteItem(favoriteKey, catalog.playlist.id, current.name, "Live TV", current.streamUrl)
+                    scope.launch {
+                        runCatching { favorites.setFavorite(item, !isFavorite) }.onSuccess {
+                            favoriteKeys = if (isFavorite) favoriteKeys - favoriteKey else favoriteKeys + favoriteKey
+                        }
+                    }
+                    showInfo()
+                })
+            }
+            InfoBar(
+                channel = current,
+                number = index + 1,
+                nowNext = nowNext,
+                hasEpg = catalog.hasEpg,
+                quality = videoSize?.let(::qualityLabel),
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+
+        if (audioOpen) {
+            Column(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(340.dp)
+                    .fillMaxHeight()
+                    .background(Az.Bg.copy(alpha = 0.95f))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text("Tonspur", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(8.dp))
+                if (audioOptions.isEmpty()) {
+                    FocusRow(onClick = { audioOpen = false }, modifier = Modifier.focusRequester(audioTargetFocus)) {
+                        Text("Keine weiteren Tonspuren", color = Az.Muted)
+                    }
+                }
+                val target = audioOptions.indexOfFirst { it.selected }.coerceAtLeast(0)
+                audioOptions.forEachIndexed { i, option ->
+                    FocusRow(
+                        onClick = {
+                            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                .setOverrideForType(TrackSelectionOverride(option.group.mediaTrackGroup, option.trackIndex))
+                                .build()
+                            audioOpen = false
+                            showInfo()
+                        },
+                        modifier = if (i == target) Modifier.focusRequester(audioTargetFocus) else Modifier,
+                        selected = option.selected
+                    ) {
+                        Text(option.label, color = Color.White, modifier = Modifier.weight(1f))
+                        if (option.selected) Text("✓", color = Az.Cyan)
+                    }
+                }
+            }
+        }
+
+        if (listOpen) {
+            val listFocusIndex = if (listGroupId == playGroupId) index else 0
+            Row(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxHeight()
+                    .background(Az.Bg.copy(alpha = 0.95f))
+            ) {
+                if (groupsOpen) {
+                    LazyColumn(
+                        state = groupListState,
+                        modifier = Modifier.width(260.dp).fillMaxHeight().padding(8.dp)
+                            .onFocusChanged { focusInGroups = it.hasFocus },
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        itemsIndexed(allGroups) { _, group ->
+                            val id = group?.id
+                            val isSelected = id == listGroupId
+                            FocusRow(
+                                onClick = { browseGroup(id) },
+                                modifier = if (isSelected) Modifier.focusRequester(groupTargetFocus) else Modifier,
+                                selected = isSelected,
+                                onFocused = { browseGroup(id) }
+                            ) {
+                                Text(group?.name ?: "Alle Sender", color = Color.White, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                Column(Modifier.width(400.dp).fillMaxHeight().padding(8.dp)) {
+                    Text(
+                        allGroups.firstOrNull { it?.id == listGroupId }?.name ?: "Alle Sender",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                    if (!groupsOpen) {
+                        Text("◀ Gruppen", color = Az.Muted, fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp).clickable { groupsOpen = true })
+                    }
+                    LazyColumn(
+                        state = channelListState,
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        itemsIndexed(listChannels) { i, channel ->
+                            val playing = listGroupId == playGroupId && i == index
+                            FocusRow(
+                                onClick = {
+                                    channels = listChannels
+                                    index = i
+                                    playGroupId = listGroupId
+                                    closeList()
+                                    showInfo()
+                                },
+                                modifier = if (i == listFocusIndex) Modifier.focusRequester(listTargetFocus) else Modifier,
+                                selected = playing
+                            ) {
+                                Text("${i + 1}", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.width(40.dp))
+                                NetImage(channel.logoUrl, Modifier.size(34.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Text(channel.name, color = Color.White, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                if (playing) Text("▶", color = Az.Cyan)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun qualityLabel(size: Pair<Int, Int>): String {
+    val (width, height) = size
+    val tier = when {
+        height >= 2160 -> "4K"
+        height >= 1080 -> "FHD"
+        height >= 720 -> "HD"
+        else -> "SD"
+    }
+    return "$tier · $width×$height"
+}
+
+private fun clock(timeMs: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timeMs))
+
+@Composable
+private fun TopAction(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Text(
+        label,
+        color = Color.White,
+        fontSize = 14.sp,
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (focused) Az.Violet else Az.Surface.copy(alpha = 0.85f))
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    )
+}
+
+/** Receiver-style bar: logo, number, name, now/next, stream quality and clock. */
+@Composable
+private fun InfoBar(
+    channel: LiveChannel,
+    number: Int,
+    nowNext: NowNext?,
+    hasEpg: Boolean,
+    quality: String?,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f), Color.Black.copy(alpha = 0.92f))))
+            .padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 20.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(84.dp).background(Az.Surface.copy(alpha = 0.9f), RoundedCornerShape(16.dp)).padding(8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            NetImage(channel.logoUrl, Modifier.fillMaxSize())
+        }
+        Spacer(Modifier.width(18.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("$number", color = Az.Cyan, fontSize = 20.sp)
+                Spacer(Modifier.width(12.dp))
+                Text(channel.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (quality != null) {
+                    Text(quality, color = Az.Cyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.background(Az.Cyan.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp))
+                    Spacer(Modifier.width(10.dp))
+                }
+                Text(clock(System.currentTimeMillis()), color = Az.Muted, fontSize = 16.sp)
+            }
+            Spacer(Modifier.height(8.dp))
+            val now = nowNext?.now
+            val next = nowNext?.next
+            when {
+                !hasEpg -> Text("Keine Programminfo für diese Playlist", color = Az.Muted)
+                now == null && next == null -> Text("Keine Programminfo", color = Az.Muted)
+                else -> {
+                    if (now != null) {
+                        val total = (now.endMs - now.startMs).coerceAtLeast(1L)
+                        val fraction = ((System.currentTimeMillis() - now.startMs).toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                        Text("Jetzt  ${clock(now.startMs)}–${clock(now.endMs)}   ${now.title}", color = Color.White,
+                            fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = { fraction },
+                            modifier = Modifier.fillMaxWidth().height(4.dp),
+                            color = Az.Cyan,
+                            trackColor = Color.White.copy(alpha = 0.25f)
+                        )
+                    }
+                    if (next != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("Danach  ${clock(next.startMs)}   ${next.title}", color = Az.Muted, fontSize = 14.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}

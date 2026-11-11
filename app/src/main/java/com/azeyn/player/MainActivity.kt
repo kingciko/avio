@@ -43,6 +43,8 @@ import com.azeyn.player.data.XtreamApi
 import com.azeyn.player.data.XtreamStream
 import com.azeyn.player.data.EpgDownloadClient
 import com.azeyn.player.data.XmlTvGuide
+import com.azeyn.player.ui.live.LiveTvScreen
+import com.azeyn.player.ui.live.LiveTvState
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
@@ -78,12 +80,19 @@ private fun AzeynApp() {
     var refreshPlaylists by remember { mutableIntStateOf(0) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var moreExpanded by remember { mutableStateOf(false) }
+    // A screen that takes over the whole display (the live player); null = normal app frame.
+    var fullscreen by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    val liveState = remember { LiveTvState() }
     val context = LocalContext.current
     val repository = remember(context) { PlaylistRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
     val wide = LocalConfiguration.current.screenWidthDp >= 800
 
     MaterialTheme(colorScheme = darkColorScheme(background=Bg, surface=SurfaceAz, primary=Violet, secondary=Cyan, onBackground=Color.White, onSurface=Color.White)) {
+        val fullscreenContent = fullscreen
+        if (fullscreenContent != null) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) { fullscreenContent() }
+        } else
         Row(Modifier.fillMaxSize().background(Bg)) {
             if (wide) {
                 Column(Modifier.width(210.dp).fillMaxHeight().background(SurfaceAz).padding(18.dp)) {
@@ -134,6 +143,7 @@ private fun AzeynApp() {
                         }
                     )
                     selected == "Suche" -> SearchScreen(repository)
+                    selected == "Live TV" -> LiveTvScreen(repository, liveState) { fullscreen = it }
                     selected in listOf("Live TV", "Filme", "Serien") -> SourceContentScreen(selected, repository)
                     else -> PlaceholderScreen(selected)
                 }

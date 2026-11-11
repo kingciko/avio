@@ -29,6 +29,20 @@ jobs:
         with:
           gradle-version: 8.13
 
+      # Without a fixed key every run signs with a new throwaway key, and Android
+      # then refuses to install the APK over an existing one.
+      - name: Use fixed signing key
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE_B64" ]; then
+            mkdir -p "$HOME/.android"
+            echo "$SIGNING_KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+            echo "Using the fixed signing key."
+          else
+            echo "::warning::SIGNING_KEYSTORE_B64 is not set. This APK cannot update an installed app."
+          fi
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 
