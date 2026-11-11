@@ -27,7 +27,8 @@ data class LiveChannel(
 
 data class EpgProgram(val title: String, val startMs: Long, val endMs: Long)
 
-data class NowNext(val now: EpgProgram?, val next: EpgProgram?)
+/** What is on now, what comes next, and the programmes after that. */
+data class NowNext(val now: EpgProgram?, val next: EpgProgram?, val later: List<EpgProgram> = emptyList())
 
 /**
  * Live TV data of one playlist: groups, channels and (for Xtream) what is on now.
@@ -205,9 +206,11 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
         } catch (_: Exception) {
             return null
         }
+        val upcoming = programs.filter { it.startMs > nowMs }
         val result = NowNext(
             now = programs.firstOrNull { it.startMs <= nowMs && nowMs < it.endMs },
-            next = programs.firstOrNull { it.startMs > nowMs }
+            next = upcoming.firstOrNull(),
+            later = upcoming.drop(1).take(3)
         )
         epgCache[channel.key] = nowMs to result
         return result
@@ -220,7 +223,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
             .addQueryParameter("password", playlist.secret)
             .addQueryParameter("action", "get_short_epg")
             .addQueryParameter("stream_id", streamId.toString())
-            .addQueryParameter("limit", "4")
+            .addQueryParameter("limit", "6")
             .build()
         val request = Request.Builder().url(url).get().build()
         http.newCall(request).execute().use { response ->

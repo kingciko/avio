@@ -61,11 +61,24 @@ import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.player.VodPlayerScreen
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import com.azeyn.player.ui.SectionSearchField
+import com.azeyn.player.ui.searchKey
+import kotlinx.coroutines.launch
 
 /** Survives leaving the screen for the player, so group and detail stay open. */
 class VodState {
     var groupId by mutableStateOf<String?>(null)
     var detail by mutableStateOf<VodItem?>(null)
+    var query by mutableStateOf("")
 }
 
 /** Movies or series: groups on the left, poster grid on the right, detail page on select. */
@@ -120,10 +133,14 @@ fun VodScreen(
         }
         loading = false
     }
-    LaunchedEffect(source.id, kind, state.groupId, loading) {
-        if (!loading && error == null) {
-            gridItems = runCatching { catalog.items(state.groupId) }.getOrDefault(emptyList())
-        }
+    val searching = searchKey(state.query).length >= 2
+    LaunchedEffect(source.id, kind, state.groupId, state.query, loading) {
+        if (loading || error != null) return@LaunchedEffect
+        val q = searchKey(state.query)
+        gridItems = runCatching {
+            if (q.length >= 2) catalog.items(null).filter { searchKey(it.name).contains(q) }
+            else catalog.items(state.groupId)
+        }.getOrDefault(emptyList())
     }
 
     if (loading) {
@@ -141,6 +158,9 @@ fun VodScreen(
     }
 
     val allGroups = remember(groups) { listOf<VodGroup?>(null) + groups }
+    val gridState = rememberLazyGridState()
+    val firstItemFocus = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
     Row(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.width(250.dp).fillMaxHeight().padding(horizontal = 6.dp, vertical = 8.dp),
@@ -148,8 +168,27 @@ fun VodScreen(
         ) {
             items(allGroups) { group ->
                 val id = group?.id
-                val isSelected = id == state.groupId
-                FocusRow(onClick = { state.groupId = id }, selected = isSelected, onFocused = { state.groupId = id }) {
+                val isSelected = id == state.groupId && !searching
+                FocusRow(
+                    onClick = { state.groupId = id; state.query = "" },
+                    selected = isSelected,
+                    onFocused = { if (!searching) state.groupId = id },
+                    // Right from a group always lands on the first title.
+                    modifier = Modifier.onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
+                            if (gridItems.isNotEmpty()) {
+                                scope.launch {
+                                    gridState.scrollToItem(0)
+                                    withFrameNanos { }
+                                    runCatching { firstItemFocus.requestFocus() }
+                                }
+                            }
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                ) {
                     Text(
                         group?.name ?: "Alle",
                         color = if (isSelected) Az.Cyan else Color.White,
@@ -159,17 +198,28 @@ fun VodScreen(
                 }
             }
         }
-        if (gridItems.isEmpty()) {
-            Centered { Text("Nichts in dieser Kategorie.", color = Az.Muted) }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(140.dp),
-                modifier = Modifier.weight(1f).fillMaxHeight().padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(gridItems, key = { it.key }) { item ->
-                    PosterCard(item.name, item.posterUrl, item.rating?.let { "★ $it" }) { state.detail = item }
+        Column(Modifier.weight(1f).fillMaxHeight().padding(8.dp)) {
+            SectionSearchField(
+                query = state.query,
+                onQueryChange = { state.query = it },
+                placeholder = if (kind == VodKind.MOVIES) "Filme suchen" else "Serien suchen"
+            )
+            Spacer(Modifier.height(10.dp))
+            if (gridItems.isEmpty()) {
+                Centered { Text(if (searching) "Keine Treffer." else "Nichts in dieser Kategorie.", color = Az.Muted) }
+            } else {
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Adaptive(140.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    itemsIndexed(gridItems, key = { _, it -> it.key }) { index, item ->
+                        Box(if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier) {
+                            PosterCard(item.name, item.posterUrl, item.rating?.let { "★ $it" }) { state.detail = item }
+                        }
+                    }
                 }
             }
         }

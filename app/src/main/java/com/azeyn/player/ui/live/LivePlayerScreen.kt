@@ -72,6 +72,7 @@ import com.azeyn.player.data.LiveCatalog
 import com.azeyn.player.data.LiveChannel
 import com.azeyn.player.data.LiveGroup
 import com.azeyn.player.data.NowNext
+import com.azeyn.player.data.RecentChannels
 import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.NetImage
@@ -142,6 +143,7 @@ fun LivePlayerScreen(
     val rootFocus = remember { FocusRequester() }
     val firstButtonFocus = remember { FocusRequester() }
     val listTargetFocus = remember { FocusRequester() }
+    val firstChannelFocus = remember { FocusRequester() }
     val groupTargetFocus = remember { FocusRequester() }
     val audioTargetFocus = remember { FocusRequester() }
     val channelListState = rememberLazyListState()
@@ -261,6 +263,7 @@ fun LivePlayerScreen(
         player.setMediaItem(MediaItem.fromUri(channel.streamUrl))
         player.prepare()
         player.playWhenReady = true
+        runCatching { RecentChannels.add(context.applicationContext, catalog.playlist.id, channel) }
         nowNext = catalog.nowNext(channel)
     }
 
@@ -370,32 +373,30 @@ fun LivePlayerScreen(
         }
 
         if (infoVisible && !listOpen && current != null) {
-            // Top bar: close / list on the left, actions on the right.
+            // Top bar: small actions at the top right over a soft gradient.
             Row(
                 Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)))
+                    .padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 28.dp)
                     .onFocusChanged { buttonFocused = it.hasFocus },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                TopAction("←  Schließen", onClick = onClose)
-                TopAction("☰  Senderliste", onClick = { openList() })
                 Spacer(Modifier.weight(1f))
                 TopAction(
-                    "♪  Tonspur",
+                    "♪ Ton",
                     modifier = Modifier.focusRequester(firstButtonFocus),
                     onClick = { audioOpen = true }
                 )
-                TopAction("▭  " + ResizeLabels[resizeIndex], onClick = {
+                TopAction("▭ " + ResizeLabels[resizeIndex], onClick = {
                     resizeIndex = (resizeIndex + 1) % resizeModes.size
                     showInfo()
                 })
                 val favoriteKey = FavoritesRepository.key(catalog.playlist.id, current.key)
                 val isFavorite = favoriteKey in favoriteKeys
-                TopAction(if (isFavorite) "★  Favorit" else "☆  Favorit", onClick = {
+                TopAction(if (isFavorite) "★" else "☆", onClick = {
                     val item = FavoriteItem(favoriteKey, catalog.playlist.id, current.name, "Live TV", current.streamUrl)
                     scope.launch {
                         runCatching { favorites.setFavorite(item, !isFavorite) }.onSuccess {
@@ -458,7 +459,14 @@ fun LivePlayerScreen(
                 Modifier
                     .align(Alignment.CenterStart)
                     .fillMaxHeight()
-                    .background(Az.Bg.copy(alpha = 0.95f))
+                    .background(
+                        Brush.horizontalGradient(
+                            0f to Az.Bg.copy(alpha = 0.96f),
+                            0.75f to Az.Bg.copy(alpha = 0.88f),
+                            1f to Az.Bg.copy(alpha = 0.0f)
+                        )
+                    )
+                    .padding(end = 48.dp)
             ) {
                 if (groupsOpen) {
                     LazyColumn(
@@ -472,7 +480,19 @@ fun LivePlayerScreen(
                             val isSelected = id == listGroupId
                             FocusRow(
                                 onClick = { browseGroup(id) },
-                                modifier = if (isSelected) Modifier.focusRequester(groupTargetFocus) else Modifier,
+                                modifier = (if (isSelected) Modifier.focusRequester(groupTargetFocus) else Modifier)
+                                    .onPreviewKeyEvent { event ->
+                                        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
+                                            scope.launch {
+                                                runCatching { channelListState.scrollToItem(0) }
+                                                withFrameNanos { }
+                                                runCatching { firstChannelFocus.requestFocus() }
+                                            }
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    },
                                 selected = isSelected,
                                 onFocused = { browseGroup(id) }
                             ) {
@@ -496,6 +516,7 @@ fun LivePlayerScreen(
                         Text("◀ Gruppen", color = Az.Muted, fontSize = 12.sp,
                             modifier = Modifier.padding(horizontal = 12.dp).clickable { groupsOpen = true })
                     }
+                    Spacer(Modifier.height(4.dp))
                     LazyColumn(
                         state = channelListState,
                         modifier = Modifier.fillMaxSize(),
@@ -511,7 +532,9 @@ fun LivePlayerScreen(
                                     closeList()
                                     showInfo()
                                 },
-                                modifier = if (i == listFocusIndex) Modifier.focusRequester(listTargetFocus) else Modifier,
+                                modifier = Modifier
+                                    .then(if (i == listFocusIndex) Modifier.focusRequester(listTargetFocus) else Modifier)
+                                    .then(if (i == 0) Modifier.focusRequester(firstChannelFocus) else Modifier),
                                 selected = playing
                             ) {
                                 Text("${i + 1}", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.width(40.dp))
@@ -548,17 +571,17 @@ private fun TopAction(label: String, modifier: Modifier = Modifier, onClick: () 
     Text(
         label,
         color = Color.White,
-        fontSize = 14.sp,
+        fontSize = 12.sp,
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (focused) Az.Violet else Az.Surface.copy(alpha = 0.85f))
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (focused) Az.Violet else Color.White.copy(alpha = 0.12f))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
     )
 }
 
-/** Receiver-style bar: logo, number, name, now/next, stream quality and clock. */
+/** Receiver-style bar: logo, number, name, now and upcoming programmes, stream quality and clock. */
 @Composable
 private fun InfoBar(
     channel: LiveChannel,
@@ -568,58 +591,76 @@ private fun InfoBar(
     quality: String?,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f), Color.Black.copy(alpha = 0.92f))))
-            .padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 20.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier.size(84.dp).background(Az.Surface.copy(alpha = 0.9f), RoundedCornerShape(16.dp)).padding(8.dp),
-            contentAlignment = Alignment.Center
+    Column(modifier.fillMaxWidth()) {
+        // Light edge on top so the bar stands out from the picture.
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.18f)))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color(0xFF8C97AD).copy(alpha = 0.28f),
+                        0.35f to Az.Bg.copy(alpha = 0.82f),
+                        1f to Az.Bg.copy(alpha = 0.96f)
+                    )
+                )
+                .padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 24.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            NetImage(channel.logoUrl, Modifier.fillMaxSize())
-        }
-        Spacer(Modifier.width(18.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("$number", color = Az.Cyan, fontSize = 20.sp)
-                Spacer(Modifier.width(12.dp))
-                Text(channel.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (quality != null) {
-                    Text(quality, color = Az.Cyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.background(Az.Cyan.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp))
-                    Spacer(Modifier.width(10.dp))
-                }
-                Text(clock(System.currentTimeMillis()), color = Az.Muted, fontSize = 16.sp)
+            Box(
+                Modifier.size(104.dp).background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp)).padding(10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                NetImage(channel.logoUrl, Modifier.fillMaxSize())
             }
-            Spacer(Modifier.height(8.dp))
-            val now = nowNext?.now
-            val next = nowNext?.next
-            when {
-                !hasEpg -> Text("Keine Programminfo für diese Playlist", color = Az.Muted)
-                now == null && next == null -> Text("Keine Programminfo", color = Az.Muted)
-                else -> {
-                    if (now != null) {
-                        val total = (now.endMs - now.startMs).coerceAtLeast(1L)
-                        val fraction = ((System.currentTimeMillis() - now.startMs).toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                        Text("Jetzt  ${clock(now.startMs)}–${clock(now.endMs)}   ${now.title}", color = Color.White,
-                            fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(6.dp))
-                        LinearProgressIndicator(
-                            progress = { fraction },
-                            modifier = Modifier.fillMaxWidth().height(4.dp),
-                            color = Az.Cyan,
-                            trackColor = Color.White.copy(alpha = 0.25f)
-                        )
+            Spacer(Modifier.width(22.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("$number", color = Az.Cyan, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(14.dp))
+                    Text(channel.name, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (quality != null) {
+                        Spacer(Modifier.width(10.dp))
+                        Text(quality, color = Az.Cyan, fontSize = 10.sp,
+                            modifier = Modifier.background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp))
                     }
-                    if (next != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Text("Danach  ${clock(next.startMs)}   ${next.title}", color = Az.Muted, fontSize = 14.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.weight(1f))
+                    Text(clock(System.currentTimeMillis()), color = Az.Muted, fontSize = 18.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                val now = nowNext?.now
+                val upcoming = listOfNotNull(nowNext?.next) + (nowNext?.later ?: emptyList())
+                when {
+                    !hasEpg -> Text("Keine Programminfo für diese Playlist", color = Az.Muted, fontSize = 15.sp)
+                    now == null && upcoming.isEmpty() -> Text("Keine Programminfo", color = Az.Muted, fontSize = 15.sp)
+                    else -> {
+                        if (now != null) {
+                            val total = (now.endMs - now.startMs).coerceAtLeast(1L)
+                            val fraction = ((System.currentTimeMillis() - now.startMs).toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("${clock(now.startMs)} – ${clock(now.endMs)}", color = Az.Cyan, fontSize = 15.sp,
+                                    modifier = Modifier.width(132.dp))
+                                Text(now.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            LinearProgressIndicator(
+                                progress = { fraction },
+                                modifier = Modifier.fillMaxWidth().height(4.dp),
+                                color = Az.Cyan,
+                                trackColor = Color.White.copy(alpha = 0.18f)
+                            )
+                        }
+                        upcoming.take(3).forEach { program ->
+                            Spacer(Modifier.height(7.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(clock(program.startMs), color = Az.Muted, fontSize = 14.sp, modifier = Modifier.width(132.dp))
+                                Text(program.title, color = Color.White.copy(alpha = 0.78f), fontSize = 15.sp,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                 }
             }

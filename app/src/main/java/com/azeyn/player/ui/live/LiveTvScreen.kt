@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -23,11 +24,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -47,15 +51,21 @@ import com.azeyn.player.data.PlaylistRepository
 import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.NetImage
+import com.azeyn.player.ui.SectionSearchField
+import com.azeyn.player.ui.searchKey
+import kotlinx.coroutines.launch
 
-/** Survives leaving the screen for the full-screen player, so the group stays selected. */
+/** Survives leaving the screen for the full-screen player, so group and search stay. */
 class LiveTvState {
     var groupId by mutableStateOf<String?>(null)
+    var query by mutableStateOf("")
 }
 
 /**
- * Live TV browser: groups on the left, channels as a list on the right with the
- * current programme. Moving onto a group shows its channels immediately.
+ * Live TV browser: groups on the left, a search field and the channel list on
+ * the right. Moving onto a group shows its channels; right from a group jumps
+ * to the first channel; left from a channel returns to the selected group.
+ * Typing in the search field searches all channels of the playlist.
  */
 @Composable
 fun LiveTvScreen(
@@ -74,11 +84,8 @@ fun LiveTvScreen(
     val source = playlist
     if (source == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (playlistsLoaded) {
-                Text("Füge zuerst unter Playlists eine Quelle hinzu.", color = Az.Muted)
-            } else {
-                CircularProgressIndicator(color = Az.Cyan)
-            }
+            if (playlistsLoaded) Text("Füge zuerst in den Einstellungen eine Playlist hinzu.", color = Az.Muted)
+            else CircularProgressIndicator(color = Az.Cyan)
         }
         return
     }
@@ -88,6 +95,7 @@ fun LiveTvScreen(
     var channels by remember(source.id) { mutableStateOf<List<LiveChannel>>(emptyList()) }
     var loading by remember(source.id) { mutableStateOf(true) }
     var error by remember(source.id) { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(source.id) {
         loading = true
@@ -99,10 +107,14 @@ fun LiveTvScreen(
         }
         loading = false
     }
-    LaunchedEffect(source.id, state.groupId, loading) {
-        if (!loading && error == null) {
-            channels = runCatching { catalog.channels(state.groupId) }.getOrDefault(emptyList())
-        }
+    val searching = searchKey(state.query).length >= 2
+    LaunchedEffect(source.id, state.groupId, state.query, loading) {
+        if (loading || error != null) return@LaunchedEffect
+        val q = searchKey(state.query)
+        channels = runCatching {
+            if (q.length >= 2) catalog.channels(null).filter { searchKey(it.name).contains(q) }
+            else catalog.channels(state.groupId)
+        }.getOrDefault(emptyList())
     }
 
     if (loading) {
@@ -114,16 +126,24 @@ fun LiveTvScreen(
         }
         return
     }
-    val message = error
-    if (message != null) {
-        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text(message, color = Az.Error)
-        }
+    error?.let { message ->
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { Text(message, color = Az.Error) }
         return
     }
 
     val selectedGroupFocus = remember { FocusRequester() }
+    val firstChannelFocus = remember { FocusRequester() }
+    val channelListState = rememberLazyListState()
     val allGroups = remember(groups) { listOf<LiveGroup?>(null) + groups }
+
+    fun focusFirstChannel() {
+        if (channels.isEmpty()) return
+        scope.launch {
+            channelListState.scrollToItem(0)
+            withFrameNanos { }
+            runCatching { firstChannelFocus.requestFocus() }
+        }
+    }
 
     Row(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -132,67 +152,83 @@ fun LiveTvScreen(
         ) {
             itemsIndexed(allGroups) { _, group ->
                 val id = group?.id
-                val isSelected = id == state.groupId
+                val isSelected = id == state.groupId && !searching
                 FocusRow(
-                    onClick = { state.groupId = id },
-                    modifier = if (isSelected) Modifier.focusRequester(selectedGroupFocus) else Modifier,
+                    onClick = { state.groupId = id; state.query = "" },
+                    modifier = (if (isSelected) Modifier.focusRequester(selectedGroupFocus) else Modifier)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
+                                focusFirstChannel()
+                                true
+                            } else {
+                                false
+                            }
+                        },
                     selected = isSelected,
-                    onFocused = { state.groupId = id }
+                    onFocused = { if (!searching) state.groupId = id }
                 ) {
                     Text(
                         group?.name ?: "Alle Sender",
-                        color = if (isSelected) Az.Cyan else androidx.compose.ui.graphics.Color.White,
+                        color = if (isSelected) Az.Cyan else Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         }
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (channels.isEmpty()) {
-                item { Text("Keine Sender in dieser Gruppe.", color = Az.Muted, modifier = Modifier.padding(16.dp)) }
-            }
-            itemsIndexed(channels) { index, channel ->
-                FocusRow(
-                    onClick = {
-                        val list = channels
-                        val groupId = state.groupId
-                        val content: @Composable () -> Unit = {
-                            LivePlayerScreen(
-                                catalog = catalog,
-                                groups = groups,
-                                initialChannels = list,
-                                initialIndex = index,
-                                initialGroupId = groupId,
-                                onClose = { openFullscreen(null) }
-                            )
-                        }
-                        openFullscreen(content)
-                    },
-                    // Left from a channel goes back to the selected group, not the nearest one.
-                    modifier = Modifier.onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
-                            runCatching { selectedGroupFocus.requestFocus() }.isSuccess
-                        } else {
-                            false
-                        }
-                    }
-                ) {
-                    Text("${index + 1}", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.width(44.dp))
-                    NetImage(channel.logoUrl, Modifier.size(46.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp, vertical = 8.dp)) {
+            SectionSearchField(
+                query = state.query,
+                onQueryChange = { state.query = it },
+                placeholder = "Sender suchen"
+            )
+            Spacer(Modifier.height(8.dp))
+            LazyColumn(
+                state = channelListState,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (channels.isEmpty()) {
+                    item {
                         Text(
-                            channel.name,
-                            color = androidx.compose.ui.graphics.Color.White,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            if (searching) "Keine Sender gefunden." else "Keine Sender in dieser Gruppe.",
+                            color = Az.Muted, modifier = Modifier.padding(16.dp)
                         )
-                        if (catalog.hasEpg) NowLine(catalog, channel)
+                    }
+                }
+                itemsIndexed(channels, key = { _, c -> c.key }) { index, channel ->
+                    FocusRow(
+                        onClick = {
+                            val list = channels
+                            val groupId = if (searching) null else state.groupId
+                            openFullscreen {
+                                LivePlayerScreen(
+                                    catalog = catalog,
+                                    groups = groups,
+                                    initialChannels = list,
+                                    initialIndex = index,
+                                    initialGroupId = groupId,
+                                    onClose = { openFullscreen(null) }
+                                )
+                            }
+                        },
+                        modifier = (if (index == 0) Modifier.focusRequester(firstChannelFocus) else Modifier)
+                            .onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && !searching) {
+                                    runCatching { selectedGroupFocus.requestFocus() }.isSuccess
+                                } else {
+                                    false
+                                }
+                            }
+                    ) {
+                        Text("${index + 1}", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.width(44.dp))
+                        NetImage(channel.logoUrl, Modifier.size(46.dp))
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (catalog.hasEpg) NowLine(catalog, channel)
+                        }
                     }
                 }
             }

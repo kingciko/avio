@@ -19,6 +19,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -53,12 +56,12 @@ import com.azeyn.player.data.VodKind
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
-private val Bg = Color(0xFF080B14)
-private val SurfaceAz = Color(0xFF111827)
-private val Elevated = Color(0xFF182238)
-private val Cyan = Color(0xFF00D4FF)
-private val Violet = Color(0xFF7A00FF)
-private val Muted = Color(0xFFAAB4C8)
+private val Bg = com.azeyn.player.ui.Az.Bg
+private val SurfaceAz = com.azeyn.player.ui.Az.Surface
+private val Elevated = com.azeyn.player.ui.Az.Elevated
+private val Cyan = com.azeyn.player.ui.Az.Cyan
+private val Violet = com.azeyn.player.ui.Az.Violet
+private val Muted = com.azeyn.player.ui.Az.Muted
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,6 +104,7 @@ private fun AzeynApp() {
     androidx.activity.compose.BackHandler(enabled = fullscreen == null) {
         when {
             showAdd -> { showAdd = false; editingPlaylist = null }
+            selected == "Playlists" -> selected = "Einstellungen"
             selected != "Home" -> selected = "Home"
             else -> confirmExit = true
         }
@@ -130,17 +134,23 @@ private fun AzeynApp() {
         } else
         Row(Modifier.fillMaxSize().background(Bg)) {
             if (wide) {
-                Column(Modifier.width(196.dp).fillMaxHeight().background(SurfaceAz).padding(horizontal = 14.dp, vertical = 18.dp)) {
+                Column(
+                    Modifier.width(196.dp).fillMaxHeight().background(SurfaceAz)
+                        .padding(horizontal = 14.dp, vertical = 18.dp)
+                        // Nothing lies left of the menu: keep focus here instead of losing it off-screen.
+                        .onPreviewKeyEvent { event ->
+                            event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
+                                event.key == androidx.compose.ui.input.key.Key.DirectionLeft
+                        }
+                ) {
                     Brand()
                     Spacer(Modifier.height(26.dp))
                     MainSections.forEach {
                         NavItem(it, selected == it && !showAdd) { selected = it; showAdd = false; statusMessage = null }
                     }
-                    Spacer(Modifier.height(14.dp))
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Elevated))
-                    Spacer(Modifier.height(14.dp))
-                    MoreSections.forEach {
-                        NavItem(it, selected == it && !showAdd) { selected = it; showAdd = false; statusMessage = null }
+                    Spacer(Modifier.weight(1f))
+                    NavItem("Einstellungen", (selected == "Einstellungen" || selected == "Playlists") && !showAdd) {
+                        selected = "Einstellungen"; showAdd = false; statusMessage = null
                     }
                 }
             }
@@ -209,22 +219,10 @@ private fun AzeynApp() {
                 statusMessage?.let { Text(it, color=Cyan, modifier=Modifier.padding(horizontal=20.dp, vertical=8.dp)) }
                 if (!wide && !showAdd) {
                     NavigationBar(containerColor=SurfaceAz) {
-                        listOf("Home","Live TV","Filme","Serien","Mehr").forEach { item ->
-                            NavigationBarItem(selected==item, {
-                                if (item == "Mehr") moreExpanded = true else selected = item
-                            }, icon={
-                                Box {
-                                    Text(when(item){"Home"->"⌂";"Live TV"->"◉";"Filme"->"▣";"Serien"->"▤";else->"⋯"})
-                                    DropdownMenu(expanded = item == "Mehr" && moreExpanded, onDismissRequest = { moreExpanded = false }) {
-                                        MoreSections.forEach { destination ->
-                                            DropdownMenuItem(text = { Text(destination) }, onClick = {
-                                                selected = destination
-                                                moreExpanded = false
-                                            })
-                                        }
-                                    }
-                                }
-                            }, label={Text(item)})
+                        (MainSections + "Einstellungen").forEach { item ->
+                            NavigationBarItem(selected==item, { selected = item }, icon={
+                                Text(when(item){"Home"->"⌂";"Live TV"->"◉";"Filme"->"▣";"Serien"->"▤";else->"⚙"})
+                            }, label={Text(if (item == "Einstellungen") "Mehr" else item)})
                         }
                     }
                 }
@@ -234,7 +232,6 @@ private fun AzeynApp() {
 }
 
 private val MainSections = listOf("Home", "Live TV", "Filme", "Serien")
-private val MoreSections = listOf("Suche", "EPG", "Favoriten", "Verlauf", "Playlists", "Einstellungen")
 
 @Composable private fun Brand() {
     Row(verticalAlignment=Alignment.CenterVertically) {

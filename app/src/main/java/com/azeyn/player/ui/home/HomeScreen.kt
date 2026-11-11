@@ -47,6 +47,8 @@ import com.azeyn.player.data.Fixture
 import com.azeyn.player.data.LiveCatalog
 import com.azeyn.player.data.LiveChannel
 import com.azeyn.player.data.SportsRepository
+import com.azeyn.player.data.RecentChannel
+import com.azeyn.player.data.RecentChannels
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.live.LivePlayerScreen
@@ -57,6 +59,7 @@ import androidx.compose.ui.window.Dialog
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 import com.azeyn.player.ui.vod.PosterCard
 
 private const val ROW_LENGTH = 20
@@ -75,12 +78,14 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     var playlist by remember { mutableStateOf<PlaylistConfig?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var playlistsLoaded by remember { mutableStateOf(false) }
     var recent by remember { mutableStateOf<List<PlaybackHistoryItem>>(emptyList()) }
     var newMovies by remember { mutableStateOf<List<VodItem>?>(null) }
     var newSeries by remember { mutableStateOf<List<VodItem>?>(null) }
     var fixtures by remember { mutableStateOf<List<Fixture>>(emptyList()) }
     var pickedFixture by remember { mutableStateOf<Fixture?>(null) }
+    var recentChannels by remember { mutableStateOf<List<RecentChannel>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         playlist = runCatching { repository.all().firstOrNull() }.getOrNull()
@@ -96,6 +101,9 @@ fun HomeScreen(
         newSeries = runCatching { VodCatalog(context, source, VodKind.SERIES).newest(ROW_LENGTH) }.getOrDefault(emptyList())
     }
     LaunchedEffect(Unit) { fixtures = runCatching { SportsRepository.today() }.getOrDefault(emptyList()) }
+    LaunchedEffect(source?.id) {
+        if (source != null) recentChannels = RecentChannels.limit(RecentChannels.all(context, source.id))
+    }
 
     if (!playlistsLoaded) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Az.Cyan) }
@@ -116,7 +124,38 @@ fun HomeScreen(
         return
     }
 
+    val liveCatalog = remember(source.id) { LiveCatalog(context, source) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 16.dp)) {
+        if (recentChannels.isNotEmpty()) {
+            item { SectionTitle("Zuletzt gesehene Sender") }
+            item {
+                LazyRow(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(recentChannels, key = { it.key }) { recent ->
+                        ChannelCard(recent) {
+                            scope.launch {
+                                val all = runCatching { liveCatalog.channels(null) }.getOrDefault(emptyList())
+                                val index = all.indexOfFirst { it.key == recent.key }
+                                if (index < 0) return@launch
+                                val groups = runCatching { liveCatalog.groups() }.getOrDefault(emptyList())
+                                openFullscreen {
+                                    LivePlayerScreen(
+                                        catalog = liveCatalog,
+                                        groups = groups,
+                                        initialChannels = all,
+                                        initialIndex = index,
+                                        initialGroupId = null,
+                                        onClose = { openFullscreen(null) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (recent.isNotEmpty()) {
             item { SectionTitle("Weiterschauen") }
             item {
@@ -161,7 +200,7 @@ fun HomeScreen(
 
     pickedFixture?.let { fixture ->
         ChannelPicker(
-            catalog = remember(source.id) { LiveCatalog(context, source) },
+            catalog = liveCatalog,
             fixture = fixture,
             onDismiss = { pickedFixture = null },
             onPlay = { catalog, list, index ->
@@ -178,6 +217,26 @@ fun HomeScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun ChannelCard(channel: RecentChannel, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .width(150.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (focused) Az.Elevated else Az.Surface)
+            .border(if (focused) 3.dp else 0.dp, if (focused) Az.Cyan else Color.Transparent, RoundedCornerShape(14.dp))
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        NetImage(channel.logoUrl, Modifier.size(64.dp))
+        Text(channel.name, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
