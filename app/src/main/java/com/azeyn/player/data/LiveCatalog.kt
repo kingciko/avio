@@ -146,7 +146,8 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
         return try {
             val file = cacheFile()
             if (!file.exists()) return null
-            if (!ignoreAge && System.currentTimeMillis() - file.lastModified() > MAX_AGE_MS) return null
+            val maxAge = CatalogSettings.maxAgeMs(appContext)
+            if (!ignoreAge && maxAge != null && System.currentTimeMillis() - file.lastModified() > maxAge) return null
             val root = JSONObject(file.readText())
             val groupArray = root.getJSONArray("groups")
             val savedGroups = (0 until groupArray.length()).map { i ->

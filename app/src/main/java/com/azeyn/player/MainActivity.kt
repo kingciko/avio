@@ -176,7 +176,10 @@ private fun AzeynApp() {
                     }
                     selected == "Favoriten" -> FavoritesScreen(repository = FavoritesRepository(context.applicationContext))
                     selected == "Verlauf" -> PlaybackHistoryScreen()
-                    selected == "Einstellungen" -> SettingsScreen()
+                    selected == "Einstellungen" -> com.azeyn.player.ui.settings.AppSettingsScreen(
+                        onOpenPlaylists = { selected = "Playlists" },
+                        onDataRefreshed = { refreshPlaylists++ }
+                    )
                     selected == "EPG" -> EpgScreen(repository)
                     selected == "Playlists" -> PlaylistListScreen(
                         repository = repository,
