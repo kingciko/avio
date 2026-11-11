@@ -45,6 +45,9 @@ import com.azeyn.player.data.EpgDownloadClient
 import com.azeyn.player.data.XmlTvGuide
 import com.azeyn.player.ui.live.LiveTvScreen
 import com.azeyn.player.ui.live.LiveTvState
+import com.azeyn.player.ui.vod.VodScreen
+import com.azeyn.player.ui.vod.VodState
+import com.azeyn.player.data.VodKind
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
@@ -83,6 +86,8 @@ private fun AzeynApp() {
     // A screen that takes over the whole display (the live player); null = normal app frame.
     var fullscreen by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     val liveState = remember { LiveTvState() }
+    val movieState = remember { VodState() }
+    val seriesState = remember { VodState() }
     val context = LocalContext.current
     val repository = remember(context) { PlaylistRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
@@ -144,7 +149,8 @@ private fun AzeynApp() {
                     )
                     selected == "Suche" -> SearchScreen(repository)
                     selected == "Live TV" -> LiveTvScreen(repository, liveState) { fullscreen = it }
-                    selected in listOf("Live TV", "Filme", "Serien") -> SourceContentScreen(selected, repository)
+                    selected == "Filme" -> VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it }
+                    selected == "Serien" -> VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it }
                     else -> PlaceholderScreen(selected)
                 }
                 }

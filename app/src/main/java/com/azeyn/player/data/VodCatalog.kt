@@ -1,0 +1,352 @@
+package com.azeyn.player.data
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+enum class VodKind { MOVIES, SERIES }
+
+data class VodGroup(val id: String, val name: String)
+
+/** A movie or a series in a catalog grid. */
+data class VodItem(
+    val key: String,
+    val name: String,
+    val posterUrl: String?,
+    val groupId: String?,
+    /** Unix seconds the provider added/changed it, 0 if unknown. */
+    val added: Long,
+    val rating: String?,
+    /** Xtream stream id (movie) or series id. */
+    val xtreamId: Long?,
+    val extension: String?,
+    /** Direct stream for M3U movies. */
+    val streamUrl: String?,
+    /** Episodes of an M3U series (grouped by title). */
+    val m3uEpisodes: List<PlaylistEntry> = emptyList()
+)
+
+data class VodMeta(
+    val plot: String? = null,
+    val genre: String? = null,
+    val cast: String? = null,
+    val director: String? = null,
+    val year: String? = null,
+    val duration: String? = null,
+    val rating: String? = null,
+    val backdropUrl: String? = null
+)
+
+data class VodEpisode(val title: String, val season: Int, val number: Int, val streamUrl: String, val key: String)
+
+data class VodSeason(val number: Int, val episodes: List<VodEpisode>)
+
+/**
+ * Movies or series of one playlist.
+ *
+ * Xtream lists are saved on the device (ids and names only, never
+ * credentials) and reused for [MAX_AGE_MS]. M3U playlists are split into
+ * movies and series by stream path, file type and "S01 E02" style titles.
+ */
+class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKind) {
+    private val appContext = context.applicationContext
+    private val isXtream = playlist.kind == "XTREAM"
+    private val mutex = Mutex()
+    private var groups: List<VodGroup> = emptyList()
+    private var items: List<VodItem>? = null
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .callTimeout(60, TimeUnit.SECONDS)
+        .build()
+
+    suspend fun groups(): List<VodGroup> {
+        ensureLoaded()
+        return groups
+    }
+
+    suspend fun items(groupId: String?): List<VodItem> {
+        ensureLoaded()
+        val all = items ?: emptyList()
+        return if (groupId == null) all else all.filter { it.groupId == groupId }
+    }
+
+    /** Newest first, by the provider's "added" time. */
+    suspend fun newest(limit: Int): List<VodItem> {
+        ensureLoaded()
+        return (items ?: emptyList()).sortedByDescending { it.added }.take(limit)
+    }
+
+    private suspend fun ensureLoaded() {
+        mutex.withLock {
+            if (items != null) return@withLock
+            if (isXtream) loadXtream() else loadM3u()
+        }
+    }
+
+    // ---- Xtream ----
+
+    private suspend fun loadXtream() {
+        val saved = withContext(Dispatchers.IO) { readSaved(false) }
+        if (saved != null) {
+            groups = saved.first
+            items = saved.second
+            return
+        }
+        try {
+            val loaded = withContext(Dispatchers.IO) {
+                val categoryAction = if (kind == VodKind.MOVIES) "get_vod_categories" else "get_series_categories"
+                val listAction = if (kind == VodKind.MOVIES) "get_vod_streams" else "get_series"
+                val categories = JSONArray(fetch(categoryAction))
+                val list = JSONArray(fetch(listAction))
+                val g = (0 until categories.length()).mapNotNull { i ->
+                    val o = categories.optJSONObject(i) ?: return@mapNotNull null
+                    val id = o.optString("category_id").takeIf(String::isNotBlank) ?: return@mapNotNull null
+                    VodGroup(id, o.optString("category_name", "Unbenannt"))
+                }
+                val it = (0 until list.length()).mapNotNull { i -> xtreamItem(list.optJSONObject(i)) }
+                g to it
+            }
+            groups = loaded.first
+            items = loaded.second
+            withContext(Dispatchers.IO) { writeSaved(loaded.first, loaded.second) }
+        } catch (error: Exception) {
+            val stale = withContext(Dispatchers.IO) { readSaved(true) } ?: throw error
+            groups = stale.first
+            items = stale.second
+        }
+    }
+
+    private fun xtreamItem(o: JSONObject?): VodItem? {
+        o ?: return null
+        val id = if (kind == VodKind.MOVIES) o.optLong("stream_id", -1L) else o.optLong("series_id", -1L)
+        if (id <= 0) return null
+        val poster = if (kind == VodKind.MOVIES) o.optString("stream_icon") else o.optString("cover")
+        val added = if (kind == VodKind.MOVIES) o.optString("added") else o.optString("last_modified")
+        return VodItem(
+            key = id.toString(),
+            name = o.optString("name", "Unbenannt"),
+            posterUrl = poster.takeIf(String::isNotBlank),
+            groupId = o.optString("category_id").takeIf(String::isNotBlank),
+            added = added.toLongOrNull() ?: 0L,
+            rating = o.optString("rating").takeIf { it.isNotBlank() && it != "0" },
+            xtreamId = id,
+            extension = o.optString("container_extension").takeIf(String::isNotBlank),
+            streamUrl = null
+        )
+    }
+
+    private fun fetch(action: String, extra: Pair<String, String>? = null): String {
+        val url = playlist.endpoint.trimEnd('/').toHttpUrl().newBuilder()
+            .addPathSegment("player_api.php")
+            .addQueryParameter("username", playlist.username)
+            .addQueryParameter("password", playlist.secret)
+            .addQueryParameter("action", action)
+            .apply { extra?.let { addQueryParameter(it.first, it.second) } }
+            .build()
+        http.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
+            if (!response.isSuccessful) throw java.io.IOException("Server antwortet mit HTTP ${response.code}.")
+            return response.body?.string() ?: throw java.io.IOException("Leere Antwort vom Server.")
+        }
+    }
+
+    private fun cacheFile(): File {
+        val dir = File(appContext.filesDir, "catalog")
+        if (!dir.exists()) dir.mkdirs()
+        val safeId = playlist.id.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        return File(dir, "${kind.name.lowercase()}_$safeId.json")
+    }
+
+    private fun readSaved(ignoreAge: Boolean): Pair<List<VodGroup>, List<VodItem>>? {
+        return try {
+            val file = cacheFile()
+            if (!file.exists()) return null
+            if (!ignoreAge && System.currentTimeMillis() - file.lastModified() > MAX_AGE_MS) return null
+            val root = JSONObject(file.readText())
+            val g = root.getJSONArray("groups")
+            val savedGroups = (0 until g.length()).map { i ->
+                val o = g.getJSONObject(i)
+                VodGroup(o.getString("id"), o.getString("name"))
+            }
+            val a = root.getJSONArray("items")
+            val savedItems = (0 until a.length()).map { i ->
+                val o = a.getJSONObject(i)
+                val id = o.getLong("id")
+                VodItem(
+                    key = id.toString(),
+                    name = o.getString("name"),
+                    posterUrl = o.optString("poster").takeIf(String::isNotBlank),
+                    groupId = o.optString("group").takeIf(String::isNotBlank),
+                    added = o.optLong("added", 0L),
+                    rating = o.optString("rating").takeIf(String::isNotBlank),
+                    xtreamId = id,
+                    extension = o.optString("ext").takeIf(String::isNotBlank),
+                    streamUrl = null
+                )
+            }
+            savedGroups to savedItems
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun writeSaved(g: List<VodGroup>, list: List<VodItem>) {
+        try {
+            val groupArray = JSONArray()
+            g.forEach { groupArray.put(JSONObject().put("id", it.id).put("name", it.name)) }
+            val itemArray = JSONArray()
+            list.forEach { item ->
+                val id = item.xtreamId ?: return@forEach
+                itemArray.put(
+                    JSONObject().put("id", id).put("name", item.name).put("poster", item.posterUrl ?: "")
+                        .put("group", item.groupId ?: "").put("added", item.added)
+                        .put("rating", item.rating ?: "").put("ext", item.extension ?: "")
+                )
+            }
+            cacheFile().writeText(JSONObject().put("groups", groupArray).put("items", itemArray).toString())
+        } catch (_: Exception) {
+            // A failed save must never break loading.
+        }
+    }
+
+    // ---- M3U ----
+
+    private suspend fun loadM3u() {
+        val entries = M3uDownloadClient().download(playlist.endpoint).filter { entryKind(it) == kind }
+        val names = LinkedHashSet<String>()
+        entries.forEach { e -> e.group?.takeIf(String::isNotBlank)?.let(names::add) }
+        groups = names.map { VodGroup(it, it) }
+        items = if (kind == VodKind.MOVIES) {
+            entries.map { e ->
+                VodItem(e.streamUrl, e.title, e.logoUrl, e.group, 0L, null, null, null, e.streamUrl)
+            }
+        } else {
+            entries.groupBy { seriesTitle(it.title) }.map { (title, episodes) ->
+                val sorted = episodes.sortedBy { it.title }
+                VodItem(
+                    key = "m3u-series:$title",
+                    name = title,
+                    posterUrl = sorted.first().logoUrl,
+                    groupId = sorted.first().group,
+                    added = 0L,
+                    rating = null,
+                    xtreamId = null,
+                    extension = null,
+                    streamUrl = null,
+                    m3uEpisodes = sorted
+                )
+            }.sortedBy { it.name }
+        }
+    }
+
+    // ---- details ----
+
+    /** Movie details and the playable stream URL. */
+    suspend fun movieDetails(item: VodItem): Pair<VodMeta, String> {
+        val direct = item.streamUrl
+        if (direct != null) return VodMeta() to direct
+        val id = item.xtreamId ?: throw IllegalStateException("Film ohne ID.")
+        return withContext(Dispatchers.IO) {
+            var extension = item.extension
+            val meta = try {
+                val root = JSONObject(fetch("get_vod_info", "vod_id" to id.toString()))
+                root.optJSONObject("movie_data")?.optString("container_extension")
+                    ?.takeIf(String::isNotBlank)?.let { extension = it }
+                metaFrom(root.optJSONObject("info"))
+            } catch (_: Exception) {
+                VodMeta()
+            }
+            meta to XtreamPlaybackUrlBuilder.build(playlist, XtreamMediaType.MOVIE, id, extension)
+        }
+    }
+
+    /** Series details with seasons and playable episodes. */
+    suspend fun seriesDetails(item: VodItem): Pair<VodMeta, List<VodSeason>> {
+        if (item.m3uEpisodes.isNotEmpty()) {
+            val episodes = item.m3uEpisodes.mapIndexed { i, e ->
+                val (season, number) = episodeNumbers(e.title) ?: (1 to i + 1)
+                VodEpisode(e.title, season, number, e.streamUrl, e.streamUrl)
+            }
+            val seasons = episodes.groupBy { it.season }.toSortedMap()
+                .map { (n, list) -> VodSeason(n, list.sortedBy { it.number }) }
+            return VodMeta() to seasons
+        }
+        val id = item.xtreamId ?: throw IllegalStateException("Serie ohne ID.")
+        return withContext(Dispatchers.IO) {
+            val root = JSONObject(fetch("get_series_info", "series_id" to id.toString()))
+            val meta = metaFrom(root.optJSONObject("info"))
+            val groupsJson = root.optJSONObject("episodes") ?: JSONObject()
+            val seasons = ArrayList<VodSeason>()
+            val keys = groupsJson.keys()
+            while (keys.hasNext()) {
+                val seasonKey = keys.next()
+                val seasonNumber = seasonKey.toIntOrNull() ?: continue
+                val array = groupsJson.optJSONArray(seasonKey) ?: continue
+                val episodes = (0 until array.length()).mapNotNull { i ->
+                    val e = array.optJSONObject(i) ?: return@mapNotNull null
+                    val episodeId = e.optString("id").toLongOrNull() ?: return@mapNotNull null
+                    if (episodeId <= 0) return@mapNotNull null
+                    val number = e.optInt("episode_num", i + 1)
+                    val url = XtreamPlaybackUrlBuilder.build(
+                        playlist, XtreamMediaType.SERIES_EPISODE, episodeId,
+                        e.optString("container_extension").takeIf(String::isNotBlank)
+                    )
+                    VodEpisode(e.optString("title", "Folge $number"), seasonNumber, number, url, episodeId.toString())
+                }.sortedBy { it.number }
+                seasons.add(VodSeason(seasonNumber, episodes))
+            }
+            meta to seasons.sortedBy { it.number }
+        }
+    }
+
+    private fun metaFrom(info: JSONObject?): VodMeta {
+        info ?: return VodMeta()
+        fun s(vararg names: String): String? =
+            names.asSequence().map { info.optString(it) }.firstOrNull { it.isNotBlank() && it != "null" }
+        val backdrop = info.optJSONArray("backdrop_path")?.optString(0)?.takeIf(String::isNotBlank)
+        return VodMeta(
+            plot = s("plot", "description"),
+            genre = s("genre"),
+            cast = s("cast", "actors"),
+            director = s("director"),
+            year = s("releasedate", "releaseDate", "release_date")?.take(4),
+            duration = s("duration"),
+            rating = s("rating")?.takeIf { it != "0" },
+            backdropUrl = backdrop ?: s("movie_image", "cover")
+        )
+    }
+
+    companion object {
+        const val MAX_AGE_MS = 24L * 60L * 60L * 1000L
+        private val VIDEO_FILE = Regex("\\.(mp4|mkv|avi|mov|wmv|flv|webm|m4v)$")
+        private val EPISODE = Regex("[Ss](\\d{1,2})\\s*[Ee](\\d{1,3})")
+
+        fun entryKind(entry: PlaylistEntry): VodKind? {
+            val path = entry.streamUrl.substringBefore('?').lowercase()
+            return when {
+                path.contains("/series/") -> VodKind.SERIES
+                path.contains("/movie/") -> VodKind.MOVIES
+                VIDEO_FILE.containsMatchIn(path) ->
+                    if (EPISODE.containsMatchIn(entry.title)) VodKind.SERIES else VodKind.MOVIES
+                else -> null
+            }
+        }
+
+        fun seriesTitle(title: String): String =
+            title.replace(Regex("\\s*[Ss]\\d{1,2}\\s*[Ee]\\d{1,3}.*$"), "").trim().ifBlank { title }
+
+        fun episodeNumbers(title: String): Pair<Int, Int>? {
+            val m = EPISODE.find(title) ?: return null
+            return m.groupValues[1].toInt() to m.groupValues[2].toInt()
+        }
+    }
+}
