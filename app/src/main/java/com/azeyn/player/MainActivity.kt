@@ -19,6 +19,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -83,28 +85,62 @@ private fun AzeynApp() {
     var refreshPlaylists by remember { mutableIntStateOf(0) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var moreExpanded by remember { mutableStateOf(false) }
-    // A screen that takes over the whole display (the live player); null = normal app frame.
+    var confirmExit by remember { mutableStateOf(false) }
+    // A screen that takes over the whole display (the players); null = normal app frame.
     var fullscreen by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     val liveState = remember { LiveTvState() }
     val movieState = remember { VodState() }
     val seriesState = remember { VodState() }
     val context = LocalContext.current
+    val activity = context as? android.app.Activity
     val repository = remember(context) { PlaylistRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
     val wide = LocalConfiguration.current.screenWidthDp >= 800
 
+    // Back: from a sub page to Home, on Home ask before leaving the app.
+    androidx.activity.compose.BackHandler(enabled = fullscreen == null) {
+        when {
+            showAdd -> { showAdd = false; editingPlaylist = null }
+            selected != "Home" -> selected = "Home"
+            else -> confirmExit = true
+        }
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(background=Bg, surface=SurfaceAz, primary=Violet, secondary=Cyan, onBackground=Color.White, onSurface=Color.White)) {
+        if (confirmExit) {
+            AlertDialog(
+                onDismissRequest = { confirmExit = false },
+                containerColor = Elevated,
+                title = { Text("App beenden?", color = Color.White) },
+                text = { Text("Möchtest du AZEYN Player wirklich verlassen?", color = Muted) },
+                confirmButton = {
+                    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+                    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                    Button(onClick = { confirmExit = false }, modifier = Modifier.focusRequester(focus),
+                        colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("Abbrechen") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmExit = false; activity?.finish() }) { Text("Beenden", color = Muted) }
+                }
+            )
+        }
         val fullscreenContent = fullscreen
         if (fullscreenContent != null) {
             Box(Modifier.fillMaxSize().background(Color.Black)) { fullscreenContent() }
         } else
         Row(Modifier.fillMaxSize().background(Bg)) {
             if (wide) {
-                Column(Modifier.width(210.dp).fillMaxHeight().background(SurfaceAz).padding(18.dp)) {
+                Column(Modifier.width(196.dp).fillMaxHeight().background(SurfaceAz).padding(horizontal = 14.dp, vertical = 18.dp)) {
                     Brand()
-                    Spacer(Modifier.height(34.dp))
-                    listOf("Home","Live TV","EPG","Filme","Serien","Suche","Favoriten","Verlauf","Playlists","Einstellungen").forEach {
-                        NavItem(it, selected == it) { selected = it; showAdd = false; statusMessage = null }
+                    Spacer(Modifier.height(26.dp))
+                    MainSections.forEach {
+                        NavItem(it, selected == it && !showAdd) { selected = it; showAdd = false; statusMessage = null }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Elevated))
+                    Spacer(Modifier.height(14.dp))
+                    MoreSections.forEach {
+                        NavItem(it, selected == it && !showAdd) { selected = it; showAdd = false; statusMessage = null }
                     }
                 }
             }
@@ -123,13 +159,21 @@ private fun AzeynApp() {
                                         statusMessage = "Playlist wurde lokal gespeichert."
                                         showAdd = false
                                         editingPlaylist = null
-                                        selected = "Playlists"
+                                        selected = "Home"
                                     }
                                     .onFailure { statusMessage = it.message ?: "Playlist konnte nicht gespeichert werden." }
                             }
                         }
                     )
-                    selected == "Home" -> HomeScreen(repository=repository, onOpen={selected=it}, onAdd={showAdd=true})
+                    selected == "Home" -> key(refreshPlaylists) {
+                        com.azeyn.player.ui.home.HomeScreen(
+                            repository = repository,
+                            onAddPlaylist = { editingPlaylist = null; showAdd = true },
+                            onOpenMovie = { movieState.detail = it; selected = "Filme" },
+                            onOpenSeries = { seriesState.detail = it; selected = "Serien" },
+                            openFullscreen = { fullscreen = it }
+                        )
+                    }
                     selected == "Favoriten" -> FavoritesScreen(repository = FavoritesRepository(context.applicationContext))
                     selected == "Verlauf" -> PlaybackHistoryScreen()
                     selected == "Einstellungen" -> SettingsScreen()
@@ -148,9 +192,9 @@ private fun AzeynApp() {
                         }
                     )
                     selected == "Suche" -> SearchScreen(repository)
-                    selected == "Live TV" -> LiveTvScreen(repository, liveState) { fullscreen = it }
-                    selected == "Filme" -> VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it }
-                    selected == "Serien" -> VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it }
+                    selected == "Live TV" -> key(refreshPlaylists) { LiveTvScreen(repository, liveState) { fullscreen = it } }
+                    selected == "Filme" -> key(refreshPlaylists) { VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it } }
+                    selected == "Serien" -> key(refreshPlaylists) { VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it } }
                     else -> PlaceholderScreen(selected)
                 }
                 }
@@ -164,7 +208,7 @@ private fun AzeynApp() {
                                 Box {
                                     Text(when(item){"Home"->"⌂";"Live TV"->"◉";"Filme"->"▣";"Serien"->"▤";else->"⋯"})
                                     DropdownMenu(expanded = item == "Mehr" && moreExpanded, onDismissRequest = { moreExpanded = false }) {
-                                        listOf("EPG","Suche","Favoriten","Verlauf","Playlists","Einstellungen").forEach { destination ->
+                                        MoreSections.forEach { destination ->
                                             DropdownMenuItem(text = { Text(destination) }, onClick = {
                                                 selected = destination
                                                 moreExpanded = false
@@ -181,6 +225,9 @@ private fun AzeynApp() {
     }
 }
 
+private val MainSections = listOf("Home", "Live TV", "Filme", "Serien")
+private val MoreSections = listOf("Suche", "EPG", "Favoriten", "Verlauf", "Playlists", "Einstellungen")
+
 @Composable private fun Brand() {
     Row(verticalAlignment=Alignment.CenterVertically) {
         Box(Modifier.size(34.dp).background(Brush.linearGradient(listOf(Cyan,Violet)),RoundedCornerShape(11.dp)),contentAlignment=Alignment.Center){Text("▶",color=Color.White)}
@@ -190,32 +237,14 @@ private fun AzeynApp() {
 }
 @Composable private fun NavItem(label:String,active:Boolean,onClick:()->Unit) {
     var focused by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(vertical=4.dp).background(if(active||focused)Elevated else Color.Transparent,RoundedCornerShape(12.dp))
-        .border(if(focused)1.dp else 0.dp,if(focused)Cyan else Color.Transparent,RoundedCornerShape(12.dp))
-        .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick=onClick).padding(14.dp)) {
-        Text(label,color=if(active||focused)Cyan else Muted,fontWeight=if(active)FontWeight.Bold else FontWeight.Medium)
+    Row(Modifier.fillMaxWidth().padding(vertical=2.dp)
+        .clip(RoundedCornerShape(12.dp))
+        .background(when { focused -> Violet; active -> Elevated; else -> Color.Transparent })
+        .onFocusChanged{focused=it.isFocused}
+        .clickable(onClick=onClick)
+        .padding(horizontal=14.dp, vertical=11.dp)) {
+        Text(label,color=if(focused) Color.White else if(active) Cyan else Muted,fontWeight=if(active)FontWeight.Bold else FontWeight.Medium)
     }
-}
-@Composable private fun HomeScreen(repository: PlaylistRepository, onOpen:(String)->Unit, onAdd:()->Unit) {
-    val context = LocalContext.current
-    val historyRepository = remember(context) { com.azeyn.player.data.PlaybackHistoryRepository(context.applicationContext) }
-    val playback = remember(context) { MediaPlayback(context.applicationContext) }
-    DisposableEffect(playback) { onDispose { playback.release() } }
-    var recent by remember { mutableStateOf<List<com.azeyn.player.data.PlaybackHistoryItem>>(emptyList()) }
-    var playing by remember { mutableStateOf<PlaybackItem?>(null) }
-    LaunchedEffect(Unit) { recent = runCatching { historyRepository.all().filter { it.positionMs > 0L }.take(12) }.getOrDefault(emptyList()) }
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("DEIN ENTERTAINMENT. DEIN PLAYER.",color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
-        Box(Modifier.fillMaxWidth().heightIn(min=210.dp,max=310.dp).background(Brush.linearGradient(listOf(Color(0xFF202A46),Color(0xFF32165D),Color(0xFF071D2A))),RoundedCornerShape(22.dp)).padding(26.dp),contentAlignment=Alignment.CenterStart) {
-            Column(Modifier.fillMaxWidth(.75f)) { Text("WILLKOMMEN BEI AZEYN",color=Cyan,fontSize=11.sp,letterSpacing=2.sp); Text("Alles an einem Ort.",color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold); Text("Live TV, Filme und Serien – mit deinen eigenen Playlists.",color=Muted); Spacer(Modifier.height(16.dp)); Button(onClick=onAdd,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Playlist hinzufügen")} }
-        }
-        Text("ENTDECKEN",color=Muted,fontSize=11.sp,letterSpacing=2.sp)
-        LazyRow(horizontalArrangement=Arrangement.spacedBy(14.dp)) { items(listOf("Live TV","Filme","Serien")) { item -> var focused by remember { mutableStateOf(false) }; Box(Modifier.width(220.dp).height(124.dp).background(if(focused)Elevated else SurfaceAz,RoundedCornerShape(18.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(18.dp)).onFocusChanged{focused=it.isFocused}.clickable{onOpen(item)}.padding(18.dp),contentAlignment=Alignment.BottomStart) { Column { Text(when(item){"Live TV"->"◉";"Filme"->"▣";else->"▤"},color=Cyan,fontSize=24.sp); Text(item,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold) } } } }
-        Text("WEITER ANSEHEN",color=Muted,fontSize=11.sp,letterSpacing=2.sp)
-        if (recent.isEmpty()) Text("Deine begonnenen Filme erscheinen hier.",color=Muted)
-        LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) { items(recent) { entry -> var focused by remember { mutableStateOf(false) }; Column(Modifier.width(210.dp).background(if(focused)Elevated else SurfaceAz,RoundedCornerShape(12.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(12.dp)).onFocusChanged{focused=it.isFocused}.clickable { playing = PlaybackItem(entry.title,entry.url,entry.subtitle,entry.positionMs,entry.playlistId) }.padding(14.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) { Text(entry.title,color=Color.White,fontWeight=FontWeight.SemiBold,maxLines=2); Text((entry.positionMs/60000L).toString()+" Min. gesehen",color=Muted,fontSize=12.sp); Text("Fortsetzen",color=Cyan,fontWeight=FontWeight.Bold) } } }
-    }
-    playing?.let { PlaybackScreen(item=it,playback=playback,onBack={playing=null}) }
 }
 @Composable private fun AddPlaylistScreen(initial: PlaylistConfig? = null, onBack:()->Unit,onSave:(PlaylistConfig)->Unit) {
     var type by remember(initial?.id){mutableStateOf(if(initial?.kind=="M3U") "M3U URL" else "Xtream Codes")}
