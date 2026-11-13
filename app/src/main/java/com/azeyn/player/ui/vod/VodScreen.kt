@@ -281,12 +281,20 @@ private fun MovieDetail(
             ActionButton("▶  Abspielen", Modifier.focusRequester(playFocus), primary = true) {
                 val playlist = catalog.playlist
                 openFullscreen {
+                    val info = listOfNotNull(meta?.year, meta?.genre, meta?.duration)
+                        .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }
                     VodPlayerScreen(
-                        title = item.name,
-                        subtitle = meta?.year,
-                        streamUrl = url,
+                        queue = listOf(
+                            com.azeyn.player.ui.player.PlayerEntry(
+                                title = item.name,
+                                subtitle = info,
+                                streamUrl = url,
+                                favoriteKey = FavoritesRepository.key(playlist.id, "movie:" + item.key),
+                                meta = info
+                            )
+                        ),
+                        startIndex = 0,
                         playlistId = playlist.id,
-                        favoriteKey = FavoritesRepository.key(playlist.id, "movie:" + item.key),
                         onClose = { openFullscreen(null) }
                     )
                 }
@@ -329,13 +337,23 @@ private fun SeriesDetail(
                 season.episodes.forEach { episode ->
                     FocusRow(onClick = {
                         val playlist = catalog.playlist
+                        val all = list.flatMap { it.episodes }
+                        val queue = all.map { e ->
+                            com.azeyn.player.ui.player.PlayerEntry(
+                                title = item.name,
+                                subtitle = String.format(java.util.Locale.ROOT, "S%02dE%02d", e.season, e.number) + " · " + e.title,
+                                streamUrl = e.streamUrl,
+                                favoriteKey = FavoritesRepository.key(playlist.id, "episode:" + e.key),
+                                meta = "Staffel ${e.season} · Folge ${e.number}",
+                                episodeTitle = e.title
+                            )
+                        }
+                        val start = all.indexOfFirst { it.key == episode.key }.coerceAtLeast(0)
                         openFullscreen {
                             VodPlayerScreen(
-                                title = item.name,
-                                subtitle = "S${episode.season} E${episode.number} · ${episode.title}",
-                                streamUrl = episode.streamUrl,
+                                queue = queue,
+                                startIndex = start,
                                 playlistId = playlist.id,
-                                favoriteKey = FavoritesRepository.key(playlist.id, "episode:" + episode.key),
                                 onClose = { openFullscreen(null) }
                             )
                         }

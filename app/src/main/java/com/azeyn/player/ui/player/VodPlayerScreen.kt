@@ -2,12 +2,18 @@ package com.azeyn.player.ui.player
 
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,16 +21,17 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -36,17 +43,18 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -77,26 +85,37 @@ import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+
+/**
+ * One playable title. [title] is the movie or series name, [subtitle] the
+ * small line under it ("S02E09 · Episode 9"), [meta] the line on the pause
+ * screen ("Staffel 2 · Folge 9") and [episodeTitle] the episode name.
+ */
+data class PlayerEntry(
+    val title: String,
+    val subtitle: String?,
+    val streamUrl: String,
+    val favoriteKey: String,
+    val meta: String? = null,
+    val episodeTitle: String? = null
+)
 
 private class TrackOption(val label: String, val group: Tracks.Group?, val trackIndex: Int, val selected: Boolean)
 
-private enum class Sheet { AUDIO, SUBTITLES, SPEED }
+private enum class Sheet { AUDIO, SUBTITLES, SPEED, EPISODES, INFO }
+
+private enum class Area { NONE, PROGRESS, BUTTONS }
 
 private val FitLabels = listOf("Original", "Zoom", "Strecken")
 private val Speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 private const val FORWARD_MS = 30_000L
 private const val BACK_MS = 10_000L
+private const val PAUSE_SCREEN_MS = 5_000L
 
-/**
- * Player for movies and episodes.
- *
- * Remote: right jumps 30 s forward, left 10 s back (hold to keep jumping), OK
- * plays/pauses, up moves to the icons at the top right (audio, subtitles,
- * aspect ratio, speed, favorite), down returns to the video. Touch: tap shows
- * the controls, drag the seek bar. The position is saved and resumed.
- */
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+/** Single title (movie, or an episode opened from "Weiterschauen"). */
 @Composable
 fun VodPlayerScreen(
     title: String,
@@ -104,6 +123,30 @@ fun VodPlayerScreen(
     streamUrl: String,
     playlistId: String,
     favoriteKey: String,
+    onClose: () -> Unit
+) = VodPlayerScreen(
+    queue = listOf(PlayerEntry(title, subtitle, streamUrl, favoriteKey, meta = subtitle)),
+    startIndex = 0,
+    playlistId = playlistId,
+    onClose = onClose
+)
+
+/**
+ * Player for movies and episodes.
+ *
+ * Hidden controls: left 10 s back, right 30 s forward, OK play/pause, up/down
+ * show the controls. In the controls the progress bar (left/right seek) sits
+ * above the button row (play, previous/next episode and the icons on the
+ * right). Back hides the controls, a second Back closes. After five seconds
+ * of pause a title screen appears; any key returns. At the end of an episode
+ * the next one starts.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+fun VodPlayerScreen(
+    queue: List<PlayerEntry>,
+    startIndex: Int,
+    playlistId: String,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -119,13 +162,18 @@ fun VodPlayerScreen(
         )
     }
 
+    var index by remember { mutableIntStateOf(startIndex.coerceIn(0, (queue.size - 1).coerceAtLeast(0))) }
+    val entry = queue[index]
+    val currentUrl by rememberUpdatedState(entry.streamUrl)
+
     var controls by remember { mutableStateOf(true) }
     var controlsTick by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(true) }
     var buffering by remember { mutableStateOf(true) }
     var position by remember { mutableLongStateOf(0L) }
+    var buffered by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
-    var dragValue by remember { mutableStateOf<Float?>(null) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var hint by remember { mutableStateOf<String?>(null) }
     var hintTick by remember { mutableIntStateOf(0) }
     var resizeIndex by remember { mutableIntStateOf(0) }
@@ -133,13 +181,17 @@ fun VodPlayerScreen(
     var audioOptions by remember { mutableStateOf<List<TrackOption>>(emptyList()) }
     var textOptions by remember { mutableStateOf<List<TrackOption>>(emptyList()) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
-    var iconsFocused by remember { mutableStateOf(false) }
-    var focusIconsTick by remember { mutableIntStateOf(0) }
+    var area by remember { mutableStateOf(Area.NONE) }
     var isFavorite by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    var pauseScreen by remember { mutableStateOf(false) }
+    var endedTick by remember { mutableIntStateOf(0) }
+    var focusTarget by remember { mutableStateOf<Area?>(null) }
+    var focusTick by remember { mutableIntStateOf(0) }
 
     val rootFocus = remember { FocusRequester() }
-    val firstIconFocus = remember { FocusRequester() }
+    val progressFocus = remember { FocusRequester() }
+    val playFocus = remember { FocusRequester() }
     val sheetFocus = remember { FocusRequester() }
 
     fun showControls() {
@@ -147,9 +199,19 @@ fun VodPlayerScreen(
         controlsTick++
     }
 
+    fun focus(target: Area) {
+        showControls()
+        focusTarget = target
+        focusTick++
+    }
+
     fun flash(text: String) {
         hint = text
         hintTick++
+    }
+
+    fun togglePlay() {
+        if (player.isPlaying) player.pause() else player.play()
     }
 
     fun seekBy(deltaMs: Long) {
@@ -157,59 +219,71 @@ fun VodPlayerScreen(
         val target = (player.currentPosition + deltaMs).coerceIn(0L, max)
         player.seekTo(target)
         position = target
-        flash(if (deltaMs > 0) "+${deltaMs / 1000} s" else "${deltaMs / 1000} s")
-        showControls()
     }
 
     fun saveProgress() {
         val pos = player.currentPosition
         val ended = player.playbackState == Player.STATE_ENDED
+        val url = entry.streamUrl
         scope.launch {
             runCatching {
-                if (ended) history.clearProgress(streamUrl)
-                else if (pos > 0L) history.updateProgress(streamUrl, pos)
+                if (ended) history.clearProgress(url)
+                else if (pos > 0L) history.updateProgress(url, pos)
             }
         }
     }
 
+    fun playIndex(target: Int) {
+        if (target !in queue.indices || target == index) return
+        saveProgress()
+        index = target
+        showControls()
+    }
+
     fun handleKey(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown) return false
         if (sheet != null) return false
-        val down = event.type == KeyEventType.KeyDown
-        if (!down) return false
-        if (iconsFocused) {
-            if (event.key == Key.DirectionDown) {
-                runCatching { rootFocus.requestFocus() }
-                showControls()
-                return true
-            }
-            return false
+        val key = event.key
+        val isOk = key == Key.DirectionCenter || key == Key.Enter || key == Key.NumPadEnter
+        if (pauseScreen) {
+            pauseScreen = false
+            if (key == Key.MediaPlayPause || key == Key.MediaPlay) player.play()
+            focus(Area.BUTTONS)
+            return true
         }
-        when (event.key) {
-            Key.DirectionRight, Key.MediaFastForward -> {
-                seekBy(FORWARD_MS)
-                return true
+        when (key) {
+            Key.MediaFastForward -> { seekBy(FORWARD_MS); focus(Area.PROGRESS); return true }
+            Key.MediaRewind -> { seekBy(-BACK_MS); focus(Area.PROGRESS); return true }
+            Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause, Key.Spacebar -> {
+                togglePlay(); showControls(); return true
             }
-            Key.DirectionLeft, Key.MediaRewind -> {
-                seekBy(-BACK_MS)
-                return true
-            }
-            Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.Spacebar -> {
-                if (event.nativeKeyEvent.repeatCount > 0) return true
-                if (player.isPlaying) player.pause() else player.play()
-                showControls()
-                return true
-            }
-            Key.DirectionUp -> {
-                showControls()
-                focusIconsTick++
-                return true
-            }
-            Key.DirectionDown -> {
-                if (controls) controls = false else showControls()
-                return true
-            }
-            else -> return false
         }
+        when (area) {
+            Area.NONE -> when {
+                key == Key.DirectionRight -> { seekBy(FORWARD_MS); focus(Area.PROGRESS) }
+                key == Key.DirectionLeft -> { seekBy(-BACK_MS); focus(Area.PROGRESS) }
+                isOk -> {
+                    if (event.nativeKeyEvent.repeatCount == 0) togglePlay()
+                    focus(Area.BUTTONS)
+                }
+                key == Key.DirectionUp || key == Key.DirectionDown -> focus(Area.BUTTONS)
+                else -> return false
+            }
+            Area.PROGRESS -> when {
+                key == Key.DirectionRight -> { seekBy(FORWARD_MS); showControls() }
+                key == Key.DirectionLeft -> { seekBy(-BACK_MS); showControls() }
+                key == Key.DirectionDown -> focus(Area.BUTTONS)
+                key == Key.DirectionUp -> showControls()
+                isOk -> { if (event.nativeKeyEvent.repeatCount == 0) togglePlay(); showControls() }
+                else -> return false
+            }
+            Area.BUTTONS -> when (key) {
+                Key.DirectionUp -> focus(Area.PROGRESS)
+                Key.DirectionDown -> showControls()
+                else -> { showControls(); return false }
+            }
+        }
+        return true
     }
 
     DisposableEffect(player) {
@@ -221,6 +295,7 @@ fun VodPlayerScreen(
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY) duration = player.duration.coerceAtLeast(0L)
+                if (state == Player.STATE_ENDED) endedTick++
             }
 
             override fun onTracksChanged(tracks: Tracks) {
@@ -239,30 +314,42 @@ fun VodPlayerScreen(
             player.removeListener(listener)
             val pos = player.currentPosition
             val ended = player.playbackState == Player.STATE_ENDED
+            val url = currentUrl
             player.release()
             // Final position is written after the screen is gone.
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                 runCatching {
-                    if (ended) history.clearProgress(streamUrl)
-                    else if (pos > 0L) history.updateProgress(streamUrl, pos)
+                    if (ended) history.clearProgress(url)
+                    else if (pos > 0L) history.updateProgress(url, pos)
                 }
             }
         }
     }
 
-    LaunchedEffect(streamUrl) {
-        val resumeAt = runCatching { history.all().firstOrNull { it.url == streamUrl }?.positionMs ?: 0L }
+    LaunchedEffect(entry.streamUrl) {
+        errorText = null
+        position = 0L
+        duration = 0L
+        val resumeAt = runCatching { history.all().firstOrNull { it.url == entry.streamUrl }?.positionMs ?: 0L }
             .getOrDefault(0L)
-        runCatching { history.record(PlaybackItem(title, streamUrl, subtitle, resumeAt, playlistId)) }
-        isFavorite = runCatching { favorites.all().any { it.key == favoriteKey } }.getOrDefault(false)
-        player.setMediaItem(MediaItem.fromUri(streamUrl))
+        runCatching { history.record(PlaybackItem(entry.title, entry.streamUrl, entry.subtitle, resumeAt, playlistId)) }
+        isFavorite = runCatching { favorites.all().any { it.key == entry.favoriteKey } }.getOrDefault(false)
+        player.setMediaItem(MediaItem.fromUri(entry.streamUrl))
         player.prepare()
         if (resumeAt > 0L) {
             player.seekTo(resumeAt)
             flash("Weiter bei ${formatTime(resumeAt)}")
         }
         player.playWhenReady = true
-        runCatching { rootFocus.requestFocus() }
+        focus(Area.BUTTONS)
+    }
+
+    // End of a title: next episode, or stay with the controls open.
+    LaunchedEffect(endedTick) {
+        if (endedTick == 0) return@LaunchedEffect
+        val url = entry.streamUrl
+        runCatching { history.clearProgress(url) }
+        if (index < queue.size - 1) index++ else focus(Area.BUTTONS)
     }
 
     // Position ticker and periodic save.
@@ -271,7 +358,9 @@ fun VodPlayerScreen(
         while (true) {
             delay(500)
             position = player.currentPosition.coerceAtLeast(0L)
+            buffered = player.bufferedPosition.coerceAtLeast(0L)
             if (player.duration > 0) duration = player.duration
+            now = System.currentTimeMillis()
             sinceSave++
             if (sinceSave >= 10) {
                 sinceSave = 0
@@ -285,36 +374,56 @@ fun VodPlayerScreen(
             controls = false
         }
     }
-    LaunchedEffect(controls, sheet) {
-        if (!controls && sheet == null) runCatching { rootFocus.requestFocus() }
+    // Paused for a while: show the title screen.
+    LaunchedEffect(playing, buffering, sheet, errorText, controlsTick) {
+        pauseScreen = false
+        if (!playing && !buffering && sheet == null && errorText == null) {
+            delay(PAUSE_SCREEN_MS)
+            pauseScreen = true
+            controls = false
+        }
+    }
+    LaunchedEffect(controls, sheet, pauseScreen) {
+        if ((!controls || pauseScreen) && sheet == null) {
+            area = Area.NONE
+            runCatching { rootFocus.requestFocus() }
+        }
     }
     LaunchedEffect(hintTick) {
         if (hint != null) {
-            delay(1200)
+            delay(1500)
             hint = null
         }
     }
-    LaunchedEffect(focusIconsTick) {
-        if (focusIconsTick > 0) {
-            withFrameNanos { }
-            runCatching { firstIconFocus.requestFocus() }
+    LaunchedEffect(focusTick) {
+        val target = focusTarget ?: return@LaunchedEffect
+        withFrameNanos { }
+        runCatching {
+            when (target) {
+                Area.PROGRESS -> progressFocus.requestFocus()
+                Area.BUTTONS -> playFocus.requestFocus()
+                Area.NONE -> rootFocus.requestFocus()
+            }
         }
     }
     LaunchedEffect(sheet) {
         if (sheet != null) {
             withFrameNanos { }
             runCatching { sheetFocus.requestFocus() }
-        } else {
-            runCatching { rootFocus.requestFocus() }
+        } else if (focusTick > 0) {
+            focus(Area.BUTTONS)
         }
     }
 
     BackHandler {
-        if (sheet != null) {
-            sheet = null
-        } else {
-            saveProgress()
-            onClose()
+        when {
+            sheet != null -> sheet = null
+            pauseScreen -> { pauseScreen = false; focus(Area.BUTTONS) }
+            controls -> controls = false
+            else -> {
+                saveProgress()
+                onClose()
+            }
         }
     }
 
@@ -326,7 +435,13 @@ fun VodPlayerScreen(
             .focusRequester(rootFocus)
             .focusable()
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { if (controls) controls = false else showControls() })
+                detectTapGestures(onTap = {
+                    when {
+                        pauseScreen -> { pauseScreen = false; showControls() }
+                        controls -> controls = false
+                        else -> showControls()
+                    }
+                })
             }
     ) {
         AndroidView(
@@ -356,122 +471,144 @@ fun VodPlayerScreen(
             )
         }
 
-        if (controls) {
-            // Top bar: title on the left, icons on the right.
+        AnimatedVisibility(pauseScreen, enter = fadeIn(tween(900)), exit = fadeOut(tween(300))) {
+            PauseScreen(entry)
+        }
+
+        if (controls && !pauseScreen) {
+            // Top: back, title, clock.
             Row(
                 Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent)))
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .onFocusChanged { iconsFocused = it.hasFocus },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.8f), Color.Transparent)))
+                    .padding(start = 28.dp, end = 32.dp, top = 22.dp, bottom = 40.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                IconAction("←", onClick = { saveProgress(); onClose() })
-                Spacer(Modifier.width(8.dp))
+                Icon(PlayerIcons.Back, null, tint = Color.White,
+                    modifier = Modifier.padding(top = 6.dp).size(30.dp)
+                        .clickable { saveProgress(); onClose() })
+                Spacer(Modifier.width(22.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                    Text(entry.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    subtitle?.let { Text(it, color = Az.Muted, fontSize = 13.sp, maxLines = 1) }
-                }
-                IconAction("♪", modifier = Modifier.focusRequester(firstIconFocus), onClick = { sheet = Sheet.AUDIO })
-                IconAction("CC", onClick = { sheet = Sheet.SUBTITLES })
-                IconAction("▭", onClick = {
-                    resizeIndex = (resizeIndex + 1) % resizeModes.size
-                    flash(FitLabels[resizeIndex])
-                    showControls()
-                })
-                IconAction("${formatSpeed(speed)}×", onClick = { sheet = Sheet.SPEED })
-                IconAction(
-                    if (isFavorite) "★" else "☆",
-                    tint = if (isFavorite) Az.Error else Color.White,
-                    onClick = {
-                        val next = !isFavorite
-                        scope.launch {
-                            runCatching {
-                                favorites.setFavorite(FavoriteItem(favoriteKey, playlistId, title, subtitle, streamUrl), next)
-                            }.onSuccess { isFavorite = next }
-                        }
-                        showControls()
+                    entry.subtitle?.let {
+                        Text(it, color = Color.White.copy(alpha = 0.92f), fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                )
-            }
-
-            // Touch transport in the middle; the remote uses the D-pad directly.
-            Row(
-                Modifier.align(Alignment.Center).focusProperties { canFocus = false },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(28.dp)
-            ) {
-                RoundButton("↺10", 54) { seekBy(-BACK_MS) }
-                RoundButton(if (playing) "❚❚" else "▶", 70) {
-                    if (player.isPlaying) player.pause() else player.play()
-                    showControls()
                 }
-                RoundButton("30↻", 54) { seekBy(FORWARD_MS) }
+                Text(clock(now), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 30.dp))
             }
 
-            // Seek bar.
+            // Bottom: times, progress bar, buttons.
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
-                    .padding(start = 24.dp, end = 24.dp, top = 30.dp, bottom = 16.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.9f))))
+                    .padding(start = 28.dp, end = 32.dp, top = 60.dp, bottom = 20.dp)
             ) {
-                val max = if (duration > 0) duration.toFloat() else 1f
-                Slider(
-                    value = (dragValue ?: position.toFloat()).coerceIn(0f, max),
-                    onValueChange = { dragValue = it },
-                    onValueChangeFinished = {
-                        dragValue?.let { player.seekTo(it.toLong()) }
-                        dragValue = null
+                val remaining = (duration - position).coerceAtLeast(0L)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        if (duration > 0) "-${formatTime(remaining)} / ${formatTime(duration)}" else formatTime(position),
+                        color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (duration > 0) {
+                        val endsAt = now + (remaining / speed.coerceAtLeast(0.25f)).toLong()
+                        Text("Endet um ${clock(endsAt)}", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                ProgressBar(
+                    position = position,
+                    buffered = buffered,
+                    duration = duration,
+                    focused = area == Area.PROGRESS,
+                    modifier = Modifier
+                        .focusRequester(progressFocus)
+                        .onFocusChanged { if (it.isFocused) area = Area.PROGRESS }
+                        .focusable(),
+                    onSeek = { fraction ->
+                        if (duration > 0) player.seekTo((duration * fraction).toLong())
                         showControls()
-                    },
-                    valueRange = 0f..max,
-                    colors = SliderDefaults.colors(
-                        thumbColor = Az.Cyan,
-                        activeTrackColor = Az.Cyan,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.25f)
-                    ),
-                    modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false }
+                    }
                 )
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(formatTime(position), color = Color.White, fontSize = 14.sp)
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    Modifier.fillMaxWidth().onFocusChanged { if (it.hasFocus) area = Area.BUTTONS },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    PlayButton(playing, Modifier.focusRequester(playFocus)) { togglePlay(); showControls() }
+                    if (queue.size > 1) {
+                        CircleIcon(PlayerIcons.Previous, enabled = index > 0) { playIndex(index - 1) }
+                        CircleIcon(PlayerIcons.Next, enabled = index < queue.size - 1) { playIndex(index + 1) }
+                    }
                     Spacer(Modifier.weight(1f))
-                    Text("◀ 10 s      30 s ▶", color = Az.Muted, fontSize = 12.sp)
-                    Spacer(Modifier.weight(1f))
-                    Text(formatTime(duration), color = Az.Muted, fontSize = 14.sp)
+                    if (queue.size > 1) CircleIcon(PlayerIcons.Episodes) { sheet = Sheet.EPISODES }
+                    CircleIcon(PlayerIcons.Audio) { sheet = Sheet.AUDIO }
+                    CircleIcon(PlayerIcons.Subtitles) { sheet = Sheet.SUBTITLES }
+                    CircleIcon(PlayerIcons.Speed) { sheet = Sheet.SPEED }
+                    CircleIcon(PlayerIcons.Aspect) {
+                        resizeIndex = (resizeIndex + 1) % resizeModes.size
+                        flash(FitLabels[resizeIndex])
+                        showControls()
+                    }
+                    CircleIcon(if (isFavorite) PlayerIcons.Star else PlayerIcons.StarOutline,
+                        tint = if (isFavorite) Az.Cyan else Color.White) {
+                        val next = !isFavorite
+                        val current = entry
+                        scope.launch {
+                            runCatching {
+                                favorites.setFavorite(
+                                    FavoriteItem(current.favoriteKey, playlistId, current.title, current.subtitle, current.streamUrl),
+                                    next
+                                )
+                            }.onSuccess { isFavorite = next }
+                        }
+                        flash(if (next) "Zu Favoriten hinzugefügt" else "Aus Favoriten entfernt")
+                        showControls()
+                    }
+                    CircleIcon(PlayerIcons.Info) { sheet = Sheet.INFO }
                 }
             }
         }
 
         hint?.let { text ->
             Text(
-                text, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                text, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 110.dp)
-                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 18.dp, vertical = 8.dp)
             )
         }
 
         sheet?.let { open ->
-            val options: List<TrackOption> = when (open) {
-                Sheet.AUDIO -> audioOptions
-                Sheet.SUBTITLES -> textOptions
-                Sheet.SPEED -> Speeds.map { TrackOption("${formatSpeed(it)}×", null, -1, it == speed) }
-            }
             val heading = when (open) {
                 Sheet.AUDIO -> "Tonspur"
                 Sheet.SUBTITLES -> "Untertitel"
                 Sheet.SPEED -> "Geschwindigkeit"
+                Sheet.EPISODES -> "Folgen"
+                Sheet.INFO -> "Informationen"
+            }
+            val options: List<TrackOption> = when (open) {
+                Sheet.AUDIO -> audioOptions
+                Sheet.SUBTITLES -> textOptions
+                Sheet.SPEED -> Speeds.map { TrackOption("${formatSpeed(it)}×", null, -1, it == speed) }
+                Sheet.EPISODES -> queue.mapIndexed { i, e ->
+                    TrackOption(listOfNotNull(e.meta, e.episodeTitle).joinToString(" · ").ifBlank { e.title }, null, -1, i == index)
+                }
+                Sheet.INFO -> streamInfo(player).map { TrackOption(it, null, -1, false) }
             }
             Column(
-                Modifier.align(Alignment.CenterEnd).width(340.dp).fillMaxHeight()
-                    .background(Az.Bg.copy(alpha = 0.95f)).padding(12.dp)
+                Modifier.align(Alignment.CenterEnd).width(380.dp).fillMaxHeight()
+                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Az.Bg.copy(alpha = 0.92f), Az.Bg.copy(alpha = 0.97f))))
+                    .padding(start = 40.dp, end = 16.dp, top = 24.dp, bottom = 16.dp)
             ) {
-                Text(heading, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                Text(heading, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(8.dp))
                 if (options.isEmpty()) {
                     FocusRow(onClick = { sheet = null }, modifier = Modifier.focusRequester(sheetFocus)) {
@@ -489,14 +626,16 @@ fun VodPlayerScreen(
                                         player.setPlaybackSpeed(speed)
                                     }
                                     Sheet.AUDIO, Sheet.SUBTITLES -> applyTrack(player, open, option)
+                                    Sheet.EPISODES -> playIndex(i)
+                                    Sheet.INFO -> Unit
                                 }
                                 sheet = null
-                                showControls()
                             },
                             modifier = if (i == target) Modifier.focusRequester(sheetFocus) else Modifier,
                             selected = option.selected
                         ) {
-                            Text(option.label, color = Color.White, modifier = Modifier.weight(1f))
+                            Text(option.label, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f),
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
                             if (option.selected) Text("✓", color = Az.Cyan)
                         }
                     }
@@ -504,6 +643,137 @@ fun VodPlayerScreen(
             }
         }
     }
+}
+
+/** Title screen while paused: dimmed picture, big title on the left. */
+@Composable
+private fun PauseScreen(entry: PlayerEntry) {
+    Box(
+        Modifier.fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.35f))
+            .background(
+                Brush.horizontalGradient(
+                    0f to Color(0xE6050A14), 0.45f to Color(0x99101C33), 1f to Color.Transparent
+                )
+            )
+            .background(Brush.radialGradient(listOf(Color(0x406E8FD0), Color.Transparent), radius = 900f))
+    ) {
+        Column(
+            Modifier.align(Alignment.CenterStart).padding(start = 96.dp, end = 48.dp).widthIn(max = 640.dp)
+        ) {
+            Text(
+                entry.title.uppercase(Locale.getDefault()), color = Color.White, fontSize = 54.sp,
+                fontWeight = FontWeight.Black, lineHeight = 58.sp, maxLines = 3, overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(36.dp))
+            (entry.meta ?: entry.subtitle)?.let {
+                Text(it, color = Color.White.copy(alpha = 0.92f), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            }
+            entry.episodeTitle?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(it, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProgressBar(
+    position: Long,
+    buffered: Long,
+    duration: Long,
+    focused: Boolean,
+    modifier: Modifier,
+    onSeek: (Float) -> Unit
+) {
+    val total = duration.coerceAtLeast(1L).toFloat()
+    val played = (position / total).coerceIn(0f, 1f)
+    val loaded = (buffered / total).coerceIn(0f, 1f)
+    val barHeight = if (focused) 6.dp else 4.dp
+    BoxWithConstraints(
+        modifier.fillMaxWidth().height(18.dp)
+            .pointerInput(duration) {
+                detectTapGestures { offset -> onSeek((offset.x / size.width).coerceIn(0f, 1f)) }
+            },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        val width = maxWidth
+        Box(Modifier.fillMaxWidth().height(barHeight).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.22f)))
+        Box(Modifier.width(width * loaded).height(barHeight).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.38f)))
+        Box(Modifier.width(width * played).height(barHeight).clip(RoundedCornerShape(3.dp))
+            .background(if (focused) Color.White else Az.Cyan))
+        if (focused) {
+            Box(Modifier.offset(x = width * played - 8.dp).size(16.dp).clip(CircleShape).background(Color.White))
+        }
+    }
+}
+
+@Composable
+private fun PlayButton(playing: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier
+            .size(58.dp)
+            .clip(CircleShape)
+            .background(if (focused) Color.White else Color.White.copy(alpha = 0.14f))
+            .border(2.dp, Color.White.copy(alpha = if (focused) 1f else 0.6f), CircleShape)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(if (playing) PlayerIcons.Pause else PlayerIcons.Play, null,
+            tint = if (focused) Color(0xFF0B1220) else Color.White, modifier = Modifier.size(30.dp))
+    }
+}
+
+@Composable
+private fun CircleIcon(
+    icon: ImageVector,
+    enabled: Boolean = true,
+    tint: Color = Color.White,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(if (focused) Color.White else Color.Transparent)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            icon, null,
+            tint = when {
+                focused -> Color(0xFF0B1220)
+                !enabled -> Color.White.copy(alpha = 0.3f)
+                else -> tint
+            },
+            modifier = Modifier.size(28.dp)
+        )
+    }
+}
+
+private fun clock(ms: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ms))
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private fun streamInfo(player: ExoPlayer): List<String> {
+    val lines = ArrayList<String>()
+    player.videoFormat?.let { f ->
+        if (f.width > 0) lines += "Auflösung: ${f.width} × ${f.height}"
+        f.sampleMimeType?.let { lines += "Video: " + it.substringAfter('/') }
+        if (f.frameRate > 0) lines += "Bildrate: ${"%.2f".format(Locale.ROOT, f.frameRate)} fps"
+        if (f.bitrate > 0) lines += "Bitrate: ${f.bitrate / 1000} kbit/s"
+    }
+    player.audioFormat?.let { f ->
+        f.sampleMimeType?.let { lines += "Audio: " + it.substringAfter('/') }
+        if (f.channelCount > 0) lines += "Kanäle: ${f.channelCount}"
+        f.language?.takeIf { it != "und" }?.let { lines += "Sprache: " + it.uppercase(Locale.ROOT) }
+    }
+    if (lines.isEmpty()) lines += "Keine Informationen verfügbar"
+    return lines
 }
 
 private fun trackOptions(tracks: Tracks, type: Int, fallback: String): List<TrackOption> {
@@ -547,31 +817,4 @@ private fun formatTime(ms: Long): String {
 
 private fun formatSpeed(value: Float): String =
     if (value == value.toInt().toFloat()) value.toInt().toString() else value.toString()
-
-@Composable
-private fun IconAction(label: String, modifier: Modifier = Modifier, tint: Color = Color.White, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier
-            .size(46.dp)
-            .clip(CircleShape)
-            .background(if (focused) Az.Violet else Color.Black.copy(alpha = 0.35f))
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(label, color = tint, fontSize = if (label.length > 2) 12.sp else 18.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun RoundButton(label: String, size: Int, onClick: () -> Unit) {
-    Box(
-        Modifier.size(size.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(label, color = Color.White, fontSize = if (size > 60) 24.sp else 14.sp, fontWeight = FontWeight.Bold)
-    }
-}
 
