@@ -55,14 +55,19 @@ fun TvTextField(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // On phones and tablets the field works like any text field (tap to type);
+    // the OK-to-edit behaviour is only for TV remotes.
+    val tv = remember { isTvDevice(context) }
     var focused by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
 
-    LaunchedEffect(editing) { if (editing) keyboard?.show() }
+    LaunchedEffect(editing) { if (editing && tv) keyboard?.show() }
 
     fun finish() {
         editing = false
-        keyboard?.hide()
+        // Phones keep the keyboard open for the next field.
+        if (tv) keyboard?.hide()
         focusManager.moveFocus(FocusDirection.Down)
     }
 
@@ -71,7 +76,7 @@ fun TvTextField(
         onValueChange = onValueChange,
         label = { Text(label) },
         singleLine = true,
-        readOnly = !editing,
+        readOnly = tv && !editing,
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (password) KeyboardType.Password else keyboardType,
@@ -98,7 +103,7 @@ fun TvTextField(
                 if (!it.isFocused) editing = false
             }
             .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (!tv || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
                         if (editing) finish() else editing = true
@@ -135,4 +140,13 @@ fun TvPill(label: String, selected: Boolean = false, modifier: Modifier = Modifi
             .clickable(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 11.dp)
     )
+}
+
+/** True on Android TV / Google TV / Fire TV (remote, no touchscreen). */
+fun isTvDevice(context: android.content.Context): Boolean {
+    val uiMode = context.getSystemService(android.content.Context.UI_MODE_SERVICE) as? android.app.UiModeManager
+    if (uiMode?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) return true
+    val pm = context.packageManager
+    return pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) ||
+        !pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)
 }
