@@ -155,7 +155,7 @@ fun VodPlayerScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val player = remember { ExoPlayer.Builder(context.applicationContext).build() }
+    val player = remember { com.azeyn.player.playback.PlayerFactory.create(context, live = false) }
     val history = remember { PlaybackHistoryRepository(context.applicationContext) }
     val favorites = remember { FavoritesRepository(context.applicationContext) }
     val resizeModes = remember {

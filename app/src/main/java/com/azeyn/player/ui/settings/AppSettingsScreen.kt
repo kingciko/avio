@@ -121,6 +121,28 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
 
         WeatherSection { message = it }
 
+        Section("Wiedergabe")
+        Text(
+            "Bild-Ton-Sync über die TV-Hardware hilft, wenn der Ton bei 4K hinterherläuft. Greift ab dem nächsten Sender/Film.",
+            color = Az.Muted, fontSize = 13.sp
+        )
+        var tunneling by remember { mutableStateOf(com.azeyn.player.playback.PlaybackSettings.tunneling(context)) }
+        var largeBuffer by remember { mutableStateOf(com.azeyn.player.playback.PlaybackSettings.largeBuffer(context)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ChoiceTile("Sync an", "Hardware-Sync", selected = tunneling, modifier = Modifier.width(160.dp)) {
+                tunneling = true; com.azeyn.player.playback.PlaybackSettings.setTunneling(context, true)
+            }
+            ChoiceTile("Sync aus", "Falls Bild ruckelt", selected = !tunneling, modifier = Modifier.width(160.dp)) {
+                tunneling = false; com.azeyn.player.playback.PlaybackSettings.setTunneling(context, false)
+            }
+            ChoiceTile("Puffer normal", "Schnelles Umschalten", selected = !largeBuffer, modifier = Modifier.width(170.dp)) {
+                largeBuffer = false; com.azeyn.player.playback.PlaybackSettings.setLargeBuffer(context, false)
+            }
+            ChoiceTile("Puffer groß", "Weniger Aussetzer", selected = largeBuffer, modifier = Modifier.width(170.dp)) {
+                largeBuffer = true; com.azeyn.player.playback.PlaybackSettings.setLargeBuffer(context, true)
+            }
+        }
+
         Section("Darstellung")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             com.azeyn.player.data.UiSize.entries.forEach { option ->

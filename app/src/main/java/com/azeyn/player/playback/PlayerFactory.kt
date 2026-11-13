@@ -1,0 +1,65 @@
+package com.azeyn.player.playback
+
+import android.content.Context
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import com.azeyn.player.data.AppLog
+
+/** Playback options from the settings. */
+object PlaybackSettings {
+    private const val PREFS = "azeyn_settings"
+
+    /** Hardware A/V sync (tunneling). Default: on for TV devices. */
+    fun tunneling(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean("tunneling", com.azeyn.player.ui.isTvDevice(context))
+
+    fun setTunneling(context: Context, on: Boolean) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("tunneling", on).apply()
+
+    /** Larger buffer: fewer stalls on 4K/weak connections, a little more delay when switching. */
+    fun largeBuffer(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("large_buffer", false)
+
+    fun setLargeBuffer(context: Context, on: Boolean) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("large_buffer", on).apply()
+}
+
+/**
+ * Builds the player for live TV and movies:
+ * - tunneling: the TV's video decoder and audio output share one clock, which
+ *   keeps sound in sync on 4K streams (ignored where the device can't do it);
+ * - decoder fallback: if the hardware decoder refuses a stream, the next one
+ *   is tried instead of failing;
+ * - buffer sized for live streams, optionally larger.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+object PlayerFactory {
+    fun create(context: Context, live: Boolean): ExoPlayer {
+        val app = context.applicationContext
+        val tunneling = PlaybackSettings.tunneling(app)
+        val large = PlaybackSettings.largeBuffer(app)
+
+        val trackSelector = DefaultTrackSelector(app).apply {
+            parameters = buildUponParameters().setTunnelingEnabled(tunneling).build()
+        }
+        val renderers = DefaultRenderersFactory(app).setEnableDecoderFallback(true)
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                /* minBufferMs = */ if (large) 30_000 else 15_000,
+                /* maxBufferMs = */ if (large) 60_000 else 40_000,
+                /* bufferForPlaybackMs = */ if (live) 1_500 else 2_500,
+                /* bufferForPlaybackAfterRebufferMs = */ if (large) 6_000 else 4_000
+            )
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+
+        AppLog.i(if (live) "LivePlayer" else "VodPlayer", "Player: Tunneling=$tunneling, großer Puffer=$large")
+        return ExoPlayer.Builder(app, renderers)
+            .setTrackSelector(trackSelector)
+            .setLoadControl(loadControl)
+            .build()
+    }
+}
