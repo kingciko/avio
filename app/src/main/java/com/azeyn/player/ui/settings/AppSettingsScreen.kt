@@ -133,6 +133,19 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             Text("Bildcache leeren", color = Color.White, modifier = Modifier.weight(1f))
         }
 
+        Section("Start")
+        var intro by remember { mutableStateOf(CatalogSettings.introEnabled(context)) }
+        FocusRow(onClick = {
+            intro = !intro
+            CatalogSettings.setIntroEnabled(context, intro)
+        }, selected = intro) {
+            Column(Modifier.weight(1f)) {
+                Text("Startvideo abspielen", color = Color.White)
+                Text("Kurzes AZEYN-Intro beim Öffnen der App", color = Az.Muted, fontSize = 12.sp)
+            }
+            Text(if (intro) "An" else "Aus", color = if (intro) Az.Cyan else Az.Muted, fontWeight = FontWeight.SemiBold)
+        }
+
         Section("Über AZEYN Player")
         androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(com.azeyn.player.R.drawable.brand_header), "AZEYN Player – One Player. All Entertainment.",

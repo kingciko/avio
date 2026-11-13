@@ -37,4 +37,10 @@ object CatalogSettings {
         catalogDir(context).deleteRecursively()
         Catalogs.clear()
     }
+
+    fun introEnabled(context: Context): Boolean =
+        context.getSharedPreferences("azeyn_settings", Context.MODE_PRIVATE).getBoolean("intro_enabled", true)
+
+    fun setIntroEnabled(context: Context, enabled: Boolean) =
+        context.getSharedPreferences("azeyn_settings", Context.MODE_PRIVATE).edit().putBoolean("intro_enabled", enabled).apply()
 }

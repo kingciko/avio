@@ -79,7 +79,23 @@ class MainActivity : ComponentActivity() {
             android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
             android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         )
-        setContent { AzeynApp() }
+        setContent {
+            // Intro once per app start (not again after rotation), if enabled.
+            var showIntro by androidx.compose.runtime.saveable.rememberSaveable {
+                mutableStateOf(com.azeyn.player.data.CatalogSettings.introEnabled(this))
+            }
+            Box(Modifier.fillMaxSize().background(Color(0xFF101826))) {
+                if (showIntro) com.azeyn.player.ui.IntroScreen(onFinished = { showIntro = false })
+                else AzeynApp()
+            }
+        }
+        // Lists load while the intro plays.
+        val app = applicationContext
+        com.azeyn.player.data.Catalogs.scope.launch {
+            runCatching { PlaylistRepository(app).all().firstOrNull() }.getOrNull()?.let {
+                com.azeyn.player.data.Catalogs.preload(app, it)
+            }
+        }
     }
 }
 
