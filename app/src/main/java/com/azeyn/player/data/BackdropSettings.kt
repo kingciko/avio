@@ -5,6 +5,7 @@ import org.json.JSONArray
 
 /** What the app shows behind its pages. */
 enum class BackdropMode(val label: String, val description: String) {
+    AZEYN("AZEYN Standard", "Ruhige blaue Wellen mit sanftem Lichteinfall"),
     AURORA("Aurora", "Animierte Farbverläufe in Blautönen, die langsam wechseln"),
     POSTERS("Filme & Serien", "Wechselnde Poster aus deiner Playlist"),
     CUSTOM("Eigene Bilder", "Bilder vom Gerät oder per Link"),
@@ -28,7 +29,7 @@ object BackdropSettings {
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun mode(context: Context): BackdropMode =
-        runCatching { BackdropMode.valueOf(prefs(context).getString(KEY_MODE, null) ?: "") }.getOrDefault(BackdropMode.AURORA)
+        runCatching { BackdropMode.valueOf(prefs(context).getString(KEY_MODE, null) ?: "") }.getOrDefault(BackdropMode.AZEYN)
 
     fun setMode(context: Context, mode: BackdropMode) = prefs(context).edit().putString(KEY_MODE, mode.name).apply()
 

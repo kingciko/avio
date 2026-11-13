@@ -1,72 +1,114 @@
 package com.azeyn.player.ui.home
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.azeyn.player.data.DurationStore
+import com.azeyn.player.data.FavoriteItem
 import com.azeyn.player.data.FavoritesRepository
+import com.azeyn.player.data.Fixture
+import com.azeyn.player.data.LiveCatalog
+import com.azeyn.player.data.LiveChannel
+import com.azeyn.player.data.NowNext
 import com.azeyn.player.data.PlaybackHistoryItem
 import com.azeyn.player.data.PlaybackHistoryRepository
 import com.azeyn.player.data.PlaylistConfig
 import com.azeyn.player.data.PlaylistRepository
+import com.azeyn.player.data.RecentChannels
+import com.azeyn.player.data.SportsRepository
 import com.azeyn.player.data.VodCatalog
 import com.azeyn.player.data.VodItem
 import com.azeyn.player.data.VodKind
+import com.azeyn.player.data.VodMeta
 import com.azeyn.player.ui.Az
-import com.azeyn.player.data.Fixture
-import com.azeyn.player.data.LiveCatalog
-import com.azeyn.player.data.LiveChannel
-import com.azeyn.player.data.SportsRepository
-import com.azeyn.player.data.RecentChannel
-import com.azeyn.player.data.RecentChannels
+import com.azeyn.player.ui.AzIcons
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.NetImage
+import com.azeyn.player.ui.glass
 import com.azeyn.player.ui.live.LivePlayerScreen
+import com.azeyn.player.ui.player.PlayerEntry
 import com.azeyn.player.ui.player.VodPlayerScreen
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.launch
-import com.azeyn.player.ui.vod.PosterCard
 
 private const val ROW_LENGTH = 20
+private const val HERO_COUNT = 6
+
+private class HeroItem(val item: VodItem, val meta: VodMeta? = null, val streamUrl: String? = null)
+
+/** A history or favorite entry with the poster found in the catalog. */
+private class ShelfEntry(
+    val title: String,
+    val subtitle: String?,
+    val url: String,
+    val playlistId: String,
+    val favoriteKey: String,
+    val posterUrl: String?,
+    val positionMs: Long,
+    val durationMs: Long
+)
 
 /**
- * Start page: continue watching, then the movies and series most recently
- * added by the provider. Without a playlist it points to adding one.
+ * Start page: a large rotating feature of new movies, then rows for
+ * continue watching, live channels, sport, favorites and new titles.
  */
 @Composable
 fun HomeScreen(
@@ -77,33 +119,70 @@ fun HomeScreen(
     openFullscreen: ((@Composable () -> Unit)?) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var playlist by remember { mutableStateOf<PlaylistConfig?>(null) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var playlistsLoaded by remember { mutableStateOf(false) }
-    var recent by remember { mutableStateOf<List<PlaybackHistoryItem>>(emptyList()) }
+    var heroes by remember { mutableStateOf<List<HeroItem>>(emptyList()) }
+    var continueShelf by remember { mutableStateOf<List<ShelfEntry>>(emptyList()) }
+    var favoriteShelf by remember { mutableStateOf<List<ShelfEntry>>(emptyList()) }
     var newMovies by remember { mutableStateOf<List<VodItem>?>(null) }
     var newSeries by remember { mutableStateOf<List<VodItem>?>(null) }
     var fixtures by remember { mutableStateOf<List<Fixture>>(emptyList()) }
     var pickedFixture by remember { mutableStateOf<Fixture?>(null) }
-    var recentChannels by remember { mutableStateOf<List<RecentChannel>>(emptyList()) }
+    var liveNow by remember { mutableStateOf<List<LiveChannel>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         playlist = runCatching { repository.all().firstOrNull() }.getOrNull()
         playlistsLoaded = true
-        recent = runCatching {
-            PlaybackHistoryRepository(context.applicationContext).all().filter { it.positionMs > 0L }.take(ROW_LENGTH)
-        }.getOrDefault(emptyList())
     }
     val source = playlist
     LaunchedEffect(source?.id) {
         if (source == null) return@LaunchedEffect
-        newMovies = runCatching { VodCatalog(context, source, VodKind.MOVIES).newest(ROW_LENGTH) }.getOrDefault(emptyList())
-        newSeries = runCatching { VodCatalog(context, source, VodKind.SERIES).newest(ROW_LENGTH) }.getOrDefault(emptyList())
+        val movies = VodCatalog(context, source, VodKind.MOVIES)
+        val series = VodCatalog(context, source, VodKind.SERIES)
+        val newestMovies = runCatching { movies.newest(ROW_LENGTH) }.getOrDefault(emptyList())
+        newMovies = newestMovies
+        newSeries = runCatching { series.newest(ROW_LENGTH) }.getOrDefault(emptyList())
+
+        // Posters for history and favorites, found by title.
+        val posters = HashMap<String, String>()
+        runCatching { (movies.items(null) + series.items(null)) }.getOrDefault(emptyList()).forEach { item ->
+            item.posterUrl?.let { posters.putIfAbsent(normalize(item.name), it) }
+        }
+        val history = runCatching { PlaybackHistoryRepository(context.applicationContext).all() }.getOrDefault(emptyList())
+        continueShelf = history.filter { it.positionMs > 0L }.take(ROW_LENGTH).map { entry ->
+            val playlistId = entry.playlistId ?: source.id
+            ShelfEntry(
+                entry.title, entry.subtitle, entry.url, playlistId,
+                FavoritesRepository.key(playlistId, entry.url),
+                posters[normalize(entry.title)], entry.positionMs, DurationStore.get(context, entry.url)
+            )
+        }
+        val favorites = runCatching { FavoritesRepository(context.applicationContext).all() }.getOrDefault(emptyList())
+        favoriteShelf = favorites.filter { it.subtitle != "Live TV" }.take(ROW_LENGTH).map { fav: FavoriteItem ->
+            ShelfEntry(
+                fav.title, fav.subtitle, fav.streamUrl, fav.playlistId, fav.key,
+                posters[normalize(fav.title)], 0L, DurationStore.get(context, fav.streamUrl)
+            )
+        }
+
+        // Feature: newest movies, details loaded one by one.
+        val picks = newestMovies.take(HERO_COUNT)
+        heroes = picks.map { HeroItem(it) }
+        picks.forEachIndexed { i, item ->
+            runCatching { movies.movieDetails(item) }.onSuccess { (meta, url) ->
+                heroes = heroes.toMutableList().also { list -> if (i < list.size) list[i] = HeroItem(item, meta, url) }
+            }
+        }
+    }
+    LaunchedEffect(source?.id) {
+        if (source == null) return@LaunchedEffect
+        val recent = RecentChannels.limit(RecentChannels.all(context, source.id))
+        if (recent.isEmpty()) return@LaunchedEffect
+        val all = runCatching { LiveCatalog(context, source).channels(null) }.getOrDefault(emptyList()).associateBy { it.key }
+        liveNow = recent.mapNotNull { all[it.key] }
     }
     LaunchedEffect(Unit) { fixtures = runCatching { SportsRepository.today() }.getOrDefault(emptyList()) }
-    LaunchedEffect(source?.id) {
-        if (source != null) recentChannels = RecentChannels.limit(RecentChannels.all(context, source.id))
-    }
 
     if (!playlistsLoaded) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Az.Cyan) }
@@ -111,91 +190,123 @@ fun HomeScreen(
     }
     if (source == null) {
         Column(
-            Modifier.fillMaxSize().padding(32.dp),
+            Modifier.fillMaxSize().padding(40.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.Start
         ) {
-            Text("Willkommen bei AZEYN", color = Az.Cyan, fontSize = 13.sp, letterSpacing = 2.sp)
-            Text("Alles an einem Ort.", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("WILLKOMMEN BEI AZEYN", color = Az.Cyan, fontSize = 13.sp, letterSpacing = 2.sp)
+            Text("Alles an einem Ort.", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
             Text("Live TV, Filme und Serien – mit deiner eigenen Playlist.", color = Az.Muted)
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(22.dp))
             HomeButton("Playlist hinzufügen", onClick = onAddPlaylist)
         }
         return
     }
 
     val liveCatalog = remember(source.id) { LiveCatalog(context, source) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 16.dp)) {
-        if (recentChannels.isNotEmpty()) {
-            item { SectionTitle("Zuletzt gesehene Sender") }
+    val movieCatalog = remember(source.id) { VodCatalog(context, source, VodKind.MOVIES) }
+
+    fun playShelf(entry: ShelfEntry) {
+        openFullscreen {
+            VodPlayerScreen(
+                queue = listOf(PlayerEntry(entry.title, entry.subtitle, entry.url, entry.favoriteKey, meta = entry.subtitle)),
+                startIndex = 0,
+                playlistId = entry.playlistId,
+                onClose = { openFullscreen(null) }
+            )
+        }
+    }
+
+    fun playLive(channel: LiveChannel, list: List<LiveChannel>) {
+        scope.launch {
+            val all = list.ifEmpty { runCatching { liveCatalog.channels(null) }.getOrDefault(emptyList()) }
+            val index = all.indexOfFirst { it.key == channel.key }.coerceAtLeast(0)
+            val groups = runCatching { liveCatalog.groups() }.getOrDefault(emptyList())
+            openFullscreen {
+                LivePlayerScreen(
+                    catalog = liveCatalog,
+                    groups = groups,
+                    initialChannels = all,
+                    initialIndex = index,
+                    initialGroupId = null,
+                    onClose = { openFullscreen(null) }
+                )
+            }
+        }
+    }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+        item { TopBar(source) }
+        if (heroes.isNotEmpty()) {
             item {
-                LazyRow(
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(recentChannels, key = { it.key }) { recent ->
-                        ChannelCard(recent) {
-                            scope.launch {
-                                val all = runCatching { liveCatalog.channels(null) }.getOrDefault(emptyList())
-                                val index = all.indexOfFirst { it.key == recent.key }
-                                if (index < 0) return@launch
-                                val groups = runCatching { liveCatalog.groups() }.getOrDefault(emptyList())
-                                openFullscreen {
-                                    LivePlayerScreen(
-                                        catalog = liveCatalog,
-                                        groups = groups,
-                                        initialChannels = all,
-                                        initialIndex = index,
-                                        initialGroupId = null,
-                                        onClose = { openFullscreen(null) }
+                Hero(
+                    heroes,
+                    onPlay = { hero ->
+                        val url = hero.streamUrl ?: return@Hero
+                        val info = listOfNotNull(hero.meta?.year, hero.meta?.genre).joinToString(" · ").ifBlank { null }
+                        openFullscreen {
+                            VodPlayerScreen(
+                                queue = listOf(
+                                    PlayerEntry(
+                                        hero.item.name, info, url,
+                                        FavoritesRepository.key(source.id, "movie:" + hero.item.key), meta = info
                                     )
-                                }
-                            }
+                                ),
+                                startIndex = 0,
+                                playlistId = source.id,
+                                onClose = { openFullscreen(null) }
+                            )
                         }
-                    }
+                    },
+                    onDetails = { onOpenMovie(it.item) }
+                )
+            }
+        }
+        if (continueShelf.isNotEmpty()) {
+            item { SectionHeader("Weiterschauen", continueShelf.size) }
+            item {
+                Shelf(continueShelf) { entry ->
+                    val remaining = if (entry.durationMs > 0) entry.durationMs - entry.positionMs else -1L
+                    PosterTile(
+                        title = entry.title,
+                        caption = if (remaining > 0) formatRemaining(remaining) else "Weiter bei " + formatClock(entry.positionMs),
+                        posterUrl = entry.posterUrl,
+                        progress = if (entry.durationMs > 0) entry.positionMs.toFloat() / entry.durationMs else null,
+                        onClick = { playShelf(entry) }
+                    )
                 }
             }
         }
-        if (recent.isNotEmpty()) {
-            item { SectionTitle("Weiterschauen") }
+        if (liveNow.isNotEmpty()) {
+            item { SectionHeader("Live auf deinen Sendern", liveNow.size) }
             item {
-                LazyRow(
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(recent, key = { it.url }) { entry ->
-                        ContinueCard(entry) {
-                            val playlistId = entry.playlistId ?: source.id
-                            openFullscreen {
-                                VodPlayerScreen(
-                                    title = entry.title,
-                                    subtitle = entry.subtitle,
-                                    streamUrl = entry.url,
-                                    playlistId = playlistId,
-                                    favoriteKey = FavoritesRepository.key(playlistId, entry.url),
-                                    onClose = { openFullscreen(null) }
-                                )
-                            }
-                        }
+                LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items(liveNow, key = { it.key }) { channel ->
+                        LiveTile(liveCatalog, channel) { playLive(channel, emptyList()) }
                     }
                 }
             }
         }
         if (fixtures.isNotEmpty()) {
-            item { SectionTitle("Sport heute") }
+            item { SectionHeader("Sport heute", fixtures.size) }
             item {
-                LazyRow(
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(fixtures.take(30), key = { it.sport + it.id }) { fixture ->
                         FixtureCard(fixture) { pickedFixture = fixture }
                     }
                 }
             }
         }
-        item { PosterRow("Neu hinzugefügte Filme", newMovies, onOpenMovie) }
-        item { PosterRow("Neu hinzugefügte Serien", newSeries, onOpenSeries) }
+        if (favoriteShelf.isNotEmpty()) {
+            item { SectionHeader("Favoriten: Filme & Serien", favoriteShelf.size) }
+            item {
+                Shelf(favoriteShelf) { entry ->
+                    PosterTile(entry.title, entry.subtitle, entry.posterUrl, null) { playShelf(entry) }
+                }
+            }
+        }
+        item { NewRow("Neue Filme", newMovies, onOpenMovie) }
+        item { NewRow("Neue Serien", newSeries, onOpenSeries) }
     }
 
     pickedFixture?.let { fixture ->
@@ -203,41 +314,328 @@ fun HomeScreen(
             catalog = liveCatalog,
             fixture = fixture,
             onDismiss = { pickedFixture = null },
-            onPlay = { catalog, list, index ->
+            onPlay = { _, list, index ->
                 pickedFixture = null
-                openFullscreen {
-                    LivePlayerScreen(
-                        catalog = catalog,
-                        groups = emptyList(),
-                        initialChannels = list,
-                        initialIndex = index,
-                        initialGroupId = null,
-                        onClose = { openFullscreen(null) }
-                    )
-                }
+                playLive(list[index], list)
             }
         )
     }
 }
 
 @Composable
-private fun ChannelCard(channel: RecentChannel, onClick: () -> Unit) {
+private fun TopBar(source: PlaylistConfig) {
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(20_000)
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(start = 28.dp, end = 32.dp, top = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            Modifier.glass(RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(AzIcons.Playlist, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(source.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(
+                    if (source.kind == "XTREAM") "Xtream Codes · Live, Filme, Serien" else "M3U-Playlist",
+                    color = Az.Muted, fontSize = 11.sp, maxLines = 1
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)),
+            color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+/** Feature area: picture on the right fading into the background, text on the left. */
+@Composable
+private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (HeroItem) -> Unit) {
+    var page by remember { mutableIntStateOf(0) }
+    var focusedInside by remember { mutableStateOf(false) }
+    LaunchedEffect(items.size, focusedInside, page) {
+        if (focusedInside || items.size < 2) return@LaunchedEffect
+        delay(9_000)
+        page = (page + 1) % items.size
+    }
+    val current = items[page.coerceIn(0, items.size - 1)]
+    Box(
+        Modifier.fillMaxWidth().height(400.dp)
+            .onFocusChanged { focusedInside = it.hasFocus }
+    ) {
+        Crossfade(current, animationSpec = tween(900), label = "hero", modifier = Modifier.align(Alignment.TopEnd)) { hero ->
+            NetImage(
+                hero.meta?.backdropUrl ?: hero.item.posterUrl,
+                Modifier.fillMaxWidth(0.68f).fillMaxHeight()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            Brush.horizontalGradient(0f to Color.Transparent, 0.45f to Color.Black),
+                            blendMode = BlendMode.DstIn
+                        )
+                        drawRect(
+                            Brush.verticalGradient(0.55f to Color.Black, 1f to Color.Transparent),
+                            blendMode = BlendMode.DstIn
+                        )
+                    },
+                contentScale = ContentScale.Crop
+            )
+        }
+        Column(
+            Modifier.align(Alignment.CenterStart).padding(start = 40.dp, top = 30.dp).widthIn(max = 560.dp)
+        ) {
+            Text(
+                "FILM  ·  NEU", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                current.item.name, color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Bold,
+                lineHeight = 46.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (current.meta?.rating ?: current.item.rating)?.takeIf { it.isNotBlank() && it != "0" }?.let { Chip("★ $it", accent = true) }
+                current.meta?.genre?.takeIf { it.isNotBlank() }?.let { Chip(it.split(',').first().trim()) }
+                current.meta?.year?.takeIf { it.isNotBlank() }?.let { Chip(it) }
+                current.meta?.duration?.takeIf { it.isNotBlank() }?.let { Chip(it) }
+            }
+            current.meta?.plot?.takeIf { it.isNotBlank() }?.let {
+                Spacer(Modifier.height(12.dp))
+                Text(it, color = Color.White.copy(alpha = 0.82f), fontSize = 14.sp, lineHeight = 20.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (current.streamUrl != null) PillButton("Abspielen", AzIcons.Play, primary = true) { onPlay(current) }
+                PillButton("Details", AzIcons.Info, primary = current.streamUrl == null) { onDetails(current) }
+            }
+        }
+        if (items.size > 1) {
+            Row(
+                Modifier.align(Alignment.BottomEnd).padding(end = 40.dp, bottom = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.indices.forEach { i ->
+                    Box(
+                        Modifier.height(6.dp).width(if (i == page) 22.dp else 6.dp).clip(CircleShape)
+                            .background(Color.White.copy(alpha = if (i == page) 0.9f else 0.35f))
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Chip(text: String, accent: Boolean = false) {
+    Text(
+        text, color = if (accent) Color(0xFFFFD27A) else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.glass(RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp)
+    )
+}
+
+@Composable
+private fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, primary: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Column(
+    val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "pill")
+    val shape = RoundedCornerShape(12.dp)
+    Row(
         Modifier
-            .width(150.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (focused) Az.Elevated else Az.Surface)
-            .border(if (focused) 3.dp else 0.dp, if (focused) Az.Cyan else Color.Transparent, RoundedCornerShape(14.dp))
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .shadow(if (focused) 12.dp else 0.dp, shape)
+            .then(
+                when {
+                    focused -> Modifier.clip(shape).background(Color.White)
+                    primary -> Modifier.clip(shape).background(Brush.horizontalGradient(listOf(Az.Violet, Color(0xFF4F7BD0))))
+                    else -> Modifier.glass(shape, strong = true)
+                }
+            )
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
-            .padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 18.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        NetImage(channel.logoUrl, Modifier.size(64.dp))
-        Text(channel.name, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val tint = if (focused) Color(0xFF0B1220) else Color.White
+        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
+}
+
+@Composable
+private fun SectionHeader(title: String, count: Int? = null) {
+    Row(
+        Modifier.padding(start = 40.dp, end = 32.dp, top = 22.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        if (count != null && count > 0) {
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "$count", color = Az.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.glass(RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 1.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun Shelf(entries: List<ShelfEntry>, tile: @Composable (ShelfEntry) -> Unit) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        items(entries, key = { it.url }) { tile(it) }
+    }
+}
+
+/** Card that grows a little and gets a white rim while focused. */
+@Composable
+private fun FocusTile(width: Dp, onClick: () -> Unit, content: @Composable (Boolean) -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "tile")
+    Column(
+        Modifier
+            .width(width)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+    ) { content(focused) }
+}
+
+@Composable
+private fun PosterTile(title: String, caption: String?, posterUrl: String?, progress: Float?, onClick: () -> Unit) {
+    FocusTile(150.dp, onClick) { focused ->
+        val shape = RoundedCornerShape(12.dp)
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+                .shadow(if (focused) 16.dp else 4.dp, shape)
+                .clip(shape)
+                .background(Az.Surface)
+                .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.08f), shape)
+        ) {
+            if (posterUrl != null) {
+                NetImage(posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Box(
+                    Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2A4A80), Color(0xFF0E1A30)))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(12.dp))
+                }
+            }
+            progress?.let { p ->
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.25f)))
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(p.coerceIn(0f, 1f)).height(4.dp).background(Az.Cyan))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        caption?.let { Text(it, color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+@Composable
+private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> Unit) {
+    val info by produceState<NowNext?>(null, channel.key) { value = runCatching { catalog.nowNext(channel) }.getOrNull() }
+    FocusTile(300.dp, onClick) { focused ->
+        val shape = RoundedCornerShape(14.dp)
+        Column(
+            Modifier.fillMaxWidth()
+                .shadow(if (focused) 14.dp else 0.dp, shape)
+                .then(
+                    if (focused) Modifier.clip(shape).background(Color(0xE61C2840)).border(2.dp, Color.White, shape)
+                    else Modifier.glass(shape)
+                )
+                .padding(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF3A63B8), Color(0xFF1A2C66)))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (channel.logoUrl.isNullOrBlank()) {
+                        Text(initials(channel.name), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    } else {
+                        NetImage(channel.logoUrl, Modifier.fillMaxSize().padding(4.dp))
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(channel.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(info?.now?.title ?: "Live", color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            val now = info?.now
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFE5484D)))
+                Spacer(Modifier.width(5.dp))
+                Text("LIVE", color = Color(0xFFE5484D), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(8.dp))
+                val fraction = if (now != null) {
+                    ((System.currentTimeMillis() - now.startMs).toFloat() / (now.endMs - now.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                } else 0f
+                Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f))) {
+                    Box(Modifier.fillMaxWidth(fraction).height(3.dp).background(Color(0xFFE5484D)))
+                }
+                if (now != null) {
+                    Spacer(Modifier.width(8.dp))
+                    val f = SimpleDateFormat("HH:mm", Locale.getDefault())
+                    Text("${f.format(Date(now.startMs))} – ${f.format(Date(now.endMs))}", color = Az.Muted, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewRow(title: String, items: List<VodItem>?, onOpen: (VodItem) -> Unit) {
+    if (items != null && items.isEmpty()) return
+    SectionHeader(title, items?.size)
+    if (items == null) {
+        Box(Modifier.fillMaxWidth().height(60.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = Az.Cyan, strokeWidth = 2.dp)
+        }
+        return
+    }
+    LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        items(items, key = { it.key }) { item ->
+            PosterTile(item.name, item.rating?.takeIf { it.isNotBlank() && it != "0" }?.let { "★ $it" }, item.posterUrl, null) { onOpen(item) }
+        }
+    }
+}
+
+private fun normalize(value: String): String =
+    value.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9äöüß]+"), " ").trim()
+
+private fun initials(name: String): String =
+    name.split(' ', '-', '_').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase(Locale.ROOT) }
+
+private fun formatRemaining(ms: Long): String {
+    val minutes = (ms / 60_000L).coerceAtLeast(1L)
+    val h = minutes / 60
+    val m = minutes % 60
+    return if (h > 0) "Noch $h Std $m Min" else "Noch $m Min"
+}
+
+private fun formatClock(ms: Long): String {
+    val total = ms / 1000
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val s = total % 60
+    return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s) else String.format(Locale.ROOT, "%02d:%02d", m, s)
 }
 
 @Composable
@@ -247,8 +645,7 @@ private fun FixtureCard(fixture: Fixture, onClick: () -> Unit) {
         Modifier
             .width(250.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (focused) Az.Elevated else Az.Surface)
-            .border(if (focused) 3.dp else 0.dp, if (focused) Az.Cyan else Color.Transparent, RoundedCornerShape(14.dp))
+            .then(if (focused) Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xE61C2840)).border(2.dp, Color.White, RoundedCornerShape(14.dp)) else Modifier.glass(RoundedCornerShape(14.dp)))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(14.dp),
@@ -284,7 +681,7 @@ private fun ChannelPicker(
     }
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(460.dp).background(Az.Bg, RoundedCornerShape(18.dp)).padding(16.dp),
+            Modifier.width(460.dp).background(Az.ElevatedSolid, RoundedCornerShape(18.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(fixture.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -314,57 +711,6 @@ private fun ChannelPicker(
 }
 
 @Composable
-private fun PosterRow(title: String, items: List<VodItem>?, onOpen: (VodItem) -> Unit) {
-    if (items != null && items.isEmpty()) return
-    SectionTitle(title)
-    if (items == null) {
-        Box(Modifier.fillMaxWidth().height(60.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = Az.Cyan, strokeWidth = 2.dp)
-        }
-        return
-    }
-    LazyRow(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        items(items, key = { it.key }) { item ->
-            Box(Modifier.width(130.dp)) {
-                PosterCard(item.name, item.posterUrl, item.rating?.let { "★ $it" }) { onOpen(item) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ContinueCard(entry: PlaybackHistoryItem, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Column(
-        Modifier
-            .width(240.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (focused) Az.Elevated else Az.Surface)
-            .border(if (focused) 3.dp else 0.dp, if (focused) Az.Cyan else Color.Transparent, RoundedCornerShape(14.dp))
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        entry.subtitle?.let { Text(it, color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        Text("${entry.positionMs / 60000L} Min. gesehen", color = Az.Muted, fontSize = 12.sp)
-        Text("▶ Fortsetzen", color = Az.Cyan, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 10.dp)
-    )
-}
-
-@Composable
 private fun HomeButton(label: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Text(
@@ -373,7 +719,7 @@ private fun HomeButton(label: String, onClick: () -> Unit) {
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(if (focused) Az.Cyan else Az.Violet)
+            .background(if (focused) Color.White else Az.Violet)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 12.dp)

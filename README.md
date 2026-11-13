@@ -7,7 +7,7 @@ Native Android player for Android TV, Google TV, Fire TV, phones and tablets. Th
 - One shared profile; no user-profile switching.
 - Playlist formats: Xtream Codes and M3U URL, with optional XMLTV EPG URL.
 - Monthly, Annual and Lifetime licenses are planned for purchase and management on the AZEYN website only; no in-app purchases.
-- Premium dark palette: #080B14, #111827, cyan #00D4FF and violet #7A00FF.
+- Dark blue palette with frosted-glass surfaces and a dynamic background.
 
 ## Technology
 Kotlin, Jetpack Compose, Android Media3/ExoPlayer, OkHttp, DataStore Preferences and Android Keystore AES-GCM.

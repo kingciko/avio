@@ -10,6 +10,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.azeyn.player.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,7 +45,7 @@ import kotlin.math.sin
 
 /** Shared by every copy of the background (page and frosted menu), so they always match. */
 class BackdropState {
-    var mode by mutableStateOf(BackdropMode.AURORA)
+    var mode by mutableStateOf(BackdropMode.AZEYN)
     var intervalMs by mutableStateOf(60_000L)
     var images by mutableStateOf<List<String>>(emptyList())
     var index by mutableIntStateOf(0)
@@ -102,6 +105,19 @@ fun BackdropLayer(state: BackdropState, modifier: Modifier = Modifier, blur: Dp 
         val images = state.images
         when {
             state.mode == BackdropMode.PLAIN -> Unit
+            state.mode == BackdropMode.AZEYN -> {
+                val transition = rememberInfiniteTransition(label = "drift")
+                val drift by transition.animateFloat(
+                    1.0f, 1.06f,
+                    infiniteRepeatable(tween(60_000, easing = LinearEasing), RepeatMode.Reverse),
+                    label = "drift"
+                )
+                Image(
+                    painterResource(R.drawable.bg_azeyn), null,
+                    contentScale = ContentScale.Crop,
+                    modifier = layer.graphicsLayer { scaleX = drift; scaleY = drift }
+                )
+            }
             state.mode == BackdropMode.AURORA || images.isEmpty() -> Aurora(state.index, layer)
             else -> {
                 val transition = rememberInfiniteTransition(label = "kenburns")
@@ -126,6 +142,7 @@ fun BackdropLayer(state: BackdropState, modifier: Modifier = Modifier, blur: Dp 
                 }
             }
         }
+        if (state.mode == BackdropMode.AZEYN) return@Box
         // Blue colour wash.
         Box(
             Modifier.fillMaxSize().background(

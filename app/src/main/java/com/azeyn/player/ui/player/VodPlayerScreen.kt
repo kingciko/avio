@@ -344,6 +344,10 @@ fun VodPlayerScreen(
         focus(Area.BUTTONS)
     }
 
+    LaunchedEffect(entry.streamUrl, duration > 0L) {
+        if (duration > 0L) com.azeyn.player.data.DurationStore.put(context, entry.streamUrl, duration)
+    }
+
     // End of a title: next episode, or stay with the controls open.
     LaunchedEffect(endedTick) {
         if (endedTick == 0) return@LaunchedEffect

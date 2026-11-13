@@ -59,6 +59,7 @@ import com.azeyn.player.data.VodMeta
 import com.azeyn.player.data.VodSeason
 import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
+import com.azeyn.player.ui.glass
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.player.VodPlayerScreen
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -163,7 +164,8 @@ fun VodScreen(
     val scope = rememberCoroutineScope()
     Row(Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.width(250.dp).fillMaxHeight().padding(horizontal = 6.dp, vertical = 8.dp),
+            modifier = Modifier.width(250.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp)
+                .glass(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             items(allGroups) { group ->

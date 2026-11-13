@@ -1,6 +1,9 @@
 package com.azeyn.player.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -62,16 +65,20 @@ fun FocusRow(
     content: @Composable RowScope.() -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val background = when {
-        focused -> Az.Violet
-        selected -> Az.Violet.copy(alpha = 0.25f)
-        else -> Color.Transparent
-    }
+    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(background)
+            .clip(shape)
+            .then(
+                when {
+                    focused -> Modifier.background(Brush.horizontalGradient(listOf(Az.Violet, Color(0xFF4F7BD0))))
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), shape)
+                    selected -> Modifier.background(Color.White.copy(alpha = 0.10f))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+                    else -> Modifier
+                }
+            )
             .onFocusChanged { state ->
                 val now = state.isFocused
                 if (now && !focused) onFocused?.invoke()
@@ -148,3 +155,21 @@ private fun Modifier.tvSearchKeys(focusManager: androidx.compose.ui.focus.FocusM
 fun searchKey(value: String): String = value.lowercase()
     .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
     .replace(Regex("[^a-z0-9]+"), " ").trim()
+
+/**
+ * Frosted glass surface: a soft white sheen, a light top edge and a hairline
+ * border, as used for panels, cards and the side menu.
+ */
+fun Modifier.glass(shape: Shape = RoundedCornerShape(18.dp), strong: Boolean = false): Modifier =
+    this.clip(shape)
+        .background(
+            Brush.verticalGradient(
+                if (strong) listOf(Color(0x33FFFFFF), Color(0x14FFFFFF))
+                else listOf(Color(0x1FFFFFFF), Color(0x0AFFFFFF))
+            )
+        )
+        .border(
+            1.dp,
+            Brush.verticalGradient(listOf(Color(0x47FFFFFF), Color(0x0FFFFFFF))),
+            shape
+        )

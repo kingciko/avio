@@ -25,6 +25,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -140,13 +141,18 @@ private fun AzeynApp() {
         val screenW = maxWidth
         val screenH = maxHeight
         com.azeyn.player.ui.BackdropLayer(backdrop, Modifier.fillMaxSize())
-        Row(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
             if (wide) {
                 val railShape = RoundedCornerShape(26.dp)
+                var railFocused by remember { mutableStateOf(false) }
+                val railWidth by androidx.compose.animation.core.animateDpAsState(
+                    if (railFocused) 224.dp else 68.dp, label = "rail"
+                )
                 Box(
-                    Modifier.padding(12.dp).width(204.dp).fillMaxHeight()
+                    Modifier.zIndex(1f).padding(12.dp).width(railWidth).fillMaxHeight()
                         .shadow(18.dp, railShape, ambientColor = Color.Black, spotColor = Color.Black)
                         .clip(railShape)
+                        .onFocusChanged { railFocused = it.hasFocus }
                 ) {
                     // Frosted glass: the same background again, blurred and lit from the top.
                     Box(
@@ -163,26 +169,26 @@ private fun AzeynApp() {
                     )
                 Column(
                     Modifier.fillMaxHeight()
-                        .padding(horizontal = 14.dp, vertical = 18.dp)
+                        .padding(horizontal = 10.dp, vertical = 18.dp)
                         // Nothing lies left of the menu: keep focus here instead of losing it off-screen.
                         .onPreviewKeyEvent { event ->
                             event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
                                 event.key == androidx.compose.ui.input.key.Key.DirectionLeft
                         }
                 ) {
-                    Brand()
-                    Spacer(Modifier.height(26.dp))
+                    Brand(compact = !railFocused)
+                    Spacer(Modifier.height(30.dp))
                     MainSections.forEach {
-                        NavItem(it, selected == it && !showAdd) { selected = it; showAdd = false; statusMessage = null }
+                        NavItem(navIcon(it), it, selected == it && !showAdd, railFocused) { selected = it; showAdd = false; statusMessage = null }
                     }
                     Spacer(Modifier.weight(1f))
-                    NavItem("Einstellungen", (selected == "Einstellungen" || selected == "Playlists") && !showAdd) {
+                    NavItem(com.azeyn.player.ui.AzIcons.Settings, "Einstellungen", (selected == "Einstellungen" || selected == "Playlists") && !showAdd, railFocused) {
                         selected = "Einstellungen"; showAdd = false; statusMessage = null
                     }
                 }
                 }
             }
-            Column(Modifier.weight(1f).fillMaxHeight()) {
+            Column(Modifier.fillMaxSize().padding(start = if (wide) 92.dp else 0.dp)) {
                 if (!wide) Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically) { Brand() }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
@@ -263,22 +269,44 @@ private fun AzeynApp() {
 
 private val MainSections = listOf("Home", "Live TV", "Filme", "Serien")
 
-@Composable private fun Brand() {
-    Row(verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.size(34.dp).background(Brush.linearGradient(listOf(Cyan,Violet)),RoundedCornerShape(11.dp)),contentAlignment=Alignment.Center){Text("▶",color=Color.White)}
-        Spacer(Modifier.width(10.dp))
-        Column { Text("AZEYN",color=Color.White,fontWeight=FontWeight.ExtraBold,letterSpacing=3.sp); Text("PLAYER",color=Muted,fontSize=9.sp,letterSpacing=2.sp) }
+@Composable private fun Brand(compact: Boolean = false) {
+    Row(Modifier.padding(start = 4.dp), verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).background(Brush.linearGradient(listOf(Cyan,Violet)),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Text("▶",color=Color.White)}
+        if (!compact) {
+            Spacer(Modifier.width(12.dp))
+            Column { Text("AZEYN",color=Color.White,fontWeight=FontWeight.ExtraBold,letterSpacing=3.sp, maxLines = 1); Text("PLAYER",color=Muted,fontSize=9.sp,letterSpacing=2.sp, maxLines = 1) }
+        }
     }
 }
-@Composable private fun NavItem(label:String,active:Boolean,onClick:()->Unit) {
+
+private fun navIcon(section: String) = when (section) {
+    "Live TV" -> com.azeyn.player.ui.AzIcons.LiveTv
+    "Filme" -> com.azeyn.player.ui.AzIcons.Movie
+    "Serien" -> com.azeyn.player.ui.AzIcons.Series
+    else -> com.azeyn.player.ui.AzIcons.Home
+}
+@Composable private fun NavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label:String, active:Boolean, expanded: Boolean, onClick:()->Unit) {
     var focused by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(vertical=2.dp)
-        .clip(RoundedCornerShape(12.dp))
-        .background(when { focused -> Violet.copy(alpha = 0.85f); active -> Color(0x26FFFFFF); else -> Color.Transparent })
+    val shape = RoundedCornerShape(14.dp)
+    Row(Modifier.fillMaxWidth().padding(vertical=3.dp).height(46.dp)
+        .clip(shape)
+        .then(when {
+            focused -> Modifier.background(Brush.horizontalGradient(listOf(Violet, Color(0xFF4F7BD0)))).border(1.dp, Color.White.copy(alpha = 0.4f), shape)
+            active -> Modifier.background(Color.White.copy(alpha = 0.14f)).border(1.dp, Color.White.copy(alpha = 0.18f), shape)
+            else -> Modifier
+        })
         .onFocusChanged{focused=it.isFocused}
         .clickable(onClick=onClick)
-        .padding(horizontal=14.dp, vertical=11.dp)) {
-        Text(label,color=if(focused || active) Color.White else Color(0xCCDDE6F5),fontWeight=if(active)FontWeight.Bold else FontWeight.Medium)
+        .padding(horizontal=13.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(icon, contentDescription = label,
+            tint = if (focused || active) Color.White else Color.White.copy(alpha = 0.65f),
+            modifier = Modifier.size(22.dp))
+        if (expanded) {
+            Spacer(Modifier.width(14.dp))
+            Text(label, color = if (focused || active) Color.White else Color(0xCCDDE6F5),
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+        }
     }
 }
 @Composable private fun AddPlaylistScreen(initial: PlaylistConfig? = null, onBack:()->Unit,onSave:(PlaylistConfig)->Unit) {

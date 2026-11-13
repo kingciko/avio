@@ -48,6 +48,7 @@ import com.azeyn.player.data.PlaybackHistoryRepository
 import com.azeyn.player.data.RefreshMode
 import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
+import com.azeyn.player.ui.glass
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -66,7 +67,8 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
     var message by remember { mutableStateOf<String?>(null) }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 720.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 760.dp)
+            .glass(RoundedCornerShape(22.dp)).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text("Einstellungen", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
