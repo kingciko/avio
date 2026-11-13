@@ -23,6 +23,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
@@ -131,12 +133,25 @@ private fun AzeynApp() {
     val wide = LocalConfiguration.current.screenWidthDp >= 800
 
     // Back: from a sub page to Home, on Home ask before leaving the app.
+    // Back walks out step by step: sub pages first (they handle Back
+    // themselves), then into the side menu, and from the menu it asks
+    // whether to close the app.
+    var railFocused by remember { mutableStateOf(false) }
+    val navFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val wideScreen = LocalConfiguration.current.screenWidthDp >= 800
     androidx.activity.compose.BackHandler(enabled = fullscreen == null) {
         when {
             showAdd -> { showAdd = false; editingPlaylist = null }
             selected == "Playlists" -> selected = "Einstellungen"
-            selected != "Home" -> selected = "Home"
+            wideScreen && !railFocused -> runCatching { navFocus.requestFocus() }
+            !wideScreen && selected != "Home" -> selected = "Home"
             else -> confirmExit = true
+        }
+    }
+    LaunchedEffect(statusMessage) {
+        if (statusMessage != null) {
+            kotlinx.coroutines.delay(3500)
+            statusMessage = null
         }
     }
 
@@ -182,7 +197,6 @@ private fun AzeynApp() {
         Box(Modifier.fillMaxSize()) {
             if (wide) {
                 val railShape = RoundedCornerShape(topEnd = 30.dp, bottomEnd = 30.dp)
-                var railFocused by remember { mutableStateOf(false) }
                 val railWidth by androidx.compose.animation.core.animateDpAsState(
                     if (railFocused) 224.dp else 68.dp, label = "rail"
                 )
@@ -222,16 +236,29 @@ private fun AzeynApp() {
                     Brand(compact = !railFocused)
                     Spacer(Modifier.height(30.dp))
                     MainSections.forEach {
-                        NavItem(navIcon(it), it, selected == it && !showAdd, railFocused) { selected = it; showAdd = false; statusMessage = null }
+                        NavItem(navIcon(it), it, selected == it && !showAdd, railFocused,
+                            if (selected == it) Modifier.focusRequester(navFocus) else Modifier
+                        ) { selected = it; showAdd = false; statusMessage = null }
                     }
                     Spacer(Modifier.weight(1f))
-                    NavItem(com.azeyn.player.ui.AzIcons.Settings, "Einstellungen", (selected == "Einstellungen" || selected == "Playlists") && !showAdd, railFocused) {
+                    NavItem(com.azeyn.player.ui.AzIcons.Settings, "Einstellungen", (selected == "Einstellungen" || selected == "Playlists") && !showAdd, railFocused,
+                        if (selected == "Einstellungen" || selected == "Playlists") Modifier.focusRequester(navFocus) else Modifier
+                    ) {
                         selected = "Einstellungen"; showAdd = false; statusMessage = null
                     }
                 }
                 }
             }
-            Column(Modifier.fillMaxSize().padding(start = if (wide) 80.dp else 0.dp)) {
+            Column(
+                Modifier.fillMaxSize().padding(start = if (wide) 80.dp else 0.dp)
+                    // Leaving the page towards the menu only works with Left (or Back).
+                    .focusProperties {
+                        onExit = {
+                            if (requestedFocusDirection != androidx.compose.ui.focus.FocusDirection.Left) cancelFocusChange()
+                        }
+                    }
+                    .focusGroup()
+            ) {
                 if (!wide) Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically) { Brand() }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
@@ -338,10 +365,10 @@ private fun navIcon(section: String) = when (section) {
     "Serien" -> com.azeyn.player.ui.AzIcons.Series
     else -> com.azeyn.player.ui.AzIcons.Home
 }
-@Composable private fun NavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label:String, active:Boolean, expanded: Boolean, onClick:()->Unit) {
+@Composable private fun NavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label:String, active:Boolean, expanded: Boolean, modifier: Modifier = Modifier, onClick:()->Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
-    Row(Modifier.fillMaxWidth().padding(vertical=3.dp).height(46.dp)
+    Row(modifier.fillMaxWidth().padding(vertical=3.dp).height(46.dp)
         .clip(shape)
         .then(when {
             focused -> Modifier.background(Brush.verticalGradient(listOf(Color(0xFF5A86D8), Violet)))

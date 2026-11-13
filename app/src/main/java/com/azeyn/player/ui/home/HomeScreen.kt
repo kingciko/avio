@@ -404,29 +404,35 @@ private fun TopBar(source: PlaylistConfig) {
             delay(20_000)
         }
     }
+    val context = LocalContext.current
+    val weather by produceState<com.azeyn.player.data.WeatherNow?>(null) {
+        while (true) {
+            value = com.azeyn.player.data.WeatherRepository.current(context) ?: value
+            delay(30L * 60_000L)
+        }
+    }
+    // Top right: weather, date and time.
     Row(
         Modifier.fillMaxWidth().padding(start = 28.dp, end = 32.dp, top = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            Modifier.glass(RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(AzIcons.Playlist, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text(source.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(
-                    if (source.kind == "XTREAM") "Xtream Codes · Live, Filme, Serien" else "M3U-Playlist",
-                    color = Az.Muted, fontSize = 11.sp, maxLines = 1
-                )
-            }
-        }
         Spacer(Modifier.weight(1f))
-        Text(
-            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)),
-            color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold
-        )
+        weather?.let { w ->
+            Text(w.symbol, fontSize = 18.sp)
+            Spacer(Modifier.width(6.dp))
+            Text("${kotlin.math.round(w.temperature).toInt()}°", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(16.dp))
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)),
+                color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                SimpleDateFormat("d. MMMM yyyy", Locale.GERMAN).format(Date(now)),
+                color = Az.Muted, fontSize = 11.sp
+            )
+        }
     }
 }
 

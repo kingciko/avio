@@ -119,6 +119,8 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             Text("Bildcache leeren", color = Color.White, modifier = Modifier.weight(1f))
         }
 
+        WeatherSection { message = it }
+
         Section("Darstellung")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             com.azeyn.player.data.UiSize.entries.forEach { option ->
@@ -272,6 +274,54 @@ private fun BackdropSection(onChanged: () -> Unit, onMessage: (String) -> Unit) 
                 )
                 Text("Entfernen", color = Az.Muted, fontSize = 12.sp)
             }
+        }
+    }
+}
+
+/** Town for the weather shown next to the clock on Home. */
+@Composable
+private fun WeatherSection(onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var place by remember { mutableStateOf(com.azeyn.player.data.WeatherRepository.place(context)) }
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<com.azeyn.player.data.WeatherPlace>>(emptyList()) }
+
+    Section("Wetter")
+    Text(
+        place?.let { "Standort: ${it.name} · Daten von Open-Meteo" } ?: "Kein Standort – das Wetter wird nicht angezeigt.",
+        color = Az.Muted, fontSize = 13.sp
+    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        com.azeyn.player.ui.TvTextField(
+            query, { query = it }, "Ort eingeben, z. B. Hamburg", Modifier.weight(1f),
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Text
+        )
+        com.azeyn.player.ui.TvPill("Suchen") {
+            if (query.isBlank()) return@TvPill
+            scope.launch {
+                results = runCatching { com.azeyn.player.data.WeatherRepository.search(query) }.getOrDefault(emptyList())
+                if (results.isEmpty()) onMessage("Kein Ort gefunden.")
+            }
+        }
+        if (place != null) {
+            com.azeyn.player.ui.TvPill("Aus") {
+                com.azeyn.player.data.WeatherRepository.setPlace(context, null)
+                place = null
+                results = emptyList()
+            }
+        }
+    }
+    results.forEach { found ->
+        FocusRow(onClick = {
+            com.azeyn.player.data.WeatherRepository.setPlace(context, found)
+            place = found
+            results = emptyList()
+            query = ""
+            onMessage("Wetter für ${found.name} eingestellt.")
+        }) {
+            Text(found.name, color = Color.White, modifier = Modifier.weight(1f))
+            Text("Übernehmen", color = Az.Cyan, fontSize = 13.sp)
         }
     }
 }
