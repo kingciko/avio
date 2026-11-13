@@ -1,0 +1,178 @@
+package com.azeyn.player.ui.search
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.azeyn.player.data.LiveCatalog
+import com.azeyn.player.data.LiveChannel
+import com.azeyn.player.data.PlaylistConfig
+import com.azeyn.player.data.PlaylistRepository
+import com.azeyn.player.data.VodCatalog
+import com.azeyn.player.data.VodItem
+import com.azeyn.player.data.VodKind
+import com.azeyn.player.ui.Az
+import com.azeyn.player.ui.FocusRow
+import com.azeyn.player.ui.NetImage
+import com.azeyn.player.ui.live.LivePlayerScreen
+import kotlinx.coroutines.delay
+
+private const val MAX_RESULTS = 25
+
+/** Search across live channels, movies and series of the active playlist. */
+@Composable
+fun SearchScreen(
+    repository: PlaylistRepository,
+    onOpenMovie: (VodItem) -> Unit,
+    onOpenSeries: (VodItem) -> Unit,
+    openFullscreen: ((@Composable () -> Unit)?) -> Unit
+) {
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    var playlist by remember { mutableStateOf<PlaylistConfig?>(null) }
+    var query by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var live by remember { mutableStateOf<List<LiveChannel>>(emptyList()) }
+    var movies by remember { mutableStateOf<List<VodItem>>(emptyList()) }
+    var series by remember { mutableStateOf<List<VodItem>>(emptyList()) }
+
+    LaunchedEffect(Unit) { playlist = runCatching { repository.all().firstOrNull() }.getOrNull() }
+    val source = playlist
+    val liveCatalog = remember(source?.id) { source?.let { LiveCatalog(context, it) } }
+    val movieCatalog = remember(source?.id) { source?.let { VodCatalog(context, it, VodKind.MOVIES) } }
+    val seriesCatalog = remember(source?.id) { source?.let { VodCatalog(context, it, VodKind.SERIES) } }
+
+    LaunchedEffect(query, source?.id) {
+        val q = normalize(query)
+        if (q.length < 2 || source == null) {
+            live = emptyList(); movies = emptyList(); series = emptyList()
+            return@LaunchedEffect
+        }
+        delay(350)
+        busy = true
+        live = runCatching { liveCatalog!!.channels(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
+            .getOrDefault(emptyList())
+        movies = runCatching { movieCatalog!!.items(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
+            .getOrDefault(emptyList())
+        series = runCatching { seriesCatalog!!.items(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
+            .getOrDefault(emptyList())
+        busy = false
+    }
+
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("Sender, Filme, Serien suchen") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focusManager.moveFocus(FocusDirection.Down) }),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Az.Cyan,
+                unfocusedBorderColor = Az.Elevated,
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedLabelColor = Az.Cyan,
+                unfocusedLabelColor = Az.Muted
+            ),
+            // On a TV remote, up/down leave the field instead of moving the cursor.
+            modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                    Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                    else -> false
+                }
+            }
+        )
+        Spacer(Modifier.size(12.dp))
+        when {
+            source == null -> Text("Füge zuerst unter Playlists eine Quelle hinzu.", color = Az.Muted)
+            busy && live.isEmpty() && movies.isEmpty() && series.isEmpty() ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Az.Cyan) }
+            normalize(query).length < 2 -> Text("Mindestens 2 Zeichen eingeben.", color = Az.Muted)
+            live.isEmpty() && movies.isEmpty() && series.isEmpty() -> Text("Keine Treffer.", color = Az.Muted)
+            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (live.isNotEmpty()) {
+                    item { Header("Live TV") }
+                    items(live, key = { "l" + it.key }) { channel ->
+                        ResultRow(channel.name, channel.logoUrl) {
+                            val catalog = liveCatalog ?: return@ResultRow
+                            openFullscreen {
+                                LivePlayerScreen(
+                                    catalog = catalog,
+                                    groups = emptyList(),
+                                    initialChannels = listOf(channel),
+                                    initialIndex = 0,
+                                    initialGroupId = null,
+                                    onClose = { openFullscreen(null) }
+                                )
+                            }
+                        }
+                    }
+                }
+                if (movies.isNotEmpty()) {
+                    item { Header("Filme") }
+                    items(movies, key = { "m" + it.key }) { movie -> ResultRow(movie.name, movie.posterUrl) { onOpenMovie(movie) } }
+                }
+                if (series.isNotEmpty()) {
+                    item { Header("Serien") }
+                    items(series, key = { "s" + it.key }) { show -> ResultRow(show.name, show.posterUrl) { onOpenSeries(show) } }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header(text: String) {
+    Text(text.uppercase(), color = Az.Cyan, fontSize = 12.sp, letterSpacing = 2.sp,
+        modifier = Modifier.padding(start = 8.dp, top = 14.dp, bottom = 4.dp))
+}
+
+@Composable
+private fun ResultRow(title: String, imageUrl: String?, onClick: () -> Unit) {
+    FocusRow(onClick = onClick) {
+        NetImage(imageUrl, Modifier.size(40.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    }
+}
+
+private fun normalize(value: String): String = value.lowercase()
+    .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+    .replace(Regex("[^a-z0-9]+"), " ").trim()

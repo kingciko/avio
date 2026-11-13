@@ -1,0 +1,257 @@
+package com.azeyn.player.data
+
+import android.content.Context
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+data class LiveGroup(val id: String, val name: String)
+
+data class LiveChannel(
+    val key: String,
+    val name: String,
+    val logoUrl: String?,
+    val groupId: String?,
+    val streamUrl: String,
+    val xtreamStreamId: Long?
+)
+
+data class EpgProgram(val title: String, val startMs: Long, val endMs: Long)
+
+/** What is on now, what comes next, and the programmes after that. */
+data class NowNext(val now: EpgProgram?, val next: EpgProgram?, val later: List<EpgProgram> = emptyList())
+
+/**
+ * Live TV data of one playlist: groups, channels and (for Xtream) what is on now.
+ *
+ * Xtream channel lists are saved on the device and reused for [MAX_AGE_MS]; the
+ * saved file holds stream ids only, never credentials. M3U playlists are loaded
+ * once per app start.
+ */
+class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
+    private val appContext = context.applicationContext
+    private val isXtream = playlist.kind == "XTREAM"
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(20, TimeUnit.SECONDS)
+        .build()
+    private val mutex = Mutex()
+    private var groups: List<LiveGroup> = emptyList()
+    private var channels: List<LiveChannel>? = null
+    private val epgCache = HashMap<String, Pair<Long, NowNext>>()
+
+    val hasEpg: Boolean get() = isXtream
+
+    suspend fun groups(): List<LiveGroup> {
+        ensureLoaded()
+        return groups
+    }
+
+    /** Channels of a group, or all channels when [groupId] is null. */
+    suspend fun channels(groupId: String?): List<LiveChannel> {
+        ensureLoaded()
+        val all = channels ?: emptyList()
+        return if (groupId == null) all else all.filter { it.groupId == groupId }
+    }
+
+    suspend fun refresh() {
+        mutex.withLock {
+            channels = null
+            withContext(Dispatchers.IO) { cacheFile().delete() }
+        }
+        ensureLoaded()
+    }
+
+    private suspend fun ensureLoaded() {
+        mutex.withLock {
+            if (channels != null) return@withLock
+            if (isXtream) loadXtream() else loadM3u()
+        }
+    }
+
+    private suspend fun loadXtream() {
+        val saved = withContext(Dispatchers.IO) { readSaved() }
+        if (saved != null) {
+            groups = saved.first
+            channels = saved.second
+            return
+        }
+        try {
+            val api = XtreamApi()
+            val loadedGroups = api.liveCategories(playlist).map { LiveGroup(it.id, it.name) }
+            val loadedChannels = api.liveStreams(playlist, null).map { stream ->
+                LiveChannel(
+                    key = stream.id.toString(),
+                    name = stream.name,
+                    logoUrl = stream.streamIcon,
+                    groupId = stream.categoryId,
+                    streamUrl = XtreamPlaybackUrlBuilder.build(playlist, XtreamMediaType.LIVE, stream.id, null),
+                    xtreamStreamId = stream.id
+                )
+            }
+            groups = loadedGroups
+            channels = loadedChannels
+            withContext(Dispatchers.IO) { writeSaved(loadedGroups, loadedChannels) }
+        } catch (error: Exception) {
+            // Server unreachable: fall back to older saved data if there is any.
+            val stale = withContext(Dispatchers.IO) { readSaved(ignoreAge = true) }
+            if (stale == null) throw error
+            groups = stale.first
+            channels = stale.second
+        }
+    }
+
+    private suspend fun loadM3u() {
+        val entries = M3uDownloadClient().download(playlist.endpoint).filter(::isLiveEntry)
+        val names = LinkedHashSet<String>()
+        entries.forEach { entry -> entry.group?.takeIf(String::isNotBlank)?.let(names::add) }
+        groups = names.map { LiveGroup(it, it) }
+        channels = entries.map { entry ->
+            LiveChannel(
+                key = entry.streamUrl,
+                name = entry.title,
+                logoUrl = entry.logoUrl?.takeIf(String::isNotBlank),
+                groupId = entry.group?.takeIf(String::isNotBlank),
+                streamUrl = entry.streamUrl,
+                xtreamStreamId = null
+            )
+        }
+    }
+
+    /** M3U files mix everything; movies and episodes are video files or /movie/, /series/ paths. */
+    private fun isLiveEntry(entry: PlaylistEntry): Boolean {
+        val path = entry.streamUrl.substringBefore('?').lowercase()
+        if (path.contains("/movie/") || path.contains("/series/")) return false
+        return !VIDEO_FILE.containsMatchIn(path)
+    }
+
+    // ---- saved Xtream channel list ----
+
+    private fun cacheFile(): File {
+        val dir = File(appContext.filesDir, "catalog")
+        if (!dir.exists()) dir.mkdirs()
+        return File(dir, "live_" + playlist.id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".json")
+    }
+
+    private fun readSaved(ignoreAge: Boolean = false): Pair<List<LiveGroup>, List<LiveChannel>>? {
+        return try {
+            val file = cacheFile()
+            if (!file.exists()) return null
+            val maxAge = CatalogSettings.maxAgeMs(appContext)
+            if (!ignoreAge && maxAge != null && System.currentTimeMillis() - file.lastModified() > maxAge) return null
+            val root = JSONObject(file.readText())
+            val groupArray = root.getJSONArray("groups")
+            val savedGroups = (0 until groupArray.length()).map { i ->
+                val item = groupArray.getJSONObject(i)
+                LiveGroup(item.getString("id"), item.getString("name"))
+            }
+            val channelArray = root.getJSONArray("channels")
+            val savedChannels = (0 until channelArray.length()).map { i ->
+                val item = channelArray.getJSONObject(i)
+                val id = item.getLong("id")
+                LiveChannel(
+                    key = id.toString(),
+                    name = item.getString("name"),
+                    logoUrl = item.optString("logo").takeIf(String::isNotBlank),
+                    groupId = item.optString("group").takeIf(String::isNotBlank),
+                    streamUrl = XtreamPlaybackUrlBuilder.build(playlist, XtreamMediaType.LIVE, id, null),
+                    xtreamStreamId = id
+                )
+            }
+            savedGroups to savedChannels
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun writeSaved(savedGroups: List<LiveGroup>, savedChannels: List<LiveChannel>) {
+        try {
+            val groupArray = JSONArray()
+            savedGroups.forEach { groupArray.put(JSONObject().put("id", it.id).put("name", it.name)) }
+            val channelArray = JSONArray()
+            savedChannels.forEach { channel ->
+                val id = channel.xtreamStreamId ?: return@forEach
+                channelArray.put(
+                    JSONObject().put("id", id).put("name", channel.name)
+                        .put("logo", channel.logoUrl ?: "").put("group", channel.groupId ?: "")
+                )
+            }
+            cacheFile().writeText(JSONObject().put("groups", groupArray).put("channels", channelArray).toString())
+        } catch (_: Exception) {
+            // A failed save must never break loading.
+        }
+    }
+
+    // ---- programme info (Xtream short EPG) ----
+
+    suspend fun nowNext(channel: LiveChannel): NowNext? {
+        val streamId = channel.xtreamStreamId ?: return null
+        if (!isXtream) return null
+        val nowMs = System.currentTimeMillis()
+        epgCache[channel.key]?.let { (savedAt, value) ->
+            if (nowMs - savedAt < EPG_TTL_MS) return value
+        }
+        val programs = try {
+            withContext(Dispatchers.IO) { fetchShortEpg(streamId) }
+        } catch (_: Exception) {
+            return null
+        }
+        val upcoming = programs.filter { it.startMs > nowMs }
+        val result = NowNext(
+            now = programs.firstOrNull { it.startMs <= nowMs && nowMs < it.endMs },
+            next = upcoming.firstOrNull(),
+            later = upcoming.drop(1).take(3)
+        )
+        epgCache[channel.key] = nowMs to result
+        return result
+    }
+
+    private fun fetchShortEpg(streamId: Long): List<EpgProgram> {
+        val url = playlist.endpoint.trimEnd('/').toHttpUrl().newBuilder()
+            .addPathSegment("player_api.php")
+            .addQueryParameter("username", playlist.username)
+            .addQueryParameter("password", playlist.secret)
+            .addQueryParameter("action", "get_short_epg")
+            .addQueryParameter("stream_id", streamId.toString())
+            .addQueryParameter("limit", "6")
+            .build()
+        val request = Request.Builder().url(url).get().build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return emptyList()
+            val text = response.body?.string() ?: return emptyList()
+            val listings = JSONObject(text).optJSONArray("epg_listings") ?: return emptyList()
+            val result = ArrayList<EpgProgram>()
+            for (i in 0 until listings.length()) {
+                val item = listings.optJSONObject(i) ?: continue
+                val start = item.optString("start_timestamp").toLongOrNull() ?: continue
+                val stop = item.optString("stop_timestamp").toLongOrNull() ?: continue
+                result.add(EpgProgram(decodeTitle(item.optString("title")), start * 1000L, stop * 1000L))
+            }
+            return result.sortedBy { it.startMs }
+        }
+    }
+
+    private fun decodeTitle(raw: String): String {
+        return try {
+            String(Base64.decode(raw, Base64.DEFAULT), Charsets.UTF_8).ifBlank { raw }
+        } catch (_: Exception) {
+            raw
+        }
+    }
+
+    companion object {
+        const val MAX_AGE_MS = 24L * 60L * 60L * 1000L
+        private const val EPG_TTL_MS = 5L * 60L * 1000L
+        private val VIDEO_FILE = Regex("\\.(mp4|mkv|avi|mov|wmv|flv|webm|m4v)$")
+    }
+}

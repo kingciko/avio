@@ -1,61 +1,33 @@
-name: Build APK
-
-# Builds an installable release APK on every push and on manual run.
-# The APK is signed with Flutter's default debug key (fine for sideloading),
-# so you can download and install it directly on your phone.
+name: Android CI
 
 on:
+  # Release branches are checked automatically. Feature development uses
+  # workflow_dispatch so a build runs only at a meaningful milestone.
   push:
-    branches: [ main, master ]
+    branches: [main, master, develop/security-storage]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
+    name: Build and test Android app
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: 17
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
-          channel: stable
-          cache: true
-
-      # The repo ships lib/ + android overlay files but no generated Gradle
-      # wrapper. Preserve our custom Android files, let Flutter generate the
-      # platform project, then restore them.
-      - name: Preserve Android overlay
-        run: |
-          mkdir -p /tmp/ovl/kotlin /tmp/ovl/xml
-          cp android/app/src/main/AndroidManifest.xml /tmp/ovl/ || true
-          cp android/app/src/main/kotlin/com/azeyn/player/*.kt /tmp/ovl/kotlin/ || true
-          cp android/app/src/main/res/xml/network_security_config.xml /tmp/ovl/xml/ || true
-
-      - name: Generate Android project
-        run: flutter create --org com.azeyn --project-name azeyn_player --platforms=android .
-
-      - name: Apply package id and overlay
-        run: |
-          # Force applicationId / namespace to com.azeyn.player
-          find android -name "build.gradle*" -exec sed -i 's/com\.azeyn\.azeyn_player/com.azeyn.player/g' {} +
-          # Remove the generated entrypoint, restore our custom files
-          rm -rf android/app/src/main/kotlin/com/azeyn/azeyn_player
-          mkdir -p android/app/src/main/kotlin/com/azeyn/player android/app/src/main/res/xml
-          cp /tmp/ovl/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
-          cp /tmp/ovl/kotlin/*.kt android/app/src/main/kotlin/com/azeyn/player/
-          cp /tmp/ovl/xml/network_security_config.xml android/app/src/main/res/xml/
-          # minSdk 24 (media_kit / plugins)
-          find android -name "build.gradle*" -exec sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/g; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/g' {} +
-
-      - name: Get dependencies
-        run: flutter pub get
+          gradle-version: 8.13
 
       # Without a fixed key every run signs with a new throwaway key, and Android
       # then refuses to install the APK over an existing one.
@@ -71,19 +43,18 @@ jobs:
             echo "::warning::SIGNING_KEYSTORE_B64 is not set. This APK cannot update an installed app."
           fi
 
-      - name: Build release APK
+      - name: Build debug APK
         env:
-          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           SPORTSDB_KEY: ${{ secrets.SPORTSDB_KEY }}
-        run: |
-          flutter build apk --release \
-            --build-number=${{ github.run_number }} \
-            --dart-define=TMDB_API_KEY="${TMDB_API_KEY}" \
-            --dart-define=SPORTSDB_KEY="${SPORTSDB_KEY:-3}"
+        run: gradle --no-daemon :app:assembleDebug
 
-      - name: Upload APK
+      - name: Unit tests
+        run: gradle --no-daemon :app:testDebugUnitTest
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: azeyn-player-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: azeyn-player-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14

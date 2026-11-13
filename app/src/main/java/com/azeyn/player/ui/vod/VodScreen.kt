@@ -1,0 +1,441 @@
+package com.azeyn.player.ui.vod
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.azeyn.player.data.FavoritesRepository
+import com.azeyn.player.data.PlaylistConfig
+import com.azeyn.player.data.PlaylistRepository
+import com.azeyn.player.data.VodCatalog
+import com.azeyn.player.data.VodGroup
+import com.azeyn.player.data.VodItem
+import com.azeyn.player.data.VodKind
+import com.azeyn.player.data.VodMeta
+import com.azeyn.player.data.VodSeason
+import com.azeyn.player.ui.Az
+import com.azeyn.player.ui.FocusRow
+import com.azeyn.player.ui.glass
+import com.azeyn.player.ui.NetImage
+import com.azeyn.player.ui.player.VodPlayerScreen
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import com.azeyn.player.ui.SectionSearchField
+import com.azeyn.player.ui.searchKey
+import kotlinx.coroutines.launch
+
+/** Survives leaving the screen for the player, so group and detail stay open. */
+class VodState {
+    var groupId by mutableStateOf<String?>(null)
+    var detail by mutableStateOf<VodItem?>(null)
+    var query by mutableStateOf("")
+}
+
+/** Movies or series: groups on the left, poster grid on the right, detail page on select. */
+@Composable
+fun VodScreen(
+    repository: PlaylistRepository,
+    kind: VodKind,
+    state: VodState,
+    openFullscreen: ((@Composable () -> Unit)?) -> Unit
+) {
+    val context = LocalContext.current
+    var playlist by remember { mutableStateOf<PlaylistConfig?>(null) }
+    var playlistsLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        playlist = runCatching { repository.all().firstOrNull() }.getOrNull()
+        playlistsLoaded = true
+    }
+    val source = playlist
+    if (source == null) {
+        Centered {
+            if (playlistsLoaded) Text("Füge zuerst unter Playlists eine Quelle hinzu.", color = Az.Muted)
+            else CircularProgressIndicator(color = Az.Cyan)
+        }
+        return
+    }
+
+    val catalog = remember(source.id, kind) { VodCatalog(context, source, kind) }
+
+    val detail = state.detail
+    if (detail != null) {
+        BackHandler { state.detail = null }
+        if (kind == VodKind.MOVIES) {
+            MovieDetail(catalog, detail, onBack = { state.detail = null }, openFullscreen = openFullscreen)
+        } else {
+            SeriesDetail(catalog, detail, onBack = { state.detail = null }, openFullscreen = openFullscreen)
+        }
+        return
+    }
+
+    var groups by remember(source.id, kind) { mutableStateOf<List<VodGroup>>(emptyList()) }
+    var gridItems by remember(source.id, kind) { mutableStateOf<List<VodItem>>(emptyList()) }
+    var loading by remember(source.id, kind) { mutableStateOf(true) }
+    var error by remember(source.id, kind) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(source.id, kind) {
+        loading = true
+        error = null
+        try {
+            groups = catalog.groups()
+        } catch (e: Exception) {
+            error = e.message ?: "Inhalte konnten nicht geladen werden."
+        }
+        loading = false
+    }
+    val searching = searchKey(state.query).length >= 2
+    LaunchedEffect(source.id, kind, state.groupId, state.query, loading) {
+        if (loading || error != null) return@LaunchedEffect
+        val q = searchKey(state.query)
+        gridItems = runCatching {
+            if (q.length >= 2) catalog.items(null).filter { searchKey(it.name).contains(q) }
+            else catalog.items(state.groupId)
+        }.getOrDefault(emptyList())
+    }
+
+    if (loading) {
+        Centered {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(color = Az.Cyan)
+                Text(if (kind == VodKind.MOVIES) "Filme werden geladen …" else "Serien werden geladen …", color = Az.Muted)
+            }
+        }
+        return
+    }
+    error?.let { message ->
+        Centered { Text(message, color = Az.Error) }
+        return
+    }
+
+    val allGroups = remember(groups) { listOf<VodGroup?>(null) + groups }
+    val gridState = rememberLazyGridState()
+    val firstItemFocus = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    Row(Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.width(250.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp)
+                .glass(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            items(allGroups) { group ->
+                val id = group?.id
+                val isSelected = id == state.groupId && !searching
+                FocusRow(
+                    onClick = { state.groupId = id; state.query = "" },
+                    selected = isSelected,
+                    onFocused = { if (!searching) state.groupId = id },
+                    // Right from a group always lands on the first title.
+                    modifier = Modifier.onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
+                            if (gridItems.isNotEmpty()) {
+                                scope.launch {
+                                    gridState.scrollToItem(0)
+                                    withFrameNanos { }
+                                    runCatching { firstItemFocus.requestFocus() }
+                                }
+                            }
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                ) {
+                    Text(
+                        group?.name ?: "Alle",
+                        color = if (isSelected) Az.Cyan else Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight().padding(8.dp)) {
+            SectionSearchField(
+                query = state.query,
+                onQueryChange = { state.query = it },
+                placeholder = if (kind == VodKind.MOVIES) "Filme suchen" else "Serien suchen"
+            )
+            Spacer(Modifier.height(10.dp))
+            if (gridItems.isEmpty()) {
+                Centered { Text(if (searching) "Keine Treffer." else "Nichts in dieser Kategorie.", color = Az.Muted) }
+            } else {
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Adaptive(140.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    itemsIndexed(gridItems, key = { _, it -> it.key }) { index, item ->
+                        Box(if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier) {
+                            PosterCard(item.name, item.posterUrl, item.rating?.let { "★ $it" }) { state.detail = item }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (focused) Az.Elevated else Az.Surface)
+            .border(if (focused) 3.dp else 0.dp, if (focused) Az.Cyan else Color.Transparent, RoundedCornerShape(14.dp))
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
+            NetImage(posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            badge?.let {
+                Text(
+                    it, color = Az.Cyan, fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+        }
+        Text(
+            title, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(8.dp)
+        )
+    }
+}
+
+@Composable
+private fun MovieDetail(
+    catalog: VodCatalog,
+    item: VodItem,
+    onBack: () -> Unit,
+    openFullscreen: ((@Composable () -> Unit)?) -> Unit
+) {
+    var meta by remember(item.key) { mutableStateOf<VodMeta?>(null) }
+    var streamUrl by remember(item.key) { mutableStateOf<String?>(null) }
+    var error by remember(item.key) { mutableStateOf<String?>(null) }
+    val playFocus = remember { FocusRequester() }
+    LaunchedEffect(item.key) {
+        runCatching { catalog.movieDetails(item) }
+            .onSuccess { (m, url) -> meta = m; streamUrl = url }
+            .onFailure { error = it.message ?: "Details konnten nicht geladen werden." }
+    }
+    LaunchedEffect(streamUrl) { if (streamUrl != null) runCatching { playFocus.requestFocus() } }
+
+    DetailFrame(item, meta, onBack) {
+        val url = streamUrl
+        if (url == null) {
+            if (error != null) Text(error!!, color = Az.Error) else CircularProgressIndicator(color = Az.Cyan)
+        } else {
+            ActionButton("▶  Abspielen", Modifier.focusRequester(playFocus), primary = true) {
+                val playlist = catalog.playlist
+                openFullscreen {
+                    val info = listOfNotNull(meta?.year, meta?.genre, meta?.duration)
+                        .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }
+                    VodPlayerScreen(
+                        queue = listOf(
+                            com.azeyn.player.ui.player.PlayerEntry(
+                                title = item.name,
+                                subtitle = info,
+                                streamUrl = url,
+                                favoriteKey = FavoritesRepository.key(playlist.id, "movie:" + item.key),
+                                meta = info
+                            )
+                        ),
+                        startIndex = 0,
+                        playlistId = playlist.id,
+                        onClose = { openFullscreen(null) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeriesDetail(
+    catalog: VodCatalog,
+    item: VodItem,
+    onBack: () -> Unit,
+    openFullscreen: ((@Composable () -> Unit)?) -> Unit
+) {
+    var meta by remember(item.key) { mutableStateOf<VodMeta?>(null) }
+    var seasons by remember(item.key) { mutableStateOf<List<VodSeason>?>(null) }
+    var seasonIndex by remember(item.key) { mutableStateOf(0) }
+    var error by remember(item.key) { mutableStateOf<String?>(null) }
+    LaunchedEffect(item.key) {
+        runCatching { catalog.seriesDetails(item) }
+            .onSuccess { (m, s) -> meta = m; seasons = s }
+            .onFailure { error = it.message ?: "Folgen konnten nicht geladen werden." }
+    }
+
+    DetailFrame(item, meta, onBack) {
+        val list = seasons
+        when {
+            list == null && error != null -> Text(error!!, color = Az.Error)
+            list == null -> CircularProgressIndicator(color = Az.Cyan)
+            list.isEmpty() -> Text("Keine Folgen gefunden.", color = Az.Muted)
+            else -> {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    itemsIndexed(list) { i, season ->
+                        ActionButton("Staffel ${season.number}", primary = i == seasonIndex) { seasonIndex = i }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                val season = list[seasonIndex.coerceIn(0, list.size - 1)]
+                season.episodes.forEach { episode ->
+                    FocusRow(onClick = {
+                        val playlist = catalog.playlist
+                        val all = list.flatMap { it.episodes }
+                        val queue = all.map { e ->
+                            com.azeyn.player.ui.player.PlayerEntry(
+                                title = item.name,
+                                subtitle = String.format(java.util.Locale.ROOT, "S%02dE%02d", e.season, e.number) + " · " + e.title,
+                                streamUrl = e.streamUrl,
+                                favoriteKey = FavoritesRepository.key(playlist.id, "episode:" + e.key),
+                                meta = "Staffel ${e.season} · Folge ${e.number}",
+                                episodeTitle = e.title
+                            )
+                        }
+                        val start = all.indexOfFirst { it.key == episode.key }.coerceAtLeast(0)
+                        openFullscreen {
+                            VodPlayerScreen(
+                                queue = queue,
+                                startIndex = start,
+                                playlistId = playlist.id,
+                                onClose = { openFullscreen(null) }
+                            )
+                        }
+                    }) {
+                        Text("${episode.number}", color = Az.Cyan, modifier = Modifier.width(36.dp))
+                        Text(episode.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f))
+                        Text("▶", color = Az.Muted)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Backdrop, poster and metadata, with [actions] under the text. */
+@Composable
+private fun DetailFrame(item: VodItem, meta: VodMeta?, onBack: () -> Unit, actions: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        val backdrop = meta?.backdropUrl ?: item.posterUrl
+        if (backdrop != null) {
+            NetImage(backdrop, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Az.Bg, Az.Bg.copy(alpha = 0.85f), Az.Bg.copy(alpha = 0.55f)))))
+        }
+        Row(Modifier.fillMaxSize().padding(24.dp)) {
+            NetImage(
+                item.posterUrl,
+                Modifier.width(180.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)),
+                contentScale = ContentScale.Crop
+            )
+            Spacer(Modifier.width(24.dp))
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                ActionButton("←  Zurück", onClick = onBack)
+                Spacer(Modifier.height(12.dp))
+                Text(item.name, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                val chips = listOfNotNull(meta?.year, meta?.duration, meta?.genre, (meta?.rating ?: item.rating)?.let { "★ $it" })
+                if (chips.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(chips.joinToString("  ·  "), color = Az.Muted, fontSize = 14.sp)
+                }
+                meta?.plot?.let {
+                    Spacer(Modifier.height(12.dp))
+                    Text(it, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 21.sp)
+                }
+                meta?.cast?.let {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Besetzung: $it", color = Az.Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                meta?.director?.let { Text("Regie: $it", color = Az.Muted, fontSize = 13.sp) }
+                Spacer(Modifier.height(18.dp))
+                actions()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val background = when {
+        focused -> Az.Cyan
+        primary -> Az.Violet
+        else -> Az.Elevated
+    }
+    Text(
+        label,
+        color = if (focused) Color.Black else Color.White,
+        fontWeight = FontWeight.SemiBold,
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(background)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+    )
+}
+
+@Composable
+private fun Centered(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { content() }
+}
+
