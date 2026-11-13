@@ -63,6 +63,7 @@ object AppLog {
             val dm = context.resources.displayMetrics
             appendLine("Bildschirm: ${dm.widthPixels}×${dm.heightPixels} · Dichte ${dm.density}")
             appendLine("TV-Gerät: ${com.azeyn.player.ui.isTvDevice(context)}")
+            appendLine("Signatur: ${signature(context)}")
             appendLine()
         }
         val app = synchronized(lock) {
@@ -78,6 +79,19 @@ object AppLog {
             "\n===== System (letzte Einträge) =====\n" + redact(system)
     }
 
+    /** Short fingerprint of the signing key; must be the same for every update. */
+    fun signature(context: Context): String = runCatching {
+        val pm = context.packageManager
+        val bytes = if (Build.VERSION.SDK_INT >= 28) {
+            pm.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo!!.apkContentsSigners.first().toByteArray()
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_SIGNATURES).signatures!!.first().toByteArray()
+        }
+        java.security.MessageDigest.getInstance("SHA-256").digest(bytes).take(8).joinToString(":") { "%02X".format(it) }
+    }.getOrDefault("unbekannt")
+
     fun clear() {
         synchronized(lock) { dir?.listFiles()?.forEach { it.delete() } }
     }
@@ -86,6 +100,10 @@ object AppLog {
         Regex("(?i)(username|password|user|pass|pwd|token|key|api_key)=([^&\\s\"']+)") to "$1=***",
         Regex("(?i)/(live|movie|series|timeshift)/[^/\\s]+/[^/\\s]+/") to "/$1/***/***/",
         Regex("(?i)(https?://)([^/\\s@]+@)?[^/\\s:\"']+") to "$1<server>",
+        // Host names and addresses in error messages ("Unable to resolve host …").
+        Regex("(?i)(host|hostname) \"[^\"]+\"") to "$1 \"<server>\"",
+        Regex("(?i)(connect to )[^\\s/:\"]+") to "$1<server>",
+        Regex("\\b\\d{1,3}(\\.\\d{1,3}){3}\\b") to "<ip>",
         // Xtream live links without /live/: <server>:port/<user>/<pass>/<id>
         Regex("(<server>(?::\\d+)?)/[^/\\s]+/[^/\\s]+/(\\d+)") to "$1/***/***/$2"
     )

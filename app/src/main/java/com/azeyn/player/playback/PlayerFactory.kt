@@ -57,7 +57,16 @@ object PlayerFactory {
             .build()
 
         AppLog.i(if (live) "LivePlayer" else "VodPlayer", "Player: Tunneling=$tunneling, großer Puffer=$large")
+        // IPTV transport streams often lack the markers the default reader
+        // expects; these flags make reading them more tolerant.
+        val extractors = androidx.media3.extractor.DefaultExtractorsFactory()
+            .setTsExtractorFlags(
+                androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                    androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
+            )
+        val mediaSources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(app, extractors)
         return ExoPlayer.Builder(app, renderers)
+            .setMediaSourceFactory(mediaSources)
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
             .build()

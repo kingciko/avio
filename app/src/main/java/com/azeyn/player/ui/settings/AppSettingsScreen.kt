@@ -193,7 +193,8 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)),
             contentScale = androidx.compose.ui.layout.ContentScale.FillWidth
         )
-        Text("Version " + com.azeyn.player.BuildConfig.VERSION_NAME + " (" + com.azeyn.player.BuildConfig.VERSION_CODE + ")",
+        Text("Version " + com.azeyn.player.BuildConfig.VERSION_NAME + " (" + com.azeyn.player.BuildConfig.VERSION_CODE + ")" +
+            " · Signatur " + com.azeyn.player.data.AppLog.signature(context),
             color = Az.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
 
         Section("Lizenz")

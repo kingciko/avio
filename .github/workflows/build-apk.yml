@@ -51,6 +51,13 @@ jobs:
       - name: Unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
 
+      # The same fingerprint on every build means the APK installs over the
+      # previous one; a different one means Android will refuse the update.
+      - name: Show signing certificate
+        run: |
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$SIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -E "SHA-256|DN"
+
       - name: Name APK by version
         run: |
           VERSION="0.0.$(( GITHUB_RUN_NUMBER - 82 ))"

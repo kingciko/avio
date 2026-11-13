@@ -128,6 +128,10 @@ fun LivePlayerScreen(
     var audioOptions by remember { mutableStateOf<List<AudioOption>>(emptyList()) }
     var nowNext by remember { mutableStateOf<NowNext?>(null) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    // Live streams sometimes send a broken block (e.g. 4K Dolby audio);
+    // instead of giving up, the channel is restarted a few times.
+    var retries by remember { mutableIntStateOf(0) }
+    var retryTick by remember { mutableIntStateOf(0) }
     var favoriteKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     // Overlays.
@@ -259,8 +263,13 @@ fun LivePlayerScreen(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                com.azeyn.player.data.AppLog.e("LivePlayer", "${error.errorCodeName} · ${channels.getOrNull(index)?.name} · ${channels.getOrNull(index)?.streamUrl}", error)
-                errorText = "Dieser Sender lässt sich gerade nicht abspielen."
+                com.azeyn.player.data.AppLog.e("LivePlayer", "${error.errorCodeName} · ${channels.getOrNull(index)?.name} · ${channels.getOrNull(index)?.streamUrl} · Versuch ${retries + 1}", error)
+                if (retries < 3) {
+                    retries++
+                    retryTick++
+                } else {
+                    errorText = "Dieser Sender lässt sich gerade nicht abspielen."
+                }
             }
         }
         player.addListener(listener)
@@ -270,9 +279,16 @@ fun LivePlayerScreen(
         }
     }
 
+    LaunchedEffect(retryTick) {
+        if (retryTick == 0) return@LaunchedEffect
+        delay(800)
+        player.prepare()
+        player.playWhenReady = true
+    }
     LaunchedEffect(current?.streamUrl) {
         val channel = current ?: return@LaunchedEffect
         errorText = null
+        retries = 0
         videoSize = null
         nowNext = null
         player.setMediaItem(MediaItem.fromUri(channel.streamUrl))
