@@ -106,6 +106,7 @@ fun TrailerPlayerScreen(title: String, trailerRef: String?, onClose: () -> Unit)
             }
 
             override fun onPlayerError(e: PlaybackException) {
+                com.azeyn.player.data.AppLog.w("Trailer", "Quelle ${sourceIndex + 1} fehlgeschlagen: ${e.errorCodeName}")
                 val count = trailer?.sources?.size ?: 0
                 if (sourceIndex + 1 < count) sourceIndex++ else error = "Der Trailer lässt sich hier nicht abspielen."
             }
@@ -120,7 +121,10 @@ fun TrailerPlayerScreen(title: String, trailerRef: String?, onClose: () -> Unit)
     LaunchedEffect(Unit) {
         runCatching { TrailerRepository.find(title, trailerRef) }
             .onSuccess { trailer = it }
-            .onFailure { error = it.message ?: "Kein Trailer gefunden." }
+            .onFailure {
+                com.azeyn.player.data.AppLog.w("Trailer", "Nicht gefunden: $title", it)
+                error = it.message ?: "Kein Trailer gefunden."
+            }
         runCatching { rootFocus.requestFocus() }
     }
     LaunchedEffect(trailer, sourceIndex) {

@@ -259,6 +259,7 @@ fun LivePlayerScreen(
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                com.azeyn.player.data.AppLog.e("LivePlayer", "${error.errorCodeName} · ${channels.getOrNull(index)?.name} · ${channels.getOrNull(index)?.streamUrl}", error)
                 errorText = "Dieser Sender lässt sich gerade nicht abspielen."
             }
         }

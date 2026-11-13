@@ -108,7 +108,14 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
     private suspend fun ensureLoaded() {
         mutex.withLock {
             if (items != null) return@withLock
-            if (isXtream) loadXtream() else loadM3u()
+            val started = System.currentTimeMillis()
+            try {
+                if (isXtream) loadXtream() else loadM3u()
+                AppLog.i(kind.name, "${groups.size} Gruppen, ${items?.size ?: 0} Titel in ${System.currentTimeMillis() - started} ms")
+            } catch (e: Exception) {
+                AppLog.e(kind.name, "Laden fehlgeschlagen nach ${System.currentTimeMillis() - started} ms", e)
+                throw e
+            }
         }
     }
 

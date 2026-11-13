@@ -84,6 +84,8 @@ class MainActivity : ComponentActivity() {
         )
         com.azeyn.player.data.UiSizeSetting.load(this)
         com.azeyn.player.ui.ImageSetup.install(applicationContext)
+        com.azeyn.player.data.AppLog.init(applicationContext)
+        com.azeyn.player.data.AppLog.i("App", "Start · Version " + com.azeyn.player.BuildConfig.VERSION_NAME)
         setContent {
             // Intro once per app start (not again after rotation), if enabled.
             var showIntro by androidx.compose.runtime.saveable.rememberSaveable {
@@ -268,7 +270,9 @@ private fun AzeynApp() {
                         onSave = { config ->
                             scope.launch {
                                 runCatching { repository.save(config) }
+                                    .onFailure { com.azeyn.player.data.AppLog.e("Playlist", "Speichern fehlgeschlagen", it) }
                                     .onSuccess {
+                                        com.azeyn.player.data.AppLog.i("Playlist", "Gespeichert: Typ ${config.kind}")
                                         refreshPlaylists++
                                         statusMessage = "Playlist wurde lokal gespeichert."
                                         showAdd = false

@@ -95,7 +95,7 @@ fun PhoneSetupPanel(onReceived: (PhonePlaylist) -> Unit, onDismiss: () -> Unit) 
     }
 }
 
-private fun qrBitmap(text: String, size: Int): Bitmap? = runCatching {
+internal fun qrBitmap(text: String, size: Int): Bitmap? = runCatching {
     val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, mapOf(EncodeHintType.MARGIN to 1))
     val pixels = IntArray(size * size) { i -> if (matrix.get(i % size, i / size)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
     Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)

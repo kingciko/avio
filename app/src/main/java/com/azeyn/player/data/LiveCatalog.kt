@@ -91,7 +91,14 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     private suspend fun ensureLoaded() {
         mutex.withLock {
             if (channels != null) return@withLock
-            if (isXtream) loadXtream() else loadM3u()
+            val started = System.currentTimeMillis()
+            try {
+                if (isXtream) loadXtream() else loadM3u()
+                AppLog.i("Live", "${groups.size} Gruppen, ${channels?.size ?: 0} Sender in ${System.currentTimeMillis() - started} ms")
+            } catch (e: Exception) {
+                AppLog.e("Live", "Laden fehlgeschlagen nach ${System.currentTimeMillis() - started} ms", e)
+                throw e
+            }
         }
     }
 

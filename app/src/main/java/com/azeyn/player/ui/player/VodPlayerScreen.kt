@@ -231,6 +231,7 @@ fun VodPlayerScreen(
         val e = entry.episode ?: return@LaunchedEffect
         if (segments != null || duration <= 0L) return@LaunchedEffect
         segments = com.azeyn.player.data.IntroDbClient.episode(id, s, e, duration)
+        com.azeyn.player.data.AppLog.i("IntroDB", "tmdb $id S${s}E$e: " + (segments?.let { "intro ${it.intro.size}, recap ${it.recap.size}, credits ${it.credits.size}" } ?: "keine Daten"))
     }
 
     /** Label and target of the skip button right now; target -1 = next episode. */
@@ -361,6 +362,7 @@ fun VodPlayerScreen(
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                com.azeyn.player.data.AppLog.e("VodPlayer", "${error.errorCodeName} · $currentUrl", error)
                 errorText = "Dieser Titel lässt sich gerade nicht abspielen."
             }
         }

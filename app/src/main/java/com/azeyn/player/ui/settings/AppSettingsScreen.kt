@@ -143,6 +143,28 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             }
         }
 
+        Section("Fehlerprotokoll")
+        Text(
+            "Zeichnet auf, was die App lädt und welche Fehler auftreten. Zugangsdaten und Serveradressen werden unkenntlich gemacht.",
+            color = Az.Muted, fontSize = 13.sp
+        )
+        var logPanel by remember { mutableStateOf(false) }
+        val tv = remember { com.azeyn.player.ui.isTvDevice(context) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ChoiceTile("Aufs Handy", "Per QR-Code laden", modifier = Modifier.width(180.dp)) { logPanel = true }
+            if (!tv) {
+                ChoiceTile("Teilen", "Mail, Messenger …", modifier = Modifier.width(180.dp)) {
+                    runCatching { com.azeyn.player.ui.shareLog(context) }
+                        .onFailure { message = "Teilen ist auf diesem Gerät nicht möglich." }
+                }
+            }
+            ChoiceTile("Löschen", "Neu beginnen", modifier = Modifier.width(180.dp)) {
+                com.azeyn.player.data.AppLog.clear()
+                message = "Protokoll gelöscht."
+            }
+        }
+        if (logPanel) com.azeyn.player.ui.LogDownloadPanel(onDismiss = { logPanel = false })
+
         Section("Über AZEYN Player")
         androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(com.azeyn.player.R.drawable.brand_header), "AZEYN Player – One Player. All Entertainment.",
