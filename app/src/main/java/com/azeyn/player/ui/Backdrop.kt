@@ -22,6 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
@@ -105,27 +107,14 @@ fun BackdropLayer(state: BackdropState, modifier: Modifier = Modifier, blur: Dp 
         val images = state.images
         when {
             state.mode == BackdropMode.PLAIN -> Unit
-            state.mode == BackdropMode.AZEYN -> {
-                val transition = rememberInfiniteTransition(label = "drift")
-                val drift by transition.animateFloat(
-                    1.0f, 1.06f,
-                    infiniteRepeatable(tween(60_000, easing = LinearEasing), RepeatMode.Reverse),
-                    label = "drift"
-                )
-                Image(
-                    painterResource(R.drawable.bg_azeyn), null,
-                    contentScale = ContentScale.Crop,
-                    modifier = layer.graphicsLayer { scaleX = drift; scaleY = drift }
-                )
-            }
-            state.mode == BackdropMode.AURORA || images.isEmpty() -> Aurora(state.index, layer)
+            // Static picture: drawn once, nothing redraws while you navigate.
+            state.mode == BackdropMode.AZEYN -> Image(
+                painterResource(R.drawable.bg_azeyn), null,
+                contentScale = ContentScale.Crop,
+                modifier = layer
+            )
+            state.mode == BackdropMode.AURORA || images.isEmpty() -> Aurora(state.index, layer, animate = blur == 0.dp)
             else -> {
-                val transition = rememberInfiniteTransition(label = "kenburns")
-                val scale by transition.animateFloat(
-                    1.04f, 1.14f,
-                    infiniteRepeatable(tween(40_000, easing = LinearEasing), RepeatMode.Reverse),
-                    label = "scale"
-                )
                 Crossfade(
                     targetState = images[state.index.mod(images.size)],
                     animationSpec = tween(1800),
@@ -136,7 +125,7 @@ fun BackdropLayer(state: BackdropState, modifier: Modifier = Modifier, blur: Dp 
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         colorFilter = desaturate,
-                        modifier = layer.graphicsLayer { scaleX = scale; scaleY = scale }
+                        modifier = layer.graphicsLayer { scaleX = 1.06f; scaleY = 1.06f }
                             .then(if (blur > 0.dp) Modifier else Modifier.blur(6.dp))
                     )
                 }
@@ -161,17 +150,23 @@ fun BackdropLayer(state: BackdropState, modifier: Modifier = Modifier, blur: Dp 
 }
 
 @Composable
-private fun Aurora(index: Int, modifier: Modifier) {
+private fun Aurora(index: Int, modifier: Modifier, animate: Boolean = true) {
     val palette = auroraPalettes[index.mod(auroraPalettes.size)]
     val c0 by animateColorAsState(palette[0], tween(5000), label = "c0")
     val c1 by animateColorAsState(palette[1], tween(5000), label = "c1")
     val c2 by animateColorAsState(palette[2], tween(5000), label = "c2")
-    val transition = rememberInfiniteTransition(label = "aurora")
-    val t by transition.animateFloat(
-        0f, (2 * Math.PI).toFloat(),
-        infiniteRepeatable(tween(60_000, easing = LinearEasing)),
-        label = "t"
-    )
+    // The motion is very slow, so ~12 updates per second look the same as 60
+    // and leave the TV's graphics chip free for scrolling.
+    var t by remember { mutableFloatStateOf(0f) }
+    if (animate) {
+        LaunchedEffect(Unit) {
+            val start = System.currentTimeMillis()
+            while (true) {
+                delay(80)
+                t = ((System.currentTimeMillis() - start) % 60_000L) / 60_000f * (2 * Math.PI).toFloat()
+            }
+        }
+    }
     Canvas(modifier) {
         drawRect(Color(0xFF070D1A))
         val w = size.width

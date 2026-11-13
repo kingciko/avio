@@ -43,10 +43,10 @@ jobs:
             echo "::warning::SIGNING_KEYSTORE_B64 is not set. This APK cannot update an installed app."
           fi
 
-      - name: Build debug APK
+      - name: Build release APK
         env:
           SPORTSDB_KEY: ${{ secrets.SPORTSDB_KEY }}
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon :app:assembleRelease
 
       - name: Unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
@@ -55,7 +55,7 @@ jobs:
         run: |
           VERSION="0.0.$(( GITHUB_RUN_NUMBER - 82 ))"
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
-          cp app/build/outputs/apk/debug/app-debug.apk "AzeynPlayer-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "AzeynPlayer-$VERSION.apk"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

@@ -261,6 +261,8 @@ fun LiveTvScreen(
 @Composable
 private fun NowLine(catalog: LiveCatalog, channel: LiveChannel) {
     val info by produceState<NowNext?>(initialValue = null, channel.key) {
+        // Fast scrolling passes rows by without loading anything.
+        kotlinx.coroutines.delay(300)
         value = catalog.nowNext(channel)
     }
     val now = info?.now

@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
             android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         )
         com.azeyn.player.data.UiSizeSetting.load(this)
+        com.azeyn.player.ui.ImageSetup.install(applicationContext)
         setContent {
             // Intro once per app start (not again after rotation), if enabled.
             var showIntro by androidx.compose.runtime.saveable.rememberSaveable {
@@ -376,7 +377,11 @@ private fun navIcon(section: String) = when (section) {
                 com.azeyn.player.ui.TvPill(option, selected = type == option) { type = option; error = null }
             }
         }
-        com.azeyn.player.ui.TvTextField(name, { name = it }, "Playlist-Name (optional)", keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
+        // Focus starts in the form, not in the side menu.
+        val firstField = remember { androidx.compose.ui.focus.FocusRequester() }
+        LaunchedEffect(Unit) { com.azeyn.player.ui.focusSoon(firstField) }
+        com.azeyn.player.ui.TvTextField(name, { name = it }, "Playlist-Name (optional)", Modifier.focusRequester(firstField),
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
         if(type=="Xtream Codes") {
             com.azeyn.player.ui.TvTextField(server, { server = it }, "Server-URL (http://…)")
             com.azeyn.player.ui.TvTextField(user, { user = it }, "Benutzername", keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
