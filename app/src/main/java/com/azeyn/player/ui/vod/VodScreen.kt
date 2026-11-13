@@ -62,6 +62,7 @@ import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.glass
 import com.azeyn.player.ui.focusItem
+import com.azeyn.player.ui.stopAtBottom
 import com.azeyn.player.ui.LocalContentEntry
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.player.VodPlayerScreen
@@ -199,6 +200,7 @@ fun VodScreen(
                         true
                     } else false
                 }
+                .stopAtBottom()
                 .width(250.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp)
                 .glass(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -235,7 +237,7 @@ fun VodScreen(
                     state = gridState,
                     columns = GridCells.Adaptive(140.dp),
                     // Left from the first column returns to the current group.
-                    modifier = Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                    modifier = Modifier.fillMaxSize().stopAtBottom().onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && !searching) {
                             val column = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == focusedIndex }?.column ?: 0
                             if (column == 0) {

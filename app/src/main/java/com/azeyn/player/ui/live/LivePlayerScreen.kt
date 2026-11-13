@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -201,7 +202,11 @@ fun LivePlayerScreen(
             }
             // Right from the groups always lands on the first channel.
             if (event.key == Key.DirectionRight && focusInGroups) {
-                scope.launch { channelListState.focusItem(0, firstChannelFocus) }
+                if (listGroupId == playGroupId) {
+                    scope.launch { channelListState.focusItem(index, listTargetFocus) }
+                } else {
+                    scope.launch { channelListState.focusItem(0, firstChannelFocus) }
+                }
                 return true
             }
             return false
@@ -382,39 +387,8 @@ fun LivePlayerScreen(
         }
 
         if (infoVisible && !listOpen && current != null) {
-            // Top bar: small actions at the top right over a soft gradient.
-            Row(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)))
-                    .padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 28.dp)
-                    .onFocusChanged { buttonFocused = it.hasFocus },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Spacer(Modifier.weight(1f))
-                TopAction(
-                    "♪ Ton",
-                    modifier = Modifier.focusRequester(firstButtonFocus),
-                    onClick = { audioOpen = true }
-                )
-                TopAction("▭ " + ResizeLabels[resizeIndex], onClick = {
-                    resizeIndex = (resizeIndex + 1) % resizeModes.size
-                    showInfo()
-                })
-                val favoriteKey = FavoritesRepository.key(catalog.playlist.id, current.key)
-                val isFavorite = favoriteKey in favoriteKeys
-                TopAction(if (isFavorite) "★" else "☆", onClick = {
-                    val item = FavoriteItem(favoriteKey, catalog.playlist.id, current.name, "Live TV", current.streamUrl)
-                    scope.launch {
-                        runCatching { favorites.setFavorite(item, !isFavorite) }.onSuccess {
-                            favoriteKeys = if (isFavorite) favoriteKeys - favoriteKey else favoriteKeys + favoriteKey
-                        }
-                    }
-                    showInfo()
-                })
-            }
+            val favoriteKey = FavoritesRepository.key(catalog.playlist.id, current.key)
+            val isFavorite = favoriteKey in favoriteKeys
             InfoBar(
                 channel = current,
                 number = index + 1,
@@ -422,7 +396,35 @@ fun LivePlayerScreen(
                 hasEpg = catalog.hasEpg,
                 quality = videoSize?.let(::qualityLabel),
                 modifier = Modifier.align(Alignment.BottomCenter)
-            )
+            ) {
+                // Same icons as the movie player; left/right reaches them.
+                Row(
+                    Modifier.onFocusChanged { buttonFocused = it.hasFocus },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.focusRequester(firstButtonFocus)) {
+                        com.azeyn.player.ui.player.CircleIcon(com.azeyn.player.ui.player.PlayerIcons.Episodes) { openList() }
+                    }
+                    com.azeyn.player.ui.player.CircleIcon(com.azeyn.player.ui.player.PlayerIcons.Audio) { audioOpen = true }
+                    com.azeyn.player.ui.player.CircleIcon(com.azeyn.player.ui.player.PlayerIcons.Aspect) {
+                        resizeIndex = (resizeIndex + 1) % resizeModes.size
+                        showInfo()
+                    }
+                    com.azeyn.player.ui.player.CircleIcon(
+                        if (isFavorite) com.azeyn.player.ui.player.PlayerIcons.Star else com.azeyn.player.ui.player.PlayerIcons.StarOutline,
+                        tint = if (isFavorite) Az.Cyan else Color.White
+                    ) {
+                        val item = FavoriteItem(favoriteKey, catalog.playlist.id, current.name, "Live TV", current.streamUrl)
+                        scope.launch {
+                            runCatching { favorites.setFavorite(item, !isFavorite) }.onSuccess {
+                                favoriteKeys = if (isFavorite) favoriteKeys - favoriteKey else favoriteKeys + favoriteKey
+                            }
+                        }
+                        showInfo()
+                    }
+                }
+            }
         }
 
         if (audioOpen) {
@@ -462,25 +464,27 @@ fun LivePlayerScreen(
             }
         }
 
-        if (listOpen) {
+        if (listOpen) BoxWithConstraints(Modifier.fillMaxSize()) {
             val listFocusIndex = if (listGroupId == playGroupId) index else 0
+            val groupWidth = maxWidth * 0.13f
+            val channelWidth = if (groupsOpen) maxWidth * 0.19f else maxWidth * 0.24f
             Row(
                 Modifier
                     .align(Alignment.CenterStart)
                     .fillMaxHeight()
                     .background(
                         Brush.horizontalGradient(
-                            0f to Az.Bg.copy(alpha = 0.96f),
-                            0.75f to Az.Bg.copy(alpha = 0.88f),
+                            0f to Az.Bg.copy(alpha = 0.95f),
+                            0.8f to Az.Bg.copy(alpha = 0.85f),
                             1f to Az.Bg.copy(alpha = 0.0f)
                         )
                     )
-                    .padding(end = 48.dp)
+                    .padding(end = 28.dp)
             ) {
                 if (groupsOpen) {
                     LazyColumn(
                         state = groupListState,
-                        modifier = Modifier.width(260.dp).fillMaxHeight().padding(8.dp)
+                        modifier = Modifier.width(groupWidth).fillMaxHeight().padding(6.dp)
                             .onFocusChanged { focusInGroups = it.hasFocus },
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -499,7 +503,7 @@ fun LivePlayerScreen(
                         }
                     }
                 }
-                Column(Modifier.width(400.dp).fillMaxHeight().padding(8.dp)) {
+                Column(Modifier.width(channelWidth).fillMaxHeight().padding(6.dp)) {
                     Text(
                         allGroups.firstOrNull { it?.id == listGroupId }?.name ?: "Alle Sender",
                         color = Color.White,
@@ -534,10 +538,10 @@ fun LivePlayerScreen(
                                     .then(if (i == 0) Modifier.focusRequester(firstChannelFocus) else Modifier),
                                 selected = playing
                             ) {
-                                Text("${i + 1}", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.width(40.dp))
-                                NetImage(channel.logoUrl, Modifier.size(34.dp))
-                                Spacer(Modifier.width(12.dp))
-                                Text(channel.name, color = Color.White, maxLines = 1,
+                                Text("${i + 1}", color = Az.Muted, fontSize = 12.sp, modifier = Modifier.width(30.dp))
+                                NetImage(channel.logoUrl, Modifier.size(28.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text(channel.name, color = Color.White, fontSize = 14.sp, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 if (playing) Text("▶", color = Az.Cyan)
                             }
@@ -586,22 +590,23 @@ private fun InfoBar(
     nowNext: NowNext?,
     hasEpg: Boolean,
     quality: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    actions: @Composable () -> Unit = {}
 ) {
     Column(modifier.fillMaxWidth()) {
-        // Light edge on top so the bar stands out from the picture.
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.18f)))
         Row(
             Modifier
                 .fillMaxWidth()
+                // Fades in from fully transparent, no visible edge.
                 .background(
                     Brush.verticalGradient(
-                        0f to Color(0xFF8C97AD).copy(alpha = 0.28f),
-                        0.35f to Az.Bg.copy(alpha = 0.82f),
-                        1f to Az.Bg.copy(alpha = 0.96f)
+                        0f to Color.Transparent,
+                        0.3f to Az.Bg.copy(alpha = 0.55f),
+                        0.65f to Az.Bg.copy(alpha = 0.85f),
+                        1f to Az.Bg.copy(alpha = 0.95f)
                     )
                 )
-                .padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 24.dp),
+                .padding(start = 28.dp, end = 28.dp, top = 56.dp, bottom = 20.dp),
             verticalAlignment = Alignment.Top
         ) {
             Box(
@@ -659,6 +664,11 @@ private fun InfoBar(
                             }
                         }
                     }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.weight(1f))
+                    actions()
                 }
             }
         }

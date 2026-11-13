@@ -185,6 +185,8 @@ fun VodPlayerScreen(
     var isFavorite by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var pauseScreen by remember { mutableStateOf(false) }
+    // Intro skip: episodes only, during the first minutes.
+    var skippedAt by remember { mutableLongStateOf(-1L) }
     var endedTick by remember { mutableIntStateOf(0) }
     var focusTarget by remember { mutableStateOf<Area?>(null) }
     var focusTick by remember { mutableIntStateOf(0) }
@@ -212,6 +214,20 @@ fun VodPlayerScreen(
 
     fun togglePlay() {
         if (player.isPlaying) player.pause() else player.play()
+    }
+
+    val isEpisode = entry.episodeTitle != null
+    val knownIntroEnd = remember(entry.title) { com.azeyn.player.data.IntroStore.introEnd(context, entry.title) }
+    val canSkipIntro = isEpisode && skippedAt < 0 && position in 1_000L until com.azeyn.player.data.IntroStore.WINDOW_MS &&
+        (knownIntroEnd == null || position < knownIntroEnd - 2_000L) && errorText == null
+
+    fun skipIntro() {
+        val target = knownIntroEnd?.takeIf { it > player.currentPosition }
+            ?: (player.currentPosition + com.azeyn.player.data.IntroStore.DEFAULT_SKIP_MS)
+        player.seekTo(target)
+        position = target
+        skippedAt = System.currentTimeMillis()
+        flash("Intro übersprungen")
     }
 
     fun seekBy(deltaMs: Long) {
@@ -262,6 +278,7 @@ fun VodPlayerScreen(
             Area.NONE -> when {
                 key == Key.DirectionRight -> { seekBy(FORWARD_MS); focus(Area.PROGRESS) }
                 key == Key.DirectionLeft -> { seekBy(-BACK_MS); focus(Area.PROGRESS) }
+                isOk && canSkipIntro -> skipIntro()
                 isOk -> {
                     if (event.nativeKeyEvent.repeatCount == 0) togglePlay()
                     focus(Area.BUTTONS)
@@ -343,6 +360,19 @@ fun VodPlayerScreen(
         player.playWhenReady = true
         focus(Area.BUTTONS)
     }
+
+    // A correction right after skipping (seeking within 30 s) teaches the
+    // real end of this series' intro for the next episodes.
+    LaunchedEffect(skippedAt) {
+        if (skippedAt < 0) return@LaunchedEffect
+        val after = player.currentPosition
+        delay(30_000)
+        val now = player.currentPosition
+        if (kotlin.math.abs(now - after - 30_000L) > 5_000L) {
+            com.azeyn.player.data.IntroStore.remember(context, entry.title, now - 30_000L)
+        }
+    }
+    LaunchedEffect(entry.streamUrl) { skippedAt = -1L }
 
     LaunchedEffect(entry.streamUrl, duration > 0L) {
         if (duration > 0L) com.azeyn.player.data.DurationStore.put(context, entry.streamUrl, duration)
@@ -551,6 +581,9 @@ fun VodPlayerScreen(
                         CircleIcon(PlayerIcons.Previous, enabled = index > 0) { playIndex(index - 1) }
                         CircleIcon(PlayerIcons.Next, enabled = index < queue.size - 1) { playIndex(index + 1) }
                     }
+                    if (canSkipIntro) {
+                        SkipIntroButton { skipIntro(); showControls() }
+                    }
                     Spacer(Modifier.weight(1f))
                     if (queue.size > 1) CircleIcon(PlayerIcons.Episodes) { sheet = Sheet.EPISODES }
                     CircleIcon(PlayerIcons.Audio) { sheet = Sheet.AUDIO }
@@ -579,6 +612,18 @@ fun VodPlayerScreen(
                     CircleIcon(PlayerIcons.Info) { sheet = Sheet.INFO }
                 }
             }
+        }
+
+        // With the controls hidden, a small hint: OK skips the intro.
+        if (canSkipIntro && !controls && !pauseScreen && sheet == null) {
+            Text(
+                "Intro überspringen  ·  OK",
+                color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 40.dp, bottom = 48.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
+            )
         }
 
         hint?.let { text ->
@@ -714,6 +759,24 @@ private fun ProgressBar(
 }
 
 @Composable
+private fun SkipIntroButton(onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(24.dp)
+    Text(
+        "Intro überspringen",
+        color = if (focused) Color(0xFF0B1220) else Color.White,
+        fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .clip(shape)
+            .background(if (focused) Color.White else Color.White.copy(alpha = 0.14f))
+            .border(1.dp, Color.White.copy(alpha = 0.6f), shape)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    )
+}
+
+@Composable
 private fun PlayButton(playing: Boolean, modifier: Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(
@@ -732,7 +795,7 @@ private fun PlayButton(playing: Boolean, modifier: Modifier, onClick: () -> Unit
 }
 
 @Composable
-private fun CircleIcon(
+internal fun CircleIcon(
     icon: ImageVector,
     enabled: Boolean = true,
     tint: Color = Color.White,

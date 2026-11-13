@@ -81,6 +81,7 @@ import com.azeyn.player.ui.AzIcons
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.glass
+import com.azeyn.player.ui.stopAtBottom
 import com.azeyn.player.ui.live.LivePlayerScreen
 import com.azeyn.player.ui.player.PlayerEntry
 import com.azeyn.player.ui.player.VodPlayerScreen
@@ -275,7 +276,7 @@ fun HomeScreen(
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), state = state.listState, contentPadding = PaddingValues(bottom = 32.dp)) {
+    LazyColumn(Modifier.fillMaxSize().stopAtBottom(), state = state.listState, contentPadding = PaddingValues(bottom = 32.dp)) {
         item { TopBar(source) }
         if (heroes.isNotEmpty()) {
             item {
@@ -586,7 +587,8 @@ private fun PosterTile(title: String, caption: String?, posterUrl: String?, prog
         }
         Spacer(Modifier.height(8.dp))
         Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        caption?.let { Text(it, color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        // Always one caption line, so rows never change height while scrolling.
+        Text(caption ?: " ", color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -55,6 +55,7 @@ import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.SectionSearchField
 import com.azeyn.player.ui.searchKey
 import com.azeyn.player.ui.focusItem
+import com.azeyn.player.ui.stopAtBottom
 import com.azeyn.player.ui.LocalContentEntry
 import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.launch
@@ -176,6 +177,7 @@ fun LiveTvScreen(
                         focusFirstChannel(); true
                     } else false
                 }
+                .stopAtBottom()
                 .width(250.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp)
                 .glass(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -208,7 +210,7 @@ fun LiveTvScreen(
             LazyColumn(
                 state = channelListState,
                 // Left from any channel returns to the group it belongs to.
-                modifier = Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                modifier = Modifier.fillMaxSize().stopAtBottom().onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && !searching) {
                         focusSelectedGroup(); true
                     } else false

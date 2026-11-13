@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -257,3 +259,15 @@ class ContentEntry {
 }
 
 val LocalContentEntry = androidx.compose.runtime.staticCompositionLocalOf { ContentEntry() }
+
+/**
+ * Down at the end of a list stays there instead of jumping into the side
+ * menu (which sits beside the list and would otherwise be picked).
+ */
+fun Modifier.stopAtBottom(): Modifier = this
+    .focusProperties {
+        onExit = {
+            if (requestedFocusDirection == androidx.compose.ui.focus.FocusDirection.Down) cancelFocusChange()
+        }
+    }
+    .focusGroup()
