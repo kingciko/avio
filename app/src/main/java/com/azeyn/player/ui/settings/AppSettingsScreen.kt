@@ -48,6 +48,7 @@ import com.azeyn.player.data.PlaybackHistoryRepository
 import com.azeyn.player.data.RefreshMode
 import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
+import com.azeyn.player.ui.ChoiceTile
 import com.azeyn.player.ui.glass
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -74,38 +75,23 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         Text("Einstellungen", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
 
         Section("Playlist-Aktualisierung")
-        Text(
-            "Sender, Filme und Serien werden auf dem Gerät gespeichert und erst nach diesem Zeitraum neu geladen.",
-            color = Az.Muted, fontSize = 13.sp
-        )
-        Spacer(Modifier.height(6.dp))
-        RefreshMode.entries.forEach { option ->
-            FocusRow(
-                onClick = {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            RefreshMode.entries.forEach { option ->
+                ChoiceTile(option.label, selected = option == mode, modifier = Modifier.weight(1f)) {
                     mode = option
                     CatalogSettings.setRefreshMode(context, option)
-                },
-                selected = option == mode
+                }
+            }
+            ChoiceTile(
+                "↻ Jetzt",
+                if (lastUpdated > 0L) formatDate(lastUpdated) else "Neu laden",
+                modifier = Modifier.weight(1f)
             ) {
-                Text(option.label, color = Color.White, modifier = Modifier.weight(1f))
-                if (option == mode) Text("✓", color = Az.Cyan)
+                CatalogSettings.clearCatalog(context)
+                lastUpdated = 0L
+                message = "Playlist wird beim nächsten Öffnen neu geladen."
+                onDataRefreshed()
             }
-        }
-        Spacer(Modifier.height(4.dp))
-        FocusRow(onClick = {
-            CatalogSettings.clearCatalog(context)
-            lastUpdated = 0L
-            message = "Playlist wird beim nächsten Öffnen neu geladen."
-            onDataRefreshed()
-        }) {
-            Column(Modifier.weight(1f)) {
-                Text("Jetzt aktualisieren", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text(
-                    if (lastUpdated > 0L) "Zuletzt geladen: " + formatDate(lastUpdated) else "Noch keine gespeicherten Daten",
-                    color = Az.Muted, fontSize = 12.sp
-                )
-            }
-            Text("↻", color = Az.Cyan, fontSize = 20.sp)
         }
 
         BackdropSection(onBackdropChanged) { message = it }
@@ -133,17 +119,15 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             Text("Bildcache leeren", color = Color.White, modifier = Modifier.weight(1f))
         }
 
-        Section("Start")
+        Section("Startvideo")
         var intro by remember { mutableStateOf(CatalogSettings.introEnabled(context)) }
-        FocusRow(onClick = {
-            intro = !intro
-            CatalogSettings.setIntroEnabled(context, intro)
-        }, selected = intro) {
-            Column(Modifier.weight(1f)) {
-                Text("Startvideo abspielen", color = Color.White)
-                Text("Kurzes AZEYN-Intro beim Öffnen der App", color = Az.Muted, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ChoiceTile("An", "Intro beim Start", selected = intro, modifier = Modifier.width(180.dp)) {
+                intro = true; CatalogSettings.setIntroEnabled(context, true)
             }
-            Text(if (intro) "An" else "Aus", color = if (intro) Az.Cyan else Az.Muted, fontWeight = FontWeight.SemiBold)
+            ChoiceTile("Aus", "Direkt zur App", selected = !intro, modifier = Modifier.width(180.dp)) {
+                intro = false; CatalogSettings.setIntroEnabled(context, false)
+            }
         }
 
         Section("Über AZEYN Player")
@@ -204,29 +188,24 @@ private fun BackdropSection(onChanged: () -> Unit, onMessage: (String) -> Unit) 
     }
 
     Section("Hintergrund")
-    BackdropMode.entries.forEach { option ->
-        FocusRow(onClick = {
-            mode = option
-            BackdropSettings.setMode(context, option)
-            onChanged()
-        }, selected = option == mode) {
-            Column(Modifier.weight(1f)) {
-                Text(option.label, color = Color.White)
-                Text(option.description, color = Az.Muted, fontSize = 12.sp)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        BackdropMode.entries.forEach { option ->
+            ChoiceTile(option.label, option.description, selected = option == mode, modifier = Modifier.weight(1f)) {
+                mode = option
+                BackdropSettings.setMode(context, option)
+                onChanged()
             }
-            if (option == mode) Text("✓", color = Az.Cyan)
         }
     }
-    if (mode != BackdropMode.PLAIN) {
-        Text("Wechsel", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
-        BackdropInterval.entries.forEach { option ->
-            FocusRow(onClick = {
-                interval = option
-                BackdropSettings.setInterval(context, option)
-                onChanged()
-            }, selected = option == interval) {
-                Text(option.label, color = Color.White, modifier = Modifier.weight(1f))
-                if (option == interval) Text("✓", color = Az.Cyan)
+    if (mode == BackdropMode.AURORA || mode == BackdropMode.POSTERS || mode == BackdropMode.CUSTOM) {
+        Text("Bild wechselt alle", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BackdropInterval.entries.forEach { option ->
+                ChoiceTile(option.label, selected = option == interval, modifier = Modifier.width(150.dp)) {
+                    interval = option
+                    BackdropSettings.setInterval(context, option)
+                    onChanged()
+                }
             }
         }
     }

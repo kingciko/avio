@@ -5,9 +5,9 @@ import java.io.File
 
 /** How often saved playlist data (channels, movies, series) is reloaded. */
 enum class RefreshMode(val label: String, val maxAgeMs: Long?) {
-    DAILY("Alle 24 Stunden", 24L * 60L * 60L * 1000L),
-    WEEKLY("Einmal pro Woche", 7L * 24L * 60L * 60L * 1000L),
-    MANUAL("Nur manuell", null)
+    DAILY("Täglich", 24L * 60L * 60L * 1000L),
+    WEEKLY("Wöchentlich", 7L * 24L * 60L * 60L * 1000L),
+    MANUAL("Manuell", null)
 }
 
 object CatalogSettings {

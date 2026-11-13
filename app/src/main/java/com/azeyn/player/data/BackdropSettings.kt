@@ -5,18 +5,18 @@ import org.json.JSONArray
 
 /** What the app shows behind its pages. */
 enum class BackdropMode(val label: String, val description: String) {
-    AZEYN("AZEYN Standard", "Ruhige blaue Wellen mit sanftem Lichteinfall"),
-    AURORA("Aurora", "Animierte Farbverläufe in Blautönen, die langsam wechseln"),
-    POSTERS("Filme & Serien", "Wechselnde Poster aus deiner Playlist"),
-    CUSTOM("Eigene Bilder", "Bilder vom Gerät oder per Link"),
-    PLAIN("Schlicht", "Ruhiger dunkelblauer Hintergrund")
+    AZEYN("AZEYN", "Blaue Wellen"),
+    AURORA("Aurora", "Bewegte Farben"),
+    POSTERS("Poster", "Aus deiner Playlist"),
+    CUSTOM("Eigene", "Bilder vom Gerät/Link"),
+    PLAIN("Schlicht", "Nur Dunkelblau")
 }
 
 /** How often the background changes. */
 enum class BackdropInterval(val label: String, val ms: Long) {
-    FAST("Alle 20 Sekunden", 20_000L),
-    NORMAL("Jede Minute", 60_000L),
-    SLOW("Alle 5 Minuten", 300_000L)
+    FAST("20 Sek.", 20_000L),
+    NORMAL("1 Min.", 60_000L),
+    SLOW("5 Min.", 300_000L)
 }
 
 object BackdropSettings {

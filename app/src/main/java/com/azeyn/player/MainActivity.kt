@@ -138,6 +138,7 @@ private fun AzeynApp() {
 
     val backdrop = remember { com.azeyn.player.ui.BackdropState() }
     val homeState = remember(refreshPlaylists) { com.azeyn.player.ui.home.HomeState() }
+    val contentEntry = remember { com.azeyn.player.ui.ContentEntry() }
     com.azeyn.player.ui.BackdropDriver(backdrop, context, repository, refreshPlaylists)
 
     MaterialTheme(colorScheme = darkColorScheme(background=Bg, surface=com.azeyn.player.ui.Az.SurfaceSolid, primary=Violet, secondary=Cyan, onBackground=Color.White, onSurface=Color.White)) {
@@ -162,6 +163,7 @@ private fun AzeynApp() {
         if (fullscreenContent != null) {
             Box(Modifier.fillMaxSize().background(Color.Black)) { fullscreenContent() }
         } else
+        androidx.compose.runtime.CompositionLocalProvider(com.azeyn.player.ui.LocalContentEntry provides contentEntry) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
         val screenW = maxWidth
         val screenH = maxHeight
@@ -197,8 +199,14 @@ private fun AzeynApp() {
                         .padding(horizontal = 10.dp, vertical = 18.dp)
                         // Nothing lies left of the menu: keep focus here instead of losing it off-screen.
                         .onPreviewKeyEvent { event ->
-                            event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
-                                event.key == androidx.compose.ui.input.key.Key.DirectionLeft
+                            if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key) {
+                                androidx.compose.ui.input.key.Key.DirectionLeft -> true
+                                // Right: into the page at its remembered group, not the item beside the menu.
+                                androidx.compose.ui.input.key.Key.DirectionRight ->
+                                    contentEntry.focus?.let { it(); true } ?: false
+                                else -> false
+                            }
                         }
                 ) {
                     Brand(compact = !railFocused)
@@ -288,6 +296,7 @@ private fun AzeynApp() {
                     }
                 }
             }
+        }
         }
         }
     }

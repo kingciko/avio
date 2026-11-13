@@ -30,6 +30,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,7 @@ import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.glass
 import com.azeyn.player.ui.focusItem
+import com.azeyn.player.ui.LocalContentEntry
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.player.VodPlayerScreen
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -81,6 +83,8 @@ class VodState {
     var groupId by mutableStateOf<String?>(null)
     var detail by mutableStateOf<VodItem?>(null)
     var query by mutableStateOf("")
+    /** Set when a title opens, so focus returns to the group afterwards. */
+    var returnFocus = false
 }
 
 /** Movies or series: groups on the left, poster grid on the right, detail page on select. */
@@ -166,6 +170,24 @@ fun VodScreen(
     val selectedGroupFocus = remember { FocusRequester() }
     var focusedIndex by remember { mutableStateOf(-1) }
     val scope = rememberCoroutineScope()
+
+    fun focusSelectedGroup() {
+        val target = allGroups.indexOfFirst { it?.id == state.groupId }.coerceAtLeast(0)
+        scope.launch { groupListState.focusItem(target, selectedGroupFocus) }
+    }
+
+    // From the side menu, focus enters at the remembered group (first time: "Alle").
+    val entry = LocalContentEntry.current
+    DisposableEffect(entry, allGroups) {
+        entry.focus = { focusSelectedGroup() }
+        onDispose { entry.focus = null }
+    }
+    LaunchedEffect(Unit) {
+        if (state.returnFocus) {
+            state.returnFocus = false
+            focusSelectedGroup()
+        }
+    }
     Row(Modifier.fillMaxSize()) {
         LazyColumn(
             state = groupListState,
@@ -217,8 +239,7 @@ fun VodScreen(
                         if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && !searching) {
                             val column = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == focusedIndex }?.column ?: 0
                             if (column == 0) {
-                                val target = allGroups.indexOfFirst { it?.id == state.groupId }.coerceAtLeast(0)
-                                scope.launch { groupListState.focusItem(target, selectedGroupFocus) }
+                                focusSelectedGroup()
                                 true
                             } else false
                         } else false
@@ -231,7 +252,7 @@ fun VodScreen(
                             (if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier)
                                 .onFocusChanged { if (it.hasFocus) focusedIndex = index }
                         ) {
-                            PosterCard(item.name, item.posterUrl, item.rating?.let { "★ $it" }) { state.detail = item }
+                            PosterCard(item.name, item.posterUrl, item.rating?.let { "★ $it" }) { state.returnFocus = true; state.detail = item }
                         }
                     }
                 }

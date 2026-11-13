@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -203,3 +204,56 @@ suspend fun focusSoon(requester: androidx.compose.ui.focus.FocusRequester) {
         runCatching { requester.requestFocus() }
     }
 }
+
+/**
+ * Compact choice tile for settings: glass when idle, blue when chosen,
+ * white while focused. Several sit side by side in a row.
+ */
+@Composable
+fun ChoiceTile(
+    title: String,
+    subtitle: String? = null,
+    selected: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(16.dp)
+    androidx.compose.foundation.layout.Column(
+        modifier
+            .height(74.dp)
+            .then(
+                when {
+                    focused -> Modifier.clip(shape).background(Color.White)
+                    selected -> Modifier.clip(shape)
+                        .background(Brush.horizontalGradient(listOf(Az.Violet, Color(0xFF4F7BD0))))
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), shape)
+                    else -> Modifier.glass(shape)
+                }
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+    ) {
+        val main = if (focused) Color(0xFF0B1220) else Color.White
+        Text(
+            (if (selected) "✓ " else "") + title, color = main, fontSize = 15.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
+        subtitle?.let {
+            Text(
+                it, color = if (focused) Color(0xFF34405A) else Color.White.copy(alpha = 0.7f), fontSize = 11.sp,
+                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/** Lets the side menu hand focus to the current page (its selected group). */
+class ContentEntry {
+    var focus: (() -> Unit)? = null
+}
+
+val LocalContentEntry = androidx.compose.runtime.staticCompositionLocalOf { ContentEntry() }

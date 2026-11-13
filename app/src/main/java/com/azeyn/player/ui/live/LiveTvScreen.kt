@@ -55,12 +55,16 @@ import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.SectionSearchField
 import com.azeyn.player.ui.searchKey
 import com.azeyn.player.ui.focusItem
+import com.azeyn.player.ui.LocalContentEntry
+import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.launch
 
 /** Survives leaving the screen for the full-screen player, so group and search stay. */
 class LiveTvState {
     var groupId by mutableStateOf<String?>(null)
     var query by mutableStateOf("")
+    /** Set when the player opens, so focus returns to the group afterwards. */
+    var returnFocus = false
 }
 
 /**
@@ -149,6 +153,19 @@ fun LiveTvScreen(
         scope.launch { groupListState.focusItem(target, selectedGroupFocus) }
     }
 
+    // From the side menu, focus enters at the remembered group (first time: "Alle Sender").
+    val entry = LocalContentEntry.current
+    DisposableEffect(entry, allGroups) {
+        entry.focus = { focusSelectedGroup() }
+        onDispose { entry.focus = null }
+    }
+    LaunchedEffect(Unit) {
+        if (state.returnFocus) {
+            state.returnFocus = false
+            focusSelectedGroup()
+        }
+    }
+
     Row(Modifier.fillMaxSize()) {
         LazyColumn(
             state = groupListState,
@@ -211,6 +228,7 @@ fun LiveTvScreen(
                         onClick = {
                             val list = channels
                             val groupId = if (searching) null else state.groupId
+                            state.returnFocus = true
                             openFullscreen {
                                 LivePlayerScreen(
                                     catalog = catalog,
