@@ -100,7 +100,11 @@ data class PlayerEntry(
     val streamUrl: String,
     val favoriteKey: String,
     val meta: String? = null,
-    val episodeTitle: String? = null
+    val episodeTitle: String? = null,
+    /** For intro/recap/credits timestamps from TheIntroDB. */
+    val tmdbId: String? = null,
+    val season: Int? = null,
+    val episode: Int? = null
 )
 
 private class TrackOption(val label: String, val group: Tracks.Group?, val trackIndex: Int, val selected: Boolean)
@@ -218,17 +222,39 @@ fun VodPlayerScreen(
 
     val isEpisode = entry.episodeTitle != null
     val knownIntroEnd = remember(entry.title) { com.azeyn.player.data.IntroStore.introEnd(context, entry.title) }
-    val canSkipIntro = isEpisode && skippedAt < 0 && position in 1_000L until com.azeyn.player.data.IntroStore.WINDOW_MS &&
-        (knownIntroEnd == null || position < knownIntroEnd - 2_000L) && errorText == null
 
-    fun skipIntro() {
-        val target = knownIntroEnd?.takeIf { it > player.currentPosition }
-            ?: (player.currentPosition + com.azeyn.player.data.IntroStore.DEFAULT_SKIP_MS)
-        player.seekTo(target)
-        position = target
-        skippedAt = System.currentTimeMillis()
-        flash("Intro übersprungen")
+    // Exact segments from TheIntroDB when the episode is known there.
+    var segments by remember(entry.streamUrl) { mutableStateOf<com.azeyn.player.data.EpisodeSegments?>(null) }
+    LaunchedEffect(entry.streamUrl, duration > 0L) {
+        val id = entry.tmdbId ?: return@LaunchedEffect
+        val s = entry.season ?: return@LaunchedEffect
+        val e = entry.episode ?: return@LaunchedEffect
+        if (segments != null || duration <= 0L) return@LaunchedEffect
+        segments = com.azeyn.player.data.IntroDbClient.episode(id, s, e, duration)
     }
+
+    /** Label and target of the skip button right now; target -1 = next episode. */
+    val skip: Pair<String, Long>? = run {
+        if (!isEpisode || errorText != null) return@run null
+        val seg = segments
+        if (seg != null) {
+            fun active(s: com.azeyn.player.data.Segment) =
+                s.endMs != null && position >= (s.startMs ?: 0L) && position < s.endMs - 1_000L
+            seg.recap.firstOrNull(::active)?.let { return@run "Rückblick überspringen" to it.endMs!! }
+            seg.intro.firstOrNull(::active)?.let { return@run "Intro überspringen" to it.endMs!! }
+            if (index < queue.size - 1) {
+                seg.credits.firstOrNull { c -> c.startMs != null && position >= c.startMs && (c.endMs == null || position < c.endMs) }
+                    ?.let { return@run "Nächste Folge" to -1L }
+            }
+            return@run null
+        }
+        // Not in TheIntroDB: the old rule (first minutes, learned per series).
+        if (skippedAt >= 0 || position !in 1_000L until com.azeyn.player.data.IntroStore.WINDOW_MS) return@run null
+        if (knownIntroEnd != null && position >= knownIntroEnd - 2_000L) return@run null
+        "Intro überspringen" to (knownIntroEnd?.takeIf { it > position }
+            ?: (position + com.azeyn.player.data.IntroStore.DEFAULT_SKIP_MS))
+    }
+    val canSkipIntro = skip != null
 
     fun seekBy(deltaMs: Long) {
         val max = if (duration > 0) duration else Long.MAX_VALUE
@@ -254,6 +280,18 @@ fun VodPlayerScreen(
         saveProgress()
         index = target
         showControls()
+    }
+
+    fun skipIntro() {
+        val (label, target) = skip ?: return
+        if (target < 0) {
+            playIndex(index + 1)
+            return
+        }
+        player.seekTo(target)
+        position = target
+        if (segments == null) skippedAt = System.currentTimeMillis()
+        flash(if (label.startsWith("Rückblick")) "Rückblick übersprungen" else "Intro übersprungen")
     }
 
     fun handleKey(event: KeyEvent): Boolean {
@@ -582,7 +620,7 @@ fun VodPlayerScreen(
                         CircleIcon(PlayerIcons.Next, enabled = index < queue.size - 1) { playIndex(index + 1) }
                     }
                     if (canSkipIntro) {
-                        SkipIntroButton { skipIntro(); showControls() }
+                        SkipIntroButton(skip?.first ?: "Intro überspringen") { skipIntro(); showControls() }
                     }
                     Spacer(Modifier.weight(1f))
                     if (queue.size > 1) CircleIcon(PlayerIcons.Episodes) { sheet = Sheet.EPISODES }
@@ -617,7 +655,7 @@ fun VodPlayerScreen(
         // With the controls hidden, a small hint: OK skips the intro.
         if (canSkipIntro && !controls && !pauseScreen && sheet == null) {
             Text(
-                "Intro überspringen  ·  OK",
+                (skip?.first ?: "Intro überspringen") + "  ·  OK",
                 color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 40.dp, bottom = 48.dp)
                     .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
@@ -759,11 +797,11 @@ private fun ProgressBar(
 }
 
 @Composable
-private fun SkipIntroButton(onClick: () -> Unit) {
+private fun SkipIntroButton(label: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(24.dp)
     Text(
-        "Intro überspringen",
+        label,
         color = if (focused) Color(0xFF0B1220) else Color.White,
         fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier

@@ -48,7 +48,9 @@ data class VodMeta(
     val rating: String? = null,
     val backdropUrl: String? = null,
     /** YouTube video id or link from the provider. */
-    val trailer: String? = null
+    val trailer: String? = null,
+    /** TMDB id of the movie or series, if the provider sends it. */
+    val tmdbId: String? = null
 )
 
 data class VodEpisode(val title: String, val season: Int, val number: Int, val streamUrl: String, val key: String)
@@ -365,7 +367,8 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
             duration = s("duration"),
             rating = s("rating")?.takeIf { it != "0" },
             backdropUrl = backdrop ?: s("movie_image", "cover"),
-            trailer = s("youtube_trailer", "trailer")
+            trailer = s("youtube_trailer", "trailer"),
+            tmdbId = s("tmdb", "tmdb_id")?.takeIf { id -> id.all(Char::isDigit) && id != "0" }
         )
     }
 

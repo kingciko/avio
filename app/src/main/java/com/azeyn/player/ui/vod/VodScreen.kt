@@ -395,7 +395,10 @@ private fun SeriesDetail(
                                 streamUrl = e.streamUrl,
                                 favoriteKey = FavoritesRepository.key(playlist.id, "episode:" + e.key),
                                 meta = "Staffel ${e.season} · Folge ${e.number}",
-                                episodeTitle = e.title
+                                episodeTitle = e.title,
+                                tmdbId = meta?.tmdbId,
+                                season = e.season,
+                                episode = e.number
                             )
                         }
                         val start = all.indexOfFirst { it.key == episode.key }.coerceAtLeast(0)
