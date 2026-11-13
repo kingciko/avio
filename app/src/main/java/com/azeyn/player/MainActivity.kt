@@ -26,6 +26,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
+import com.azeyn.player.ui.glass
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -315,25 +316,32 @@ private fun navIcon(section: String) = when (section) {
     var user by remember(initial?.id){mutableStateOf(initial?.username.orEmpty())}; var password by remember(initial?.id){mutableStateOf(initial?.secret.orEmpty())}; var m3u by remember(initial?.id){mutableStateOf(initial?.endpoint.orEmpty())}; var epgUrl by remember(initial?.id){mutableStateOf(initial?.epgUrl.orEmpty())}
     var error by remember{mutableStateOf<String?>(null)}
     var showPassword by remember(initial?.id){mutableStateOf(false)}
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 820.dp)
+        .glass(RoundedCornerShape(24.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text(if(initial==null) "PLAYLIST VERBINDEN" else "PLAYLIST BEARBEITEN",color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
         Text(if(initial==null) "Deine Inhalte. Deine Wahl." else "Quelle aktualisieren",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            listOf("Xtream Codes","M3U URL").forEach{Button(onClick={type=it;error=null},colors=ButtonDefaults.buttonColors(containerColor=if(type==it)Violet else Elevated)){Text(it)}}
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            listOf("Xtream Codes","M3U URL").forEach { option ->
+                com.azeyn.player.ui.TvPill(option, selected = type == option) { type = option; error = null }
+            }
         }
-        OutlinedTextField(name,{name=it},label={Text("Playlist-Name (optional)")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true)
+        com.azeyn.player.ui.TvTextField(name, { name = it }, "Playlist-Name (optional)", keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
         if(type=="Xtream Codes") {
-            OutlinedTextField(server,{server=it},label={Text("Server-URL")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true)
-            OutlinedTextField(user,{user=it},label={Text("Benutzername")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true)
-            OutlinedTextField(password,{password=it},label={Text("Passwort")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true,visualTransformation=if(showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation())
-            TextButton(onClick={showPassword=!showPassword}){Text(if(showPassword) "Verbergen" else "Anzeigen",color=Cyan)}
-        } else OutlinedTextField(m3u,{m3u=it},label={Text("M3U-Playlist-URL")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true)
-        OutlinedTextField(epgUrl,{epgUrl=it},label={Text("EPG-URL (optional, XMLTV)")},modifier=Modifier.fillMaxWidth().focusable(),singleLine=true)
+            com.azeyn.player.ui.TvTextField(server, { server = it }, "Server-URL (http://…)")
+            com.azeyn.player.ui.TvTextField(user, { user = it }, "Benutzername", keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.azeyn.player.ui.TvTextField(password, { password = it }, "Passwort", Modifier.weight(1f), password = !showPassword,
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
+                Spacer(Modifier.width(10.dp))
+                com.azeyn.player.ui.TvPill(if (showPassword) "Verbergen" else "Anzeigen") { showPassword = !showPassword }
+            }
+        } else com.azeyn.player.ui.TvTextField(m3u, { m3u = it }, "M3U-Playlist-URL")
+        com.azeyn.player.ui.TvTextField(epgUrl, { epgUrl = it }, "EPG-URL (optional, XMLTV)")
         Text("AZEYN liefert keine Sender oder Streams. Zugangsdaten und EPG-Adresse werden lokal geschützt gespeichert.",color=Muted,fontSize=12.sp)
         error?.let { Text(it,color=Color(0xFFFF7777)) }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            OutlinedButton(onClick=onBack){Text("Zurück")}
-            Button(onClick={
+            com.azeyn.player.ui.TvPill("Zurück", onClick = onBack)
+            com.azeyn.player.ui.TvPill("Speichern", selected = true, onClick = {
                 val endpoint=if(type=="Xtream Codes") server.trim().trimEnd('/') else m3u.trim()
                 when {
                     endpoint.isBlank() -> error="Bitte eine Server- oder M3U-URL eingeben."
@@ -373,7 +381,7 @@ private fun navIcon(section: String) = when (section) {
                         ))
                     }
                 }
-            },colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Speichern")}
+            })
         }
     }
 }

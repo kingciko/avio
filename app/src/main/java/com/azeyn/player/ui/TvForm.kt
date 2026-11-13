@@ -1,0 +1,137 @@
+package com.azeyn.player.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * Text field for the remote. Up/down move between fields; OK opens the
+ * keyboard; "Weiter"/OK on the keyboard closes it and moves to the next
+ * field. The focused field gets a clear white frame.
+ */
+@Composable
+fun TvTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    password: Boolean = false,
+    keyboardType: KeyboardType = KeyboardType.Uri
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var focused by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(editing) { if (editing) keyboard?.show() }
+
+    fun finish() {
+        editing = false
+        keyboard?.hide()
+        focusManager.moveFocus(FocusDirection.Down)
+    }
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        singleLine = true,
+        readOnly = !editing,
+        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (password) KeyboardType.Password else keyboardType,
+            imeAction = ImeAction.Next,
+            autoCorrectEnabled = false
+        ),
+        keyboardActions = KeyboardActions(onNext = { finish() }, onDone = { finish() }),
+        shape = RoundedCornerShape(14.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = Color.White,
+            unfocusedTextColor = Color.White,
+            focusedBorderColor = Color.White,
+            unfocusedBorderColor = Color.White.copy(alpha = 0.28f),
+            focusedLabelColor = Color.White,
+            unfocusedLabelColor = Color.White.copy(alpha = 0.7f),
+            focusedContainerColor = Color.White.copy(alpha = 0.16f),
+            unfocusedContainerColor = Color.White.copy(alpha = 0.05f),
+            cursorColor = Az.Cyan
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .onFocusChanged {
+                focused = it.isFocused
+                if (!it.isFocused) editing = false
+            }
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                        if (editing) finish() else editing = true
+                        true
+                    }
+                    Key.DirectionDown -> if (!editing) focusManager.moveFocus(FocusDirection.Down) else false
+                    Key.DirectionUp -> if (!editing) focusManager.moveFocus(FocusDirection.Up) else false
+                    else -> false
+                }
+            }
+    )
+}
+
+/** Pill button for forms: blue when chosen, white while focused, glass otherwise. */
+@Composable
+fun TvPill(label: String, selected: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(24.dp)
+    Text(
+        label,
+        color = if (focused) Color(0xFF0B1220) else Color.White,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = modifier
+            .then(
+                when {
+                    focused -> Modifier.clip(shape).background(Color.White)
+                    selected -> Modifier.clip(shape).background(Brush.horizontalGradient(listOf(Az.Violet, Color(0xFF4F7BD0))))
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), shape)
+                    else -> Modifier.glass(shape)
+                }
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 11.dp)
+    )
+}
