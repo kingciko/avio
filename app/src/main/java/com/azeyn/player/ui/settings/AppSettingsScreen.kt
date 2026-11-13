@@ -119,6 +119,17 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             Text("Bildcache leeren", color = Color.White, modifier = Modifier.weight(1f))
         }
 
+        Section("Darstellung")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            com.azeyn.player.data.UiSize.entries.forEach { option ->
+                ChoiceTile(
+                    option.label, option.description,
+                    selected = option == com.azeyn.player.data.UiSizeSetting.current,
+                    modifier = Modifier.width(180.dp)
+                ) { com.azeyn.player.data.UiSizeSetting.set(context, option) }
+            }
+        }
+
         Section("Startvideo")
         var intro by remember { mutableStateOf(CatalogSettings.introEnabled(context)) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

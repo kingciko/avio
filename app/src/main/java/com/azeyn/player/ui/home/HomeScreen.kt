@@ -92,6 +92,8 @@ import java.util.Locale
 
 private const val ROW_LENGTH = 20
 private const val HERO_COUNT = 6
+/** At most this many tiles per row on Home. */
+private const val ROW_MAX = 6
 
 /**
  * Everything the start page shows, kept by the app while other pages or the
@@ -136,6 +138,8 @@ fun HomeScreen(
     onAddPlaylist: () -> Unit,
     onOpenMovie: (VodItem) -> Unit,
     onOpenSeries: (VodItem) -> Unit,
+    onShowAllMovies: () -> Unit = {},
+    onShowAllSeries: () -> Unit = {},
     openFullscreen: ((@Composable () -> Unit)?) -> Unit,
     state: HomeState = remember { HomeState() }
 ) {
@@ -306,7 +310,7 @@ fun HomeScreen(
         if (continueShelf.isNotEmpty()) {
             item { SectionHeader("Weiterschauen", continueShelf.size) }
             item {
-                Shelf(continueShelf) { entry ->
+                Shelf(continueShelf.take(ROW_MAX)) { entry ->
                     val remaining = if (entry.durationMs > 0) entry.durationMs - entry.positionMs else -1L
                     PosterTile(
                         title = entry.title,
@@ -319,10 +323,10 @@ fun HomeScreen(
             }
         }
         if (liveNow.isNotEmpty()) {
-            item { SectionHeader("Live auf deinen Sendern", liveNow.size) }
+            item { SectionHeader("Zuletzt geschaute Sender", liveNow.size) }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    items(liveNow, key = { it.key }) { channel ->
+                LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(liveNow.take(ROW_MAX), key = { it.key }) { channel ->
                         LiveTile(liveCatalog, channel) { playLive(channel, emptyList()) }
                     }
                 }
@@ -331,8 +335,8 @@ fun HomeScreen(
         if (fixtures.isNotEmpty()) {
             item { SectionHeader("Sport heute", fixtures.size) }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    items(fixtures.take(30), key = { it.sport + it.id }) { fixture ->
+                LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(fixtures.take(ROW_MAX), key = { it.sport + it.id }) { fixture ->
                         FixtureCard(fixture) { pickedFixture = fixture }
                     }
                 }
@@ -341,13 +345,13 @@ fun HomeScreen(
         if (favoriteShelf.isNotEmpty()) {
             item { SectionHeader("Favoriten: Filme & Serien", favoriteShelf.size) }
             item {
-                Shelf(favoriteShelf) { entry ->
+                Shelf(favoriteShelf.take(ROW_MAX)) { entry ->
                     PosterTile(entry.title, entry.subtitle, entry.posterUrl, null) { playShelf(entry) }
                 }
             }
         }
-        item { NewRow("Neue Filme", newMovies, onOpenMovie) }
-        item { NewRow("Neue Serien", newSeries, onOpenSeries) }
+        item { NewRow("Neue Filme", newMovies, onOpenMovie, onShowAllMovies) }
+        item { NewRow("Neue Serien", newSeries, onOpenSeries, onShowAllSeries) }
     }
 
     pickedFixture?.let { fixture ->
@@ -409,7 +413,7 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
     }
     val current = items[page.coerceIn(0, items.size - 1)]
     Box(
-        Modifier.fillMaxWidth().height(400.dp)
+        Modifier.fillMaxWidth().height(330.dp)
             .onFocusChanged { focusedInside = it.hasFocus }
     ) {
         Crossfade(current, animationSpec = tween(900), label = "hero", modifier = Modifier.align(Alignment.TopEnd)) { hero ->
@@ -440,8 +444,8 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                current.item.name, color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Bold,
-                lineHeight = 46.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                current.item.name, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold,
+                lineHeight = 36.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -521,7 +525,7 @@ private fun SectionHeader(title: String, count: Int? = null) {
         Modifier.padding(start = 40.dp, end = 32.dp, top = 22.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         if (count != null && count > 0) {
             Spacer(Modifier.width(10.dp))
             Text(
@@ -534,7 +538,7 @@ private fun SectionHeader(title: String, count: Int? = null) {
 
 @Composable
 private fun Shelf(entries: List<ShelfEntry>, tile: @Composable (ShelfEntry) -> Unit) {
-    LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(entries, key = { it.url }) { tile(it) }
     }
 }
@@ -555,7 +559,7 @@ private fun FocusTile(width: Dp, onClick: () -> Unit, content: @Composable (Bool
 
 @Composable
 private fun PosterTile(title: String, caption: String?, posterUrl: String?, progress: Float?, onClick: () -> Unit) {
-    FocusTile(150.dp, onClick) { focused ->
+    FocusTile(112.dp, onClick) { focused ->
         val shape = RoundedCornerShape(12.dp)
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
@@ -589,7 +593,7 @@ private fun PosterTile(title: String, caption: String?, posterUrl: String?, prog
 @Composable
 private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> Unit) {
     val info by produceState<NowNext?>(null, channel.key) { value = runCatching { catalog.nowNext(channel) }.getOrNull() }
-    FocusTile(300.dp, onClick) { focused ->
+    FocusTile(230.dp, onClick) { focused ->
         val shape = RoundedCornerShape(14.dp)
         Column(
             Modifier.fillMaxWidth()
@@ -602,7 +606,7 @@ private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> 
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
+                    Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
                         .background(Brush.linearGradient(listOf(Color(0xFF3A63B8), Color(0xFF1A2C66)))),
                     contentAlignment = Alignment.Center
                 ) {
@@ -643,18 +647,40 @@ private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> 
 }
 
 @Composable
-private fun NewRow(title: String, items: List<VodItem>?, onOpen: (VodItem) -> Unit) {
+private fun NewRow(title: String, items: List<VodItem>?, onOpen: (VodItem) -> Unit, onShowAll: () -> Unit) {
     if (items != null && items.isEmpty()) return
-    SectionHeader(title, items?.size)
+    SectionHeader(title)
     if (items == null) {
         Box(Modifier.fillMaxWidth().height(60.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = Az.Cyan, strokeWidth = 2.dp)
         }
         return
     }
-    LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        items(items, key = { it.key }) { item ->
+    LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(items.take(ROW_MAX), key = { it.key }) { item ->
             PosterTile(item.name, item.rating?.takeIf { it.isNotBlank() && it != "0" }?.let { "★ $it" }, item.posterUrl, null) { onOpen(item) }
+        }
+        if (items.size > ROW_MAX) item(key = "more") { MoreTile(onShowAll) }
+    }
+}
+
+/** "Weitere" at the end of a row: opens the full section. */
+@Composable
+private fun MoreTile(onClick: () -> Unit) {
+    FocusTile(112.dp, onClick) { focused ->
+        val shape = RoundedCornerShape(12.dp)
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+                .then(
+                    if (focused) Modifier.clip(shape).background(Color.White)
+                    else Modifier.glass(shape, strong = true)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("›", color = if (focused) Color(0xFF0B1220) else Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light)
+                Text("Weitere", color = if (focused) Color(0xFF0B1220) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }

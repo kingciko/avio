@@ -79,14 +79,23 @@ class MainActivity : ComponentActivity() {
             android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
             android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         )
+        com.azeyn.player.data.UiSizeSetting.load(this)
         setContent {
             // Intro once per app start (not again after rotation), if enabled.
             var showIntro by androidx.compose.runtime.saveable.rememberSaveable {
                 mutableStateOf(com.azeyn.player.data.CatalogSettings.introEnabled(this))
             }
-            Box(Modifier.fillMaxSize().background(Color(0xFF101826))) {
-                if (showIntro) com.azeyn.player.ui.IntroScreen(onFinished = { showIntro = false })
-                else AzeynApp()
+            // Text, tiles and spacing follow the size chosen in the settings.
+            val base = androidx.compose.ui.platform.LocalDensity.current
+            val factor = com.azeyn.player.data.UiSizeSetting.current.factor
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides
+                    androidx.compose.ui.unit.Density(base.density * factor, base.fontScale)
+            ) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF101826))) {
+                    if (showIntro) com.azeyn.player.ui.IntroScreen(onFinished = { showIntro = false })
+                    else AzeynApp()
+                }
             }
         }
         // Lists load while the intro plays.
@@ -248,6 +257,8 @@ private fun AzeynApp() {
                             onAddPlaylist = { editingPlaylist = null; showAdd = true },
                             onOpenMovie = { movieState.detail = it; selected = "Filme" },
                             onOpenSeries = { seriesState.detail = it; selected = "Serien" },
+                            onShowAllMovies = { movieState.groupId = null; movieState.detail = null; selected = "Filme" },
+                            onShowAllSeries = { seriesState.groupId = null; seriesState.detail = null; selected = "Serien" },
                             openFullscreen = { fullscreen = it },
                             state = homeState
                         )
