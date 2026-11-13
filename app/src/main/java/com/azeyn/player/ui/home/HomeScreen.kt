@@ -258,7 +258,12 @@ fun HomeScreen(
                             )
                         }
                     },
-                    onDetails = { onOpenMovie(it.item) }
+                    onDetails = { onOpenMovie(it.item) },
+                    onTrailer = { hero ->
+                        openFullscreen {
+                            com.azeyn.player.ui.player.TrailerPlayerScreen(hero.item.name, hero.meta?.trailer) { openFullscreen(null) }
+                        }
+                    }
                 )
             }
         }
@@ -358,7 +363,7 @@ private fun TopBar(source: PlaylistConfig) {
 
 /** Feature area: picture on the right fading into the background, text on the left. */
 @Composable
-private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (HeroItem) -> Unit) {
+private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (HeroItem) -> Unit, onTrailer: (HeroItem) -> Unit) {
     var page by remember { mutableIntStateOf(0) }
     var focusedInside by remember { mutableStateOf(false) }
     LaunchedEffect(items.size, focusedInside, page) {
@@ -417,6 +422,7 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (current.streamUrl != null) PillButton("Abspielen", AzIcons.Play, primary = true) { onPlay(current) }
+                PillButton("Trailer", AzIcons.Movie, primary = false) { onTrailer(current) }
                 PillButton("Details", AzIcons.Info, primary = current.streamUrl == null) { onDetails(current) }
             }
         }

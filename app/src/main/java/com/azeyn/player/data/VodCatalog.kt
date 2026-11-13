@@ -43,7 +43,9 @@ data class VodMeta(
     val year: String? = null,
     val duration: String? = null,
     val rating: String? = null,
-    val backdropUrl: String? = null
+    val backdropUrl: String? = null,
+    /** YouTube video id or link from the provider. */
+    val trailer: String? = null
 )
 
 data class VodEpisode(val title: String, val season: Int, val number: Int, val streamUrl: String, val key: String)
@@ -322,7 +324,8 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
             year = s("releasedate", "releaseDate", "release_date")?.take(4),
             duration = s("duration"),
             rating = s("rating")?.takeIf { it != "0" },
-            backdropUrl = backdrop ?: s("movie_image", "cover")
+            backdropUrl = backdrop ?: s("movie_image", "cover"),
+            trailer = s("youtube_trailer", "trailer")
         )
     }
 

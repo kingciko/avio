@@ -279,7 +279,7 @@ private fun MovieDetail(
         val url = streamUrl
         if (url == null) {
             if (error != null) Text(error!!, color = Az.Error) else CircularProgressIndicator(color = Az.Cyan)
-        } else {
+        } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ActionButton("▶  Abspielen", Modifier.focusRequester(playFocus), primary = true) {
                 val playlist = catalog.playlist
                 openFullscreen {
@@ -299,6 +299,12 @@ private fun MovieDetail(
                         playlistId = playlist.id,
                         onClose = { openFullscreen(null) }
                     )
+                }
+            }
+            ActionButton("🎬  Trailer") {
+                val trailer = meta?.trailer
+                openFullscreen {
+                    com.azeyn.player.ui.player.TrailerPlayerScreen(item.name, trailer) { openFullscreen(null) }
                 }
             }
         }
@@ -324,6 +330,13 @@ private fun SeriesDetail(
 
     DetailFrame(item, meta, onBack) {
         val list = seasons
+        ActionButton("🎬  Trailer") {
+            val trailer = meta?.trailer
+            openFullscreen {
+                com.azeyn.player.ui.player.TrailerPlayerScreen(item.name, trailer) { openFullscreen(null) }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
         when {
             list == null && error != null -> Text(error!!, color = Az.Error)
             list == null -> CircularProgressIndicator(color = Az.Cyan)
