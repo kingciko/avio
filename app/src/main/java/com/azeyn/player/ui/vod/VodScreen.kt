@@ -106,7 +106,7 @@ fun VodScreen(
         return
     }
 
-    val catalog = remember(source.id, kind) { VodCatalog(context, source, kind) }
+    val catalog = remember(source.id, kind) { com.azeyn.player.data.Catalogs.vod(context, source, kind) }
 
     val detail = state.detail
     if (detail != null) {

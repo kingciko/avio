@@ -6,6 +6,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.async
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -48,6 +51,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     private val mutex = Mutex()
     private var groups: List<LiveGroup> = emptyList()
     private var channels: List<LiveChannel>? = null
+    private var byGroup: Map<String?, List<LiveChannel>> = emptyMap()
     private val epgCache = HashMap<String, Pair<Long, NowNext>>()
 
     val hasEpg: Boolean get() = isXtream
@@ -61,7 +65,13 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     suspend fun channels(groupId: String?): List<LiveChannel> {
         ensureLoaded()
         val all = channels ?: emptyList()
-        return if (groupId == null) all else all.filter { it.groupId == groupId }
+        return if (groupId == null) all else byGroup[groupId] ?: emptyList()
+    }
+
+    private fun setData(newGroups: List<LiveGroup>, newChannels: List<LiveChannel>) {
+        groups = newGroups
+        channels = newChannels
+        byGroup = newChannels.groupBy { it.groupId }
     }
 
     suspend fun refresh() {
@@ -80,16 +90,45 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     }
 
     private suspend fun loadXtream() {
-        val saved = withContext(Dispatchers.IO) { readSaved() }
+        // Saved data is shown at once; if it is older than the refresh interval
+        // it is updated in the background for the next visit.
+        val saved = withContext(Dispatchers.IO) { readSaved(ignoreAge = true) }
         if (saved != null) {
-            groups = saved.first
-            channels = saved.second
+            setData(saved.first, saved.second)
+            if (withContext(Dispatchers.IO) { isExpired() }) {
+                Catalogs.scope.launch {
+                    runCatching { fetchXtream() }.onSuccess { (g, c) ->
+                        withContext(Dispatchers.IO) { writeSaved(g, c) }
+                        mutex.withLock { setData(g, c) }
+                    }
+                }
+            }
             return
         }
         try {
-            val api = XtreamApi()
-            val loadedGroups = api.liveCategories(playlist).map { LiveGroup(it.id, it.name) }
-            val loadedChannels = api.liveStreams(playlist, null).map { stream ->
+            val (loadedGroups, loadedChannels) = fetchXtream()
+            setData(loadedGroups, loadedChannels)
+            withContext(Dispatchers.IO) { writeSaved(loadedGroups, loadedChannels) }
+        } catch (error: Exception) {
+            val stale = withContext(Dispatchers.IO) { readSaved(ignoreAge = true) }
+            if (stale == null) throw error
+            setData(stale.first, stale.second)
+        }
+    }
+
+    private fun isExpired(): Boolean {
+        val file = cacheFile()
+        val maxAge = CatalogSettings.maxAgeMs(appContext) ?: return false
+        return !file.exists() || System.currentTimeMillis() - file.lastModified() > maxAge
+    }
+
+    /** Categories and channels from the server, both requests in parallel. */
+    private suspend fun fetchXtream(): Pair<List<LiveGroup>, List<LiveChannel>> = coroutineScope {
+        val api = XtreamApi()
+        val categories = async(Dispatchers.IO) { api.liveCategories(playlist).map { LiveGroup(it.id, it.name) } }
+        val streams = async(Dispatchers.IO) { api.liveStreams(playlist, null) }
+        val loadedGroups = categories.await()
+        val loadedChannels = streams.await().map { stream ->
                 LiveChannel(
                     key = stream.id.toString(),
                     name = stream.name,
@@ -99,24 +138,14 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
                     xtreamStreamId = stream.id
                 )
             }
-            groups = loadedGroups
-            channels = loadedChannels
-            withContext(Dispatchers.IO) { writeSaved(loadedGroups, loadedChannels) }
-        } catch (error: Exception) {
-            // Server unreachable: fall back to older saved data if there is any.
-            val stale = withContext(Dispatchers.IO) { readSaved(ignoreAge = true) }
-            if (stale == null) throw error
-            groups = stale.first
-            channels = stale.second
-        }
+        loadedGroups to loadedChannels
     }
 
     private suspend fun loadM3u() {
-        val entries = M3uDownloadClient().download(playlist.endpoint).filter(::isLiveEntry)
+        val entries = M3uCache.entries(appContext, playlist).filter(::isLiveEntry)
         val names = LinkedHashSet<String>()
         entries.forEach { entry -> entry.group?.takeIf(String::isNotBlank)?.let(names::add) }
-        groups = names.map { LiveGroup(it, it) }
-        channels = entries.map { entry ->
+        val loaded = entries.map { entry ->
             LiveChannel(
                 key = entry.streamUrl,
                 name = entry.title,
@@ -126,6 +155,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
                 xtreamStreamId = null
             )
         }
+        setData(names.map { LiveGroup(it, it) }, loaded)
     }
 
     /** M3U files mix everything; movies and episodes are video files or /movie/, /series/ paths. */

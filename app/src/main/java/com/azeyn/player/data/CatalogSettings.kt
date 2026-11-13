@@ -35,5 +35,6 @@ object CatalogSettings {
     /** Deletes all saved lists so the next visit reloads them from the provider. */
     fun clearCatalog(context: Context) {
         catalogDir(context).deleteRecursively()
+        Catalogs.clear()
     }
 }

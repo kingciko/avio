@@ -113,6 +113,13 @@ private fun AzeynApp() {
         }
     }
 
+    // Load Live TV, movies and series in the background right after start.
+    LaunchedEffect(refreshPlaylists) {
+        runCatching { repository.all().firstOrNull() }.getOrNull()?.let {
+            com.azeyn.player.data.Catalogs.preload(context, it)
+        }
+    }
+
     val backdrop = remember { com.azeyn.player.ui.BackdropState() }
     com.azeyn.player.ui.BackdropDriver(backdrop, context, repository, refreshPlaylists)
 

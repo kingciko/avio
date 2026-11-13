@@ -72,9 +72,9 @@ fun SearchScreen(
 
     LaunchedEffect(Unit) { playlist = runCatching { repository.all().firstOrNull() }.getOrNull() }
     val source = playlist
-    val liveCatalog = remember(source?.id) { source?.let { LiveCatalog(context, it) } }
-    val movieCatalog = remember(source?.id) { source?.let { VodCatalog(context, it, VodKind.MOVIES) } }
-    val seriesCatalog = remember(source?.id) { source?.let { VodCatalog(context, it, VodKind.SERIES) } }
+    val liveCatalog = remember(source?.id) { source?.let { com.azeyn.player.data.Catalogs.live(context, it) } }
+    val movieCatalog = remember(source?.id) { source?.let { com.azeyn.player.data.Catalogs.vod(context, it, VodKind.MOVIES) } }
+    val seriesCatalog = remember(source?.id) { source?.let { com.azeyn.player.data.Catalogs.vod(context, it, VodKind.SERIES) } }
 
     LaunchedEffect(query, source?.id) {
         val q = normalize(query)

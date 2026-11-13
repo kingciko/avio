@@ -68,8 +68,8 @@ fun BackdropDriver(state: BackdropState, context: Context, repository: PlaylistR
             BackdropMode.CUSTOM -> BackdropSettings.images(context).shuffled()
             BackdropMode.POSTERS -> runCatching {
                 val playlist = repository.all().firstOrNull() ?: return@runCatching emptyList()
-                val movies = VodCatalog(context, playlist, VodKind.MOVIES).newest(30)
-                val series = VodCatalog(context, playlist, VodKind.SERIES).newest(20)
+                val movies = com.azeyn.player.data.Catalogs.vod(context, playlist, VodKind.MOVIES).newest(30)
+                val series = com.azeyn.player.data.Catalogs.vod(context, playlist, VodKind.SERIES).newest(20)
                 (movies + series).mapNotNull { it.posterUrl }.distinct().shuffled()
             }.getOrDefault(emptyList())
             else -> emptyList()

@@ -5,6 +5,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.async
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -65,6 +68,10 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
     private val mutex = Mutex()
     private var groups: List<VodGroup> = emptyList()
     private var items: List<VodItem>? = null
+    private var byGroup: Map<String?, List<VodItem>> = emptyMap()
+    private var newestFirst: List<VodItem> = emptyList()
+    private val movieInfo = HashMap<String, Pair<VodMeta, String>>()
+    private val seriesInfo = HashMap<String, Pair<VodMeta, List<VodSeason>>>()
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -79,13 +86,21 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
     suspend fun items(groupId: String?): List<VodItem> {
         ensureLoaded()
         val all = items ?: emptyList()
-        return if (groupId == null) all else all.filter { it.groupId == groupId }
+        return if (groupId == null) all else byGroup[groupId] ?: emptyList()
+    }
+
+    private fun setData(newGroups: List<VodGroup>, newItems: List<VodItem>) {
+        groups = newGroups
+        items = newItems
+        byGroup = newItems.groupBy { it.groupId }
+        newestFirst = emptyList()
     }
 
     /** Newest first, by the provider's "added" time. */
     suspend fun newest(limit: Int): List<VodItem> {
         ensureLoaded()
-        return (items ?: emptyList()).sortedByDescending { it.added }.take(limit)
+        if (newestFirst.isEmpty()) newestFirst = (items ?: emptyList()).sortedByDescending { it.added }
+        return newestFirst.take(limit)
     }
 
     private suspend fun ensureLoaded() {
@@ -98,18 +113,41 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
     // ---- Xtream ----
 
     private suspend fun loadXtream() {
-        val saved = withContext(Dispatchers.IO) { readSaved(false) }
+        // Saved data is shown at once and refreshed in the background when old.
+        val saved = withContext(Dispatchers.IO) { readSaved(true) }
         if (saved != null) {
-            groups = saved.first
-            items = saved.second
+            setData(saved.first, saved.second)
+            if (withContext(Dispatchers.IO) { readSaved(false) == null }) {
+                Catalogs.scope.launch {
+                    runCatching { fetchXtream() }.onSuccess { (g, list) ->
+                        withContext(Dispatchers.IO) { writeSaved(g, list) }
+                        mutex.withLock { setData(g, list) }
+                    }
+                }
+            }
             return
         }
         try {
-            val loaded = withContext(Dispatchers.IO) {
-                val categoryAction = if (kind == VodKind.MOVIES) "get_vod_categories" else "get_series_categories"
-                val listAction = if (kind == VodKind.MOVIES) "get_vod_streams" else "get_series"
-                val categories = JSONArray(fetch(categoryAction))
-                val list = JSONArray(fetch(listAction))
+            val loaded = fetchXtream()
+            setData(loaded.first, loaded.second)
+            withContext(Dispatchers.IO) { writeSaved(loaded.first, loaded.second) }
+        } catch (error: Exception) {
+            val stale = withContext(Dispatchers.IO) { readSaved(true) } ?: throw error
+            setData(stale.first, stale.second)
+        }
+    }
+
+    /** Categories and the full list from the server, both requests in parallel. */
+    private suspend fun fetchXtream(): Pair<List<VodGroup>, List<VodItem>> = coroutineScope {
+        val categoryAction = if (kind == VodKind.MOVIES) "get_vod_categories" else "get_series_categories"
+        val listAction = if (kind == VodKind.MOVIES) "get_vod_streams" else "get_series"
+        val categoriesText = async(Dispatchers.IO) { fetch(categoryAction) }
+        val listText = async(Dispatchers.IO) { fetch(listAction) }
+        val categoriesRaw = categoriesText.await()
+        val listRaw = listText.await()
+        withContext(Dispatchers.Default) {
+                val categories = JSONArray(categoriesRaw)
+                val list = JSONArray(listRaw)
                 val g = (0 until categories.length()).mapNotNull { i ->
                     val o = categories.optJSONObject(i) ?: return@mapNotNull null
                     val id = o.optString("category_id").takeIf(String::isNotBlank) ?: return@mapNotNull null
@@ -117,14 +155,6 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
                 }
                 val it = (0 until list.length()).mapNotNull { i -> xtreamItem(list.optJSONObject(i)) }
                 g to it
-            }
-            groups = loaded.first
-            items = loaded.second
-            withContext(Dispatchers.IO) { writeSaved(loaded.first, loaded.second) }
-        } catch (error: Exception) {
-            val stale = withContext(Dispatchers.IO) { readSaved(true) } ?: throw error
-            groups = stale.first
-            items = stale.second
         }
     }
 
@@ -224,11 +254,10 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
     // ---- M3U ----
 
     private suspend fun loadM3u() {
-        val entries = M3uDownloadClient().download(playlist.endpoint).filter { entryKind(it) == kind }
+        val entries = M3uCache.entries(appContext, playlist).filter { entryKind(it) == kind }
         val names = LinkedHashSet<String>()
         entries.forEach { e -> e.group?.takeIf(String::isNotBlank)?.let(names::add) }
-        groups = names.map { VodGroup(it, it) }
-        items = if (kind == VodKind.MOVIES) {
+        val loaded = if (kind == VodKind.MOVIES) {
             entries.map { e ->
                 VodItem(e.streamUrl, e.title, e.logoUrl, e.group, 0L, null, null, null, e.streamUrl)
             }
@@ -249,12 +278,18 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
                 )
             }.sortedBy { it.name }
         }
+        setData(names.map { VodGroup(it, it) }, loaded)
     }
 
     // ---- details ----
 
     /** Movie details and the playable stream URL. */
     suspend fun movieDetails(item: VodItem): Pair<VodMeta, String> {
+        synchronized(movieInfo) { movieInfo[item.key] }?.let { return it }
+        return loadMovieDetails(item).also { result -> synchronized(movieInfo) { movieInfo[item.key] = result } }
+    }
+
+    private suspend fun loadMovieDetails(item: VodItem): Pair<VodMeta, String> {
         val direct = item.streamUrl
         if (direct != null) return VodMeta() to direct
         val id = item.xtreamId ?: throw IllegalStateException("Film ohne ID.")
@@ -274,6 +309,11 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
 
     /** Series details with seasons and playable episodes. */
     suspend fun seriesDetails(item: VodItem): Pair<VodMeta, List<VodSeason>> {
+        synchronized(seriesInfo) { seriesInfo[item.key] }?.let { return it }
+        return loadSeriesDetails(item).also { result -> synchronized(seriesInfo) { seriesInfo[item.key] = result } }
+    }
+
+    private suspend fun loadSeriesDetails(item: VodItem): Pair<VodMeta, List<VodSeason>> {
         if (item.m3uEpisodes.isNotEmpty()) {
             val episodes = item.m3uEpisodes.mapIndexed { i, e ->
                 val (season, number) = episodeNumbers(e.title) ?: (1 to i + 1)

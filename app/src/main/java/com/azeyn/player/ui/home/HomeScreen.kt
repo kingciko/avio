@@ -138,8 +138,8 @@ fun HomeScreen(
     val source = playlist
     LaunchedEffect(source?.id) {
         if (source == null) return@LaunchedEffect
-        val movies = VodCatalog(context, source, VodKind.MOVIES)
-        val series = VodCatalog(context, source, VodKind.SERIES)
+        val movies = com.azeyn.player.data.Catalogs.vod(context, source, VodKind.MOVIES)
+        val series = com.azeyn.player.data.Catalogs.vod(context, source, VodKind.SERIES)
         val newestMovies = runCatching { movies.newest(ROW_LENGTH) }.getOrDefault(emptyList())
         newMovies = newestMovies
         newSeries = runCatching { series.newest(ROW_LENGTH) }.getOrDefault(emptyList())
@@ -179,7 +179,7 @@ fun HomeScreen(
         if (source == null) return@LaunchedEffect
         val recent = RecentChannels.limit(RecentChannels.all(context, source.id))
         if (recent.isEmpty()) return@LaunchedEffect
-        val all = runCatching { LiveCatalog(context, source).channels(null) }.getOrDefault(emptyList()).associateBy { it.key }
+        val all = runCatching { com.azeyn.player.data.Catalogs.live(context, source).channels(null) }.getOrDefault(emptyList()).associateBy { it.key }
         liveNow = recent.mapNotNull { all[it.key] }
     }
     LaunchedEffect(Unit) { fixtures = runCatching { SportsRepository.today() }.getOrDefault(emptyList()) }
@@ -208,8 +208,8 @@ fun HomeScreen(
         return
     }
 
-    val liveCatalog = remember(source.id) { LiveCatalog(context, source) }
-    val movieCatalog = remember(source.id) { VodCatalog(context, source, VodKind.MOVIES) }
+    val liveCatalog = remember(source.id) { com.azeyn.player.data.Catalogs.live(context, source) }
+    val movieCatalog = remember(source.id) { com.azeyn.player.data.Catalogs.vod(context, source, VodKind.MOVIES) }
 
     fun playShelf(entry: ShelfEntry) {
         openFullscreen {

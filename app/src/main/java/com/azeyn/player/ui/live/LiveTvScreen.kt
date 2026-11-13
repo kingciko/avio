@@ -91,7 +91,7 @@ fun LiveTvScreen(
         return
     }
 
-    val catalog = remember(source.id) { LiveCatalog(context, source) }
+    val catalog = remember(source.id) { com.azeyn.player.data.Catalogs.live(context, source) }
     var groups by remember(source.id) { mutableStateOf<List<LiveGroup>>(emptyList()) }
     var channels by remember(source.id) { mutableStateOf<List<LiveChannel>>(emptyList()) }
     var loading by remember(source.id) { mutableStateOf(true) }

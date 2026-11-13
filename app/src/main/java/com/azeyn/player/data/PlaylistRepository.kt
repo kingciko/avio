@@ -29,7 +29,13 @@ class PlaylistRepository(
 ) {
     private val key = stringPreferencesKey("playlist_metadata_v1")
 
+    /** Decrypting needs the Keystore; the result is kept in memory until a playlist changes. */
     suspend fun all(): List<PlaylistConfig> {
+        cached?.let { return it }
+        return load().also { cached = it }
+    }
+
+    private suspend fun load(): List<PlaylistConfig> {
         val raw = context.playlistStore.data.first()[key] ?: return emptyList()
         val array = JSONArray(raw)
         return (0 until array.length()).map { index ->
@@ -54,6 +60,8 @@ class PlaylistRepository(
         validate(config)
         val id = config.id.ifBlank { UUID.randomUUID().toString() }
         val normalized = config.copy(id = id, name = config.name.trim())
+        cached = null
+        Catalogs.clear()
         context.playlistStore.edit { preferences ->
             val current = JSONArray(preferences[key] ?: "[]")
             val next = JSONArray()
@@ -67,6 +75,8 @@ class PlaylistRepository(
     }
 
     suspend fun remove(id: String) {
+        cached = null
+        Catalogs.clear()
         context.playlistStore.edit { preferences ->
             val current = JSONArray(preferences[key] ?: "[]")
             val next = JSONArray()
@@ -119,6 +129,8 @@ class PlaylistRepository(
     }
 
     companion object {
+        /** Shared by all repository instances. */
+        @Volatile private var cached: List<PlaylistConfig>? = null
         private const val KIND_M3U = "M3U"
         private const val KIND_XTREAM = "XTREAM"
     }
