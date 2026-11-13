@@ -60,6 +60,7 @@ import com.azeyn.player.data.VodSeason
 import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.glass
+import com.azeyn.player.ui.focusItem
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.player.VodPlayerScreen
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -160,11 +161,23 @@ fun VodScreen(
 
     val allGroups = remember(groups) { listOf<VodGroup?>(null) + groups }
     val gridState = rememberLazyGridState()
+    val groupListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val firstItemFocus = remember { FocusRequester() }
+    val selectedGroupFocus = remember { FocusRequester() }
+    var focusedIndex by remember { mutableStateOf(-1) }
     val scope = rememberCoroutineScope()
     Row(Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.width(250.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp)
+            state = groupListState,
+            modifier = Modifier
+                // Right from any group always lands on the first title.
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
+                        if (gridItems.isNotEmpty()) scope.launch { gridState.focusItem(0, firstItemFocus) }
+                        true
+                    } else false
+                }
+                .width(250.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp)
                 .glass(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -175,21 +188,7 @@ fun VodScreen(
                     onClick = { state.groupId = id; state.query = "" },
                     selected = isSelected,
                     onFocused = { if (!searching) state.groupId = id },
-                    // Right from a group always lands on the first title.
-                    modifier = Modifier.onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
-                            if (gridItems.isNotEmpty()) {
-                                scope.launch {
-                                    gridState.scrollToItem(0)
-                                    withFrameNanos { }
-                                    runCatching { firstItemFocus.requestFocus() }
-                                }
-                            }
-                            true
-                        } else {
-                            false
-                        }
-                    }
+                    modifier = if (isSelected) Modifier.focusRequester(selectedGroupFocus) else Modifier
                 ) {
                     Text(
                         group?.name ?: "Alle",
@@ -213,12 +212,25 @@ fun VodScreen(
                 LazyVerticalGrid(
                     state = gridState,
                     columns = GridCells.Adaptive(140.dp),
-                    modifier = Modifier.fillMaxSize(),
+                    // Left from the first column returns to the current group.
+                    modifier = Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && !searching) {
+                            val column = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == focusedIndex }?.column ?: 0
+                            if (column == 0) {
+                                val target = allGroups.indexOfFirst { it?.id == state.groupId }.coerceAtLeast(0)
+                                scope.launch { groupListState.focusItem(target, selectedGroupFocus) }
+                                true
+                            } else false
+                        } else false
+                    },
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     itemsIndexed(gridItems, key = { _, it -> it.key }) { index, item ->
-                        Box(if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier) {
+                        Box(
+                            (if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier)
+                                .onFocusChanged { if (it.hasFocus) focusedIndex = index }
+                        ) {
                             PosterCard(item.name, item.posterUrl, item.rating?.let { "★ $it" }) { state.detail = item }
                         }
                     }

@@ -75,6 +75,7 @@ import com.azeyn.player.data.NowNext
 import com.azeyn.player.data.RecentChannels
 import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
+import com.azeyn.player.ui.focusItem
 import com.azeyn.player.ui.NetImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -191,8 +192,16 @@ fun LivePlayerScreen(
         if (event.type != KeyEventType.KeyDown) return false
         if (audioOpen) return false
         if (listOpen) {
+            // Left from the channel list always lands on the group being shown.
             if (event.key == Key.DirectionLeft && !focusInGroups) {
                 groupsOpen = true
+                val target = allGroups.indexOfFirst { it?.id == listGroupId }.coerceAtLeast(0)
+                scope.launch { groupListState.focusItem(target, groupTargetFocus) }
+                return true
+            }
+            // Right from the groups always lands on the first channel.
+            if (event.key == Key.DirectionRight && focusInGroups) {
+                scope.launch { channelListState.focusItem(0, firstChannelFocus) }
                 return true
             }
             return false
@@ -480,19 +489,7 @@ fun LivePlayerScreen(
                             val isSelected = id == listGroupId
                             FocusRow(
                                 onClick = { browseGroup(id) },
-                                modifier = (if (isSelected) Modifier.focusRequester(groupTargetFocus) else Modifier)
-                                    .onPreviewKeyEvent { event ->
-                                        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
-                                            scope.launch {
-                                                runCatching { channelListState.scrollToItem(0) }
-                                                withFrameNanos { }
-                                                runCatching { firstChannelFocus.requestFocus() }
-                                            }
-                                            true
-                                        } else {
-                                            false
-                                        }
-                                    },
+                                modifier = if (isSelected) Modifier.focusRequester(groupTargetFocus) else Modifier,
                                 selected = isSelected,
                                 onFocused = { browseGroup(id) }
                             ) {

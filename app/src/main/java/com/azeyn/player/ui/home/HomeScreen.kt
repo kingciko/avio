@@ -39,6 +39,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,10 +93,29 @@ import java.util.Locale
 private const val ROW_LENGTH = 20
 private const val HERO_COUNT = 6
 
-private class HeroItem(val item: VodItem, val meta: VodMeta? = null, val streamUrl: String? = null)
+/**
+ * Everything the start page shows, kept by the app while other pages or the
+ * player are open, so returning to Home is instant.
+ */
+class HomeState {
+    var playlist by mutableStateOf<PlaylistConfig?>(null)
+    var playlistsLoaded by mutableStateOf(false)
+    internal var heroes by mutableStateOf<List<HeroItem>>(emptyList())
+    internal var continueShelf by mutableStateOf<List<ShelfEntry>>(emptyList())
+    internal var favoriteShelf by mutableStateOf<List<ShelfEntry>>(emptyList())
+    var newMovies by mutableStateOf<List<VodItem>?>(null)
+    var newSeries by mutableStateOf<List<VodItem>?>(null)
+    var fixtures by mutableStateOf<List<Fixture>>(emptyList())
+    var liveNow by mutableStateOf<List<LiveChannel>>(emptyList())
+    internal var posters: HashMap<String, String>? = null
+    internal var loadedFor: String? = null
+    val listState = androidx.compose.foundation.lazy.LazyListState()
+}
+
+internal class HeroItem(val item: VodItem, val meta: VodMeta? = null, val streamUrl: String? = null)
 
 /** A history or favorite entry with the poster found in the catalog. */
-private class ShelfEntry(
+internal class ShelfEntry(
     val title: String,
     val subtitle: String?,
     val url: String,
@@ -116,23 +136,24 @@ fun HomeScreen(
     onAddPlaylist: () -> Unit,
     onOpenMovie: (VodItem) -> Unit,
     onOpenSeries: (VodItem) -> Unit,
-    openFullscreen: ((@Composable () -> Unit)?) -> Unit
+    openFullscreen: ((@Composable () -> Unit)?) -> Unit,
+    state: HomeState = remember { HomeState() }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var playlist by remember { mutableStateOf<PlaylistConfig?>(null) }
-    var playlistsLoaded by remember { mutableStateOf(false) }
-    var heroes by remember { mutableStateOf<List<HeroItem>>(emptyList()) }
-    var continueShelf by remember { mutableStateOf<List<ShelfEntry>>(emptyList()) }
-    var favoriteShelf by remember { mutableStateOf<List<ShelfEntry>>(emptyList()) }
-    var newMovies by remember { mutableStateOf<List<VodItem>?>(null) }
-    var newSeries by remember { mutableStateOf<List<VodItem>?>(null) }
-    var fixtures by remember { mutableStateOf<List<Fixture>>(emptyList()) }
+    var playlist by state::playlist
+    var playlistsLoaded by state::playlistsLoaded
+    var heroes by state::heroes
+    var continueShelf by state::continueShelf
+    var favoriteShelf by state::favoriteShelf
+    var newMovies by state::newMovies
+    var newSeries by state::newSeries
+    var fixtures by state::fixtures
     var pickedFixture by remember { mutableStateOf<Fixture?>(null) }
-    var liveNow by remember { mutableStateOf<List<LiveChannel>>(emptyList()) }
+    var liveNow by state::liveNow
 
     LaunchedEffect(Unit) {
-        playlist = runCatching { repository.all().firstOrNull() }.getOrNull()
+        if (!playlistsLoaded) playlist = runCatching { repository.all().firstOrNull() }.getOrNull()
         playlistsLoaded = true
     }
     val source = playlist
@@ -140,14 +161,21 @@ fun HomeScreen(
         if (source == null) return@LaunchedEffect
         val movies = com.azeyn.player.data.Catalogs.vod(context, source, VodKind.MOVIES)
         val series = com.azeyn.player.data.Catalogs.vod(context, source, VodKind.SERIES)
-        val newestMovies = runCatching { movies.newest(ROW_LENGTH) }.getOrDefault(emptyList())
-        newMovies = newestMovies
-        newSeries = runCatching { series.newest(ROW_LENGTH) }.getOrDefault(emptyList())
+        // Everything heavy is loaded once and kept; coming back only refreshes
+        // the personal rows (continue watching, favorites, recent channels).
+        val firstVisit = state.loadedFor != source.id
+        val newestMovies = if (firstVisit) runCatching { movies.newest(ROW_LENGTH) }.getOrDefault(emptyList()) else newMovies.orEmpty()
+        if (firstVisit) {
+            newMovies = newestMovies
+            newSeries = runCatching { series.newest(ROW_LENGTH) }.getOrDefault(emptyList())
+        }
 
         // Posters for history and favorites, found by title.
-        val posters = HashMap<String, String>()
-        runCatching { (movies.items(null) + series.items(null)) }.getOrDefault(emptyList()).forEach { item ->
-            item.posterUrl?.let { posters.putIfAbsent(normalize(item.name), it) }
+        val posters = state.posters ?: HashMap<String, String>().also { map ->
+            runCatching { (movies.items(null) + series.items(null)) }.getOrDefault(emptyList()).forEach { item ->
+                item.posterUrl?.let { map.putIfAbsent(normalize(item.name), it) }
+            }
+            state.posters = map
         }
         val history = runCatching { PlaybackHistoryRepository(context.applicationContext).all() }.getOrDefault(emptyList())
         continueShelf = history.filter { it.positionMs > 0L }.take(ROW_LENGTH).map { entry ->
@@ -166,6 +194,8 @@ fun HomeScreen(
             )
         }
 
+        if (!firstVisit) return@LaunchedEffect
+        state.loadedFor = source.id
         // Feature: newest movies, details loaded one by one.
         val picks = newestMovies.take(HERO_COUNT)
         heroes = picks.map { HeroItem(it) }
@@ -179,10 +209,11 @@ fun HomeScreen(
         if (source == null) return@LaunchedEffect
         val recent = RecentChannels.limit(RecentChannels.all(context, source.id))
         if (recent.isEmpty()) return@LaunchedEffect
+        if (liveNow.map { it.key } == recent.map { it.key }) return@LaunchedEffect
         val all = runCatching { com.azeyn.player.data.Catalogs.live(context, source).channels(null) }.getOrDefault(emptyList()).associateBy { it.key }
         liveNow = recent.mapNotNull { all[it.key] }
     }
-    LaunchedEffect(Unit) { fixtures = runCatching { SportsRepository.today() }.getOrDefault(emptyList()) }
+    LaunchedEffect(Unit) { if (fixtures.isEmpty()) fixtures = runCatching { SportsRepository.today() }.getOrDefault(emptyList()) }
 
     if (!playlistsLoaded) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Az.Cyan) }
@@ -240,7 +271,7 @@ fun HomeScreen(
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = state.listState, contentPadding = PaddingValues(bottom = 32.dp)) {
         item { TopBar(source) }
         if (heroes.isNotEmpty()) {
             item {
@@ -369,7 +400,7 @@ private fun TopBar(source: PlaylistConfig) {
 /** Feature area: picture on the right fading into the background, text on the left. */
 @Composable
 private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (HeroItem) -> Unit, onTrailer: (HeroItem) -> Unit) {
-    var page by remember { mutableIntStateOf(0) }
+    var page by rememberSaveable { mutableIntStateOf(0) }
     var focusedInside by remember { mutableStateOf(false) }
     LaunchedEffect(items.size, focusedInside, page) {
         if (focusedInside || items.size < 2) return@LaunchedEffect

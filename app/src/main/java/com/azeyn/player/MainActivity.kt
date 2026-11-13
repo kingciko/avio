@@ -121,6 +121,7 @@ private fun AzeynApp() {
     }
 
     val backdrop = remember { com.azeyn.player.ui.BackdropState() }
+    val homeState = remember(refreshPlaylists) { com.azeyn.player.ui.home.HomeState() }
     com.azeyn.player.ui.BackdropDriver(backdrop, context, repository, refreshPlaylists)
 
     MaterialTheme(colorScheme = darkColorScheme(background=Bg, surface=com.azeyn.player.ui.Az.SurfaceSolid, primary=Violet, secondary=Cyan, onBackground=Color.White, onSurface=Color.White)) {
@@ -223,7 +224,8 @@ private fun AzeynApp() {
                             onAddPlaylist = { editingPlaylist = null; showAdd = true },
                             onOpenMovie = { movieState.detail = it; selected = "Filme" },
                             onOpenSeries = { seriesState.detail = it; selected = "Serien" },
-                            openFullscreen = { fullscreen = it }
+                            openFullscreen = { fullscreen = it },
+                            state = homeState
                         )
                     }
                     selected == "Favoriten" -> FavoritesScreen(repository = FavoritesRepository(context.applicationContext))

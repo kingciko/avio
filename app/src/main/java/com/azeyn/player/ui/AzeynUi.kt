@@ -173,3 +173,33 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(18.dp), strong: Boolean = f
             Brush.verticalGradient(listOf(Color(0x47FFFFFF), Color(0x0FFFFFFF))),
             shape
         )
+
+/**
+ * Moves focus to [requester] on item [index] of a list: scrolls it into view
+ * if needed and retries for a few frames until the item is laid out.
+ */
+suspend fun androidx.compose.foundation.lazy.LazyListState.focusItem(
+    index: Int,
+    requester: androidx.compose.ui.focus.FocusRequester
+) {
+    if (index < 0) return
+    if (layoutInfo.visibleItemsInfo.none { it.index == index }) runCatching { scrollToItem(index) }
+    focusSoon(requester)
+}
+
+/** Grid version of [focusItem]. */
+suspend fun androidx.compose.foundation.lazy.grid.LazyGridState.focusItem(
+    index: Int,
+    requester: androidx.compose.ui.focus.FocusRequester
+) {
+    if (index < 0) return
+    if (layoutInfo.visibleItemsInfo.none { it.index == index }) runCatching { scrollToItem(index) }
+    focusSoon(requester)
+}
+
+suspend fun focusSoon(requester: androidx.compose.ui.focus.FocusRequester) {
+    repeat(5) {
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { requester.requestFocus() }
+    }
+}

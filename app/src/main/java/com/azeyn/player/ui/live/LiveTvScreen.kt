@@ -54,6 +54,7 @@ import com.azeyn.player.ui.glass
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.SectionSearchField
 import com.azeyn.player.ui.searchKey
+import com.azeyn.player.ui.focusItem
 import kotlinx.coroutines.launch
 
 /** Survives leaving the screen for the full-screen player, so group and search stay. */
@@ -135,20 +136,30 @@ fun LiveTvScreen(
     val selectedGroupFocus = remember { FocusRequester() }
     val firstChannelFocus = remember { FocusRequester() }
     val channelListState = rememberLazyListState()
+    val groupListState = rememberLazyListState()
     val allGroups = remember(groups) { listOf<LiveGroup?>(null) + groups }
 
     fun focusFirstChannel() {
         if (channels.isEmpty()) return
-        scope.launch {
-            channelListState.scrollToItem(0)
-            withFrameNanos { }
-            runCatching { firstChannelFocus.requestFocus() }
-        }
+        scope.launch { channelListState.focusItem(0, firstChannelFocus) }
+    }
+
+    fun focusSelectedGroup() {
+        val target = allGroups.indexOfFirst { it?.id == state.groupId }.coerceAtLeast(0)
+        scope.launch { groupListState.focusItem(target, selectedGroupFocus) }
     }
 
     Row(Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.width(250.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp)
+            state = groupListState,
+            modifier = Modifier
+                // Right from any group always lands on the first channel.
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
+                        focusFirstChannel(); true
+                    } else false
+                }
+                .width(250.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp)
                 .glass(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -157,15 +168,7 @@ fun LiveTvScreen(
                 val isSelected = id == state.groupId && !searching
                 FocusRow(
                     onClick = { state.groupId = id; state.query = "" },
-                    modifier = (if (isSelected) Modifier.focusRequester(selectedGroupFocus) else Modifier)
-                        .onPreviewKeyEvent { event ->
-                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
-                                focusFirstChannel()
-                                true
-                            } else {
-                                false
-                            }
-                        },
+                    modifier = if (isSelected) Modifier.focusRequester(selectedGroupFocus) else Modifier,
                     selected = isSelected,
                     onFocused = { if (!searching) state.groupId = id }
                 ) {
@@ -187,7 +190,12 @@ fun LiveTvScreen(
             Spacer(Modifier.height(8.dp))
             LazyColumn(
                 state = channelListState,
-                modifier = Modifier.fillMaxSize(),
+                // Left from any channel returns to the group it belongs to.
+                modifier = Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && !searching) {
+                        focusSelectedGroup(); true
+                    } else false
+                },
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 if (channels.isEmpty()) {
@@ -214,14 +222,7 @@ fun LiveTvScreen(
                                 )
                             }
                         },
-                        modifier = (if (index == 0) Modifier.focusRequester(firstChannelFocus) else Modifier)
-                            .onPreviewKeyEvent { event ->
-                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && !searching) {
-                                    runCatching { selectedGroupFocus.requestFocus() }.isSuccess
-                                } else {
-                                    false
-                                }
-                            }
+                        modifier = if (index == 0) Modifier.focusRequester(firstChannelFocus) else Modifier
                     ) {
                         Text("${index + 1}", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.width(44.dp))
                         NetImage(channel.logoUrl, Modifier.size(46.dp))
