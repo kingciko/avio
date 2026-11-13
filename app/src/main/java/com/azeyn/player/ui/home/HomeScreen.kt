@@ -194,9 +194,14 @@ fun HomeScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.Start
         ) {
-            Text("WILLKOMMEN BEI AZEYN", color = Az.Cyan, fontSize = 13.sp, letterSpacing = 2.sp)
-            Text("Alles an einem Ort.", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-            Text("Live TV, Filme und Serien – mit deiner eigenen Playlist.", color = Az.Muted)
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(com.azeyn.player.R.drawable.brand_logo_stacked), "AZEYN Player",
+                modifier = Modifier.height(190.dp)
+            )
+            Spacer(Modifier.height(18.dp))
+            Text("ONE PLAYER. ALL ENTERTAINMENT.", color = Az.Cyan, fontSize = 13.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Text("Live TV, Filme und Serien – mit deiner eigenen Playlist.", color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
             Spacer(Modifier.height(22.dp))
             HomeButton("Playlist hinzufügen", onClick = onAddPlaylist)
         }

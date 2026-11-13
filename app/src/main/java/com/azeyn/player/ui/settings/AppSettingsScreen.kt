@@ -133,6 +133,15 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             Text("Bildcache leeren", color = Color.White, modifier = Modifier.weight(1f))
         }
 
+        Section("Über AZEYN Player")
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(com.azeyn.player.R.drawable.brand_header), "AZEYN Player – One Player. All Entertainment.",
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)),
+            contentScale = androidx.compose.ui.layout.ContentScale.FillWidth
+        )
+        Text("Version " + com.azeyn.player.BuildConfig.VERSION_NAME + " (" + com.azeyn.player.BuildConfig.VERSION_CODE + ")",
+            color = Az.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+
         Section("Lizenz")
         Text(
             "Lizenzen (monatlich, jährlich, Lifetime) werden ausschließlich auf der AZEYN-Website gekauft und verwaltet. " +

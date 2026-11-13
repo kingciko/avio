@@ -271,11 +271,17 @@ private fun AzeynApp() {
 private val MainSections = listOf("Home", "Live TV", "Filme", "Serien")
 
 @Composable private fun Brand(compact: Boolean = false) {
-    Row(Modifier.padding(start = 4.dp), verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).background(Brush.linearGradient(listOf(Cyan,Violet)),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Text("▶",color=Color.White)}
-        if (!compact) {
-            Spacer(Modifier.width(12.dp))
-            Column { Text("AZEYN",color=Color.White,fontWeight=FontWeight.ExtraBold,letterSpacing=3.sp, maxLines = 1); Text("PLAYER",color=Muted,fontSize=9.sp,letterSpacing=2.sp, maxLines = 1) }
+    Row(Modifier.padding(start = 2.dp).height(44.dp), verticalAlignment=Alignment.CenterVertically) {
+        if (compact) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(R.drawable.brand_symbol), "AZEYN Player",
+                modifier = Modifier.size(44.dp)
+            )
+        } else {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(R.drawable.brand_logo), "AZEYN Player",
+                modifier = Modifier.height(44.dp)
+            )
         }
     }
 }
