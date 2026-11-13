@@ -81,6 +81,7 @@ import com.azeyn.player.ui.AzIcons
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.glass
+import com.azeyn.player.ui.glassLight
 import com.azeyn.player.ui.stopAtBottom
 import com.azeyn.player.ui.live.LivePlayerScreen
 import com.azeyn.player.ui.player.PlayerEntry
@@ -276,11 +277,19 @@ fun HomeScreen(
         }
     }
 
+    // When a row gets focus the page scrolls so that row's heading sits at the
+    // top (the feature area scrolls away completely instead of being cut);
+    // focusing the feature area scrolls back to the very top.
+    fun pivot(target: Int) = Modifier.onFocusChanged {
+        if (it.hasFocus) scope.launch { state.listState.animateScrollToItem(target) }
+    }
     LazyColumn(Modifier.fillMaxSize().stopAtBottom(), state = state.listState, contentPadding = PaddingValues(bottom = 32.dp)) {
+        var slot = 0
         item { TopBar(source) }
+        slot++
         if (heroes.isNotEmpty()) {
             item {
-                Hero(
+                Box(pivot(0)) { Hero(
                     heroes,
                     onPlay = { hero ->
                         val url = hero.streamUrl ?: return@Hero
@@ -305,54 +314,73 @@ fun HomeScreen(
                             com.azeyn.player.ui.player.TrailerPlayerScreen(hero.item.name, hero.meta?.trailer) { openFullscreen(null) }
                         }
                     }
-                )
+                ) }
             }
+            slot++
         }
         if (continueShelf.isNotEmpty()) {
+            val header = slot
             item { SectionHeader("Weiterschauen", continueShelf.size) }
             item {
-                Shelf(continueShelf.take(ROW_MAX)) { entry ->
-                    val remaining = if (entry.durationMs > 0) entry.durationMs - entry.positionMs else -1L
-                    PosterTile(
-                        title = entry.title,
-                        caption = if (remaining > 0) formatRemaining(remaining) else "Weiter bei " + formatClock(entry.positionMs),
-                        posterUrl = entry.posterUrl,
-                        progress = if (entry.durationMs > 0) entry.positionMs.toFloat() / entry.durationMs else null,
-                        onClick = { playShelf(entry) }
-                    )
+                Box(pivot(header)) {
+                    Shelf(continueShelf.take(ROW_MAX)) { entry ->
+                        val remaining = if (entry.durationMs > 0) entry.durationMs - entry.positionMs else -1L
+                        PosterTile(
+                            title = entry.title,
+                            caption = if (remaining > 0) formatRemaining(remaining) else "Weiter bei " + formatClock(entry.positionMs),
+                            posterUrl = entry.posterUrl,
+                            progress = if (entry.durationMs > 0) entry.positionMs.toFloat() / entry.durationMs else null,
+                            onClick = { playShelf(entry) }
+                        )
+                    }
                 }
             }
+            slot += 2
         }
         if (liveNow.isNotEmpty()) {
+            val header = slot
             item { SectionHeader("Zuletzt geschaute Sender", liveNow.size) }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(liveNow.take(ROW_MAX), key = { it.key }) { channel ->
-                        LiveTile(liveCatalog, channel) { playLive(channel, emptyList()) }
+                Box(pivot(header)) {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(liveNow.take(ROW_MAX), key = { it.key }) { channel ->
+                            LiveTile(liveCatalog, channel) { playLive(channel, emptyList()) }
+                        }
                     }
                 }
             }
+            slot += 2
         }
         if (fixtures.isNotEmpty()) {
+            val header = slot
             item { SectionHeader("Sport heute", fixtures.size) }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(fixtures.take(ROW_MAX), key = { it.sport + it.id }) { fixture ->
-                        FixtureCard(fixture) { pickedFixture = fixture }
+                Box(pivot(header)) {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(fixtures.take(ROW_MAX), key = { it.sport + it.id }) { fixture ->
+                            FixtureCard(fixture) { pickedFixture = fixture }
+                        }
                     }
                 }
             }
+            slot += 2
         }
         if (favoriteShelf.isNotEmpty()) {
+            val header = slot
             item { SectionHeader("Favoriten: Filme & Serien", favoriteShelf.size) }
             item {
-                Shelf(favoriteShelf.take(ROW_MAX)) { entry ->
-                    PosterTile(entry.title, entry.subtitle, entry.posterUrl, null) { playShelf(entry) }
+                Box(pivot(header)) {
+                    Shelf(favoriteShelf.take(ROW_MAX)) { entry ->
+                        PosterTile(entry.title, entry.subtitle, entry.posterUrl, null) { playShelf(entry) }
+                    }
                 }
             }
+            slot += 2
         }
-        item { NewRow("Neue Filme", newMovies, onOpenMovie, onShowAllMovies) }
-        item { NewRow("Neue Serien", newSeries, onOpenSeries, onShowAllSeries) }
+        val moviesSlot = slot
+        item { Box(pivot(moviesSlot)) { NewRow("Neue Filme", newMovies, onOpenMovie, onShowAllMovies) } }
+        val seriesSlot = slot + 1
+        item { Box(pivot(seriesSlot)) { NewRow("Neue Serien", newSeries, onOpenSeries, onShowAllSeries) } }
     }
 
     pickedFixture?.let { fixture ->
@@ -504,7 +532,7 @@ private fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.
             .then(
                 when {
                     focused -> Modifier.clip(shape).background(Color.White)
-                    primary -> Modifier.clip(shape).background(Brush.horizontalGradient(listOf(Az.Violet, Color(0xFF4F7BD0))))
+                    primary -> Modifier.clip(shape).background(Brush.verticalGradient(listOf(Color(0xFF5A86D8), Az.Violet))).glassLight()
                     else -> Modifier.glass(shape, strong = true)
                 }
             )
@@ -567,7 +595,7 @@ private fun PosterTile(title: String, caption: String?, posterUrl: String?, prog
                 .shadow(if (focused) 16.dp else 4.dp, shape)
                 .clip(shape)
                 .background(Az.Surface)
-                .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.08f), shape)
+                .then(if (focused) Modifier.border(2.dp, Color.White, shape) else Modifier)
         ) {
             if (posterUrl != null) {
                 NetImage(posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

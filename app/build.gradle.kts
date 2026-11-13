@@ -69,6 +69,8 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
     implementation("androidx.datastore:datastore-preferences:1.2.0")
+    // QR code for typing the playlist on a phone.
+    implementation("com.google.zxing:core:3.5.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     // Installs the bundled baseline profiles on sideloaded installs (faster start and scrolling).
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")

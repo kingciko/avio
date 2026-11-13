@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusGroup
@@ -75,10 +76,8 @@ fun FocusRow(
             .clip(shape)
             .then(
                 when {
-                    focused -> Modifier.background(Brush.horizontalGradient(listOf(Az.Violet, Color(0xFF4F7BD0))))
-                        .border(1.dp, Color.White.copy(alpha = 0.35f), shape)
-                    selected -> Modifier.background(Color.White.copy(alpha = 0.10f))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+                    focused -> Modifier.background(Brush.verticalGradient(listOf(Color(0xFF5A86D8), Az.Violet))).glassLight()
+                    selected -> Modifier.background(Color.White.copy(alpha = 0.12f)).glassLight()
                     else -> Modifier
                 }
             )
@@ -167,15 +166,28 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(18.dp), strong: Boolean = f
     this.clip(shape)
         .background(
             Brush.verticalGradient(
-                if (strong) listOf(Color(0x33FFFFFF), Color(0x14FFFFFF))
-                else listOf(Color(0x1FFFFFFF), Color(0x0AFFFFFF))
+                if (strong) listOf(Color(0x38FFFFFF), Color(0x12FFFFFF))
+                else listOf(Color(0x24FFFFFF), Color(0x08FFFFFF))
             )
         )
-        .border(
-            1.dp,
-            Brush.verticalGradient(listOf(Color(0x47FFFFFF), Color(0x0FFFFFFF))),
-            shape
+        .glassLight()
+
+/**
+ * 3D look without an outline: light falls in from the top left, the top
+ * edge catches a soft sheen and the lower part sinks into a gentle shadow.
+ */
+fun Modifier.glassLight(): Modifier = this.drawBehind {
+    if (size.minDimension <= 0f) return@drawBehind
+    drawRect(
+        Brush.radialGradient(
+            listOf(Color(0x26FFFFFF), Color.Transparent),
+            center = androidx.compose.ui.geometry.Offset(size.width * 0.15f, 0f),
+            radius = size.maxDimension * 0.9f
         )
+    )
+    drawRect(Brush.verticalGradient(0f to Color(0x2EFFFFFF), 0.08f to Color.Transparent))
+    drawRect(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color(0x33000000)))
+}
 
 /**
  * Moves focus to [requester] on item [index] of a list: scrolls it into view
@@ -228,8 +240,8 @@ fun ChoiceTile(
                 when {
                     focused -> Modifier.clip(shape).background(Color.White)
                     selected -> Modifier.clip(shape)
-                        .background(Brush.horizontalGradient(listOf(Az.Violet, Color(0xFF4F7BD0))))
-                        .border(1.dp, Color.White.copy(alpha = 0.35f), shape)
+                        .background(Brush.verticalGradient(listOf(Color(0xFF5A86D8), Az.Violet)))
+                        .glassLight()
                     else -> Modifier.glass(shape)
                 }
             )

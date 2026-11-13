@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
 import com.azeyn.player.ui.glass
+import com.azeyn.player.ui.glassLight
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -180,29 +181,28 @@ private fun AzeynApp() {
         com.azeyn.player.ui.BackdropLayer(backdrop, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize()) {
             if (wide) {
-                val railShape = RoundedCornerShape(26.dp)
+                val railShape = RoundedCornerShape(topEnd = 30.dp, bottomEnd = 30.dp)
                 var railFocused by remember { mutableStateOf(false) }
                 val railWidth by androidx.compose.animation.core.animateDpAsState(
                     if (railFocused) 224.dp else 68.dp, label = "rail"
                 )
                 Box(
-                    Modifier.zIndex(1f).padding(12.dp).width(railWidth).fillMaxHeight()
-                        .shadow(18.dp, railShape, ambientColor = Color.Black, spotColor = Color.Black)
+                    Modifier.zIndex(1f).width(railWidth).fillMaxHeight()
+                        .shadow(24.dp, railShape, ambientColor = Color.Black, spotColor = Color.Black)
                         .clip(railShape)
                         .onFocusChanged { railFocused = it.hasFocus }
                 ) {
                     // Frosted glass: the same background again, blurred and lit from the top.
                     Box(
                         Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
-                            .offset((-12).dp, (-12).dp)
                             .requiredSize(screenW, screenH)
                     ) {
                         com.azeyn.player.ui.BackdropLayer(backdrop, Modifier.fillMaxSize(), blur = 28.dp)
                     }
                     Box(
                         Modifier.matchParentSize()
-                            .background(Brush.verticalGradient(listOf(Color(0x2EFFFFFF), Color(0x0FFFFFFF), Color(0x1AFFFFFF))))
-                            .border(1.dp, Brush.verticalGradient(listOf(Color(0x66FFFFFF), Color(0x14FFFFFF), Color(0x33FFFFFF))), railShape)
+                            .background(Brush.horizontalGradient(listOf(Color(0x30FFFFFF), Color(0x14FFFFFF), Color(0x24FFFFFF))))
+                            .glassLight()
                     )
                 Column(
                     Modifier.fillMaxHeight()
@@ -231,7 +231,7 @@ private fun AzeynApp() {
                 }
                 }
             }
-            Column(Modifier.fillMaxSize().padding(start = if (wide) 92.dp else 0.dp)) {
+            Column(Modifier.fillMaxSize().padding(start = if (wide) 80.dp else 0.dp)) {
                 if (!wide) Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically) { Brand() }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
@@ -344,8 +344,8 @@ private fun navIcon(section: String) = when (section) {
     Row(Modifier.fillMaxWidth().padding(vertical=3.dp).height(46.dp)
         .clip(shape)
         .then(when {
-            focused -> Modifier.background(Brush.horizontalGradient(listOf(Violet, Color(0xFF4F7BD0)))).border(1.dp, Color.White.copy(alpha = 0.4f), shape)
-            active -> Modifier.background(Color.White.copy(alpha = 0.14f)).border(1.dp, Color.White.copy(alpha = 0.18f), shape)
+            focused -> Modifier.background(Brush.verticalGradient(listOf(Color(0xFF5A86D8), Violet)))
+            active -> Modifier.background(Color.White.copy(alpha = 0.16f))
             else -> Modifier
         })
         .onFocusChanged{focused=it.isFocused}
@@ -372,10 +372,28 @@ private fun navIcon(section: String) = when (section) {
         .glass(RoundedCornerShape(24.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text(if(initial==null) "PLAYLIST VERBINDEN" else "PLAYLIST BEARBEITEN",color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
         Text(if(initial==null) "Deine Inhalte. Deine Wahl." else "Quelle aktualisieren",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
+        var phoneOpen by remember { mutableStateOf(false) }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             listOf("Xtream Codes","M3U URL").forEach { option ->
                 com.azeyn.player.ui.TvPill(option, selected = type == option) { type = option; error = null }
             }
+            Spacer(Modifier.width(12.dp))
+            com.azeyn.player.ui.TvPill("📱 Per Handy eingeben") { phoneOpen = true }
+        }
+        if (phoneOpen) {
+            com.azeyn.player.ui.PhoneSetupPanel(
+                onReceived = { data ->
+                    type = data.type
+                    if (data.name.isNotBlank()) name = data.name
+                    if (data.type == "M3U URL") m3u = data.m3u else {
+                        server = data.server; user = data.username; password = data.password
+                    }
+                    if (data.epg.isNotBlank()) epgUrl = data.epg
+                    error = null
+                    phoneOpen = false
+                },
+                onDismiss = { phoneOpen = false }
+            )
         }
         // Focus starts in the form, not in the side menu.
         val firstField = remember { androidx.compose.ui.focus.FocusRequester() }

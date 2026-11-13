@@ -62,6 +62,7 @@ import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.glass
 import com.azeyn.player.ui.focusItem
+import com.azeyn.player.ui.focusSoon
 import com.azeyn.player.ui.stopAtBottom
 import com.azeyn.player.ui.LocalContentEntry
 import com.azeyn.player.ui.NetImage
@@ -357,15 +358,29 @@ private fun SeriesDetail(
     var seasons by remember(item.key) { mutableStateOf<List<VodSeason>?>(null) }
     var seasonIndex by remember(item.key) { mutableStateOf(0) }
     var error by remember(item.key) { mutableStateOf<String?>(null) }
+    val trailerFocus = remember { FocusRequester() }
+    val episodeFocus = remember { FocusRequester() }
     LaunchedEffect(item.key) {
+        // Focus starts on the page (not in the side menu) right away.
+        focusSoon(trailerFocus)
         runCatching { catalog.seriesDetails(item) }
-            .onSuccess { (m, s) -> meta = m; seasons = s }
+            .onSuccess { (m, s) ->
+                meta = m
+                // Coming back from an episode: same season, same episode.
+                val last = SeriesMemory.lastEpisode[item.key]
+                val restored = s.indexOfFirst { season -> season.episodes.any { it.key == last } }
+                if (restored >= 0) seasonIndex = restored
+                seasons = s
+            }
             .onFailure { error = it.message ?: "Folgen konnten nicht geladen werden." }
+    }
+    LaunchedEffect(seasons) {
+        if (!seasons.isNullOrEmpty()) focusSoon(episodeFocus)
     }
 
     DetailFrame(item, meta, onBack) {
         val list = seasons
-        ActionButton("🎬  Trailer") {
+        ActionButton("🎬  Trailer", Modifier.focusRequester(trailerFocus)) {
             val trailer = meta?.trailer
             openFullscreen {
                 com.azeyn.player.ui.player.TrailerPlayerScreen(item.name, trailer) { openFullscreen(null) }
@@ -384,8 +399,11 @@ private fun SeriesDetail(
                 }
                 Spacer(Modifier.height(10.dp))
                 val season = list[seasonIndex.coerceIn(0, list.size - 1)]
+                val last = SeriesMemory.lastEpisode[item.key]
+                val focusKey = season.episodes.firstOrNull { it.key == last }?.key ?: season.episodes.firstOrNull()?.key
                 season.episodes.forEach { episode ->
-                    FocusRow(onClick = {
+                    FocusRow(modifier = if (episode.key == focusKey) Modifier.focusRequester(episodeFocus) else Modifier, onClick = {
+                        SeriesMemory.lastEpisode[item.key] = episode.key
                         val playlist = catalog.playlist
                         val all = list.flatMap { it.episodes }
                         val queue = all.map { e ->
@@ -490,3 +508,8 @@ private fun Centered(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { content() }
 }
 
+
+/** Last opened episode per series, so returning from the player lands on it. */
+private object SeriesMemory {
+    val lastEpisode = HashMap<String, String>()
+}

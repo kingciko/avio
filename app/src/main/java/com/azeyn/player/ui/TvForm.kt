@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.azeyn.player.ui.glassLight
 
 /**
  * Text field for the remote. Up/down move between fields; OK opens the
@@ -125,8 +126,8 @@ fun TvPill(label: String, selected: Boolean = false, modifier: Modifier = Modifi
             .then(
                 when {
                     focused -> Modifier.clip(shape).background(Color.White)
-                    selected -> Modifier.clip(shape).background(Brush.horizontalGradient(listOf(Az.Violet, Color(0xFF4F7BD0))))
-                        .border(1.dp, Color.White.copy(alpha = 0.35f), shape)
+                    selected -> Modifier.clip(shape).background(Brush.verticalGradient(listOf(Color(0xFF5A86D8), Az.Violet)))
+                        .glassLight()
                     else -> Modifier.glass(shape)
                 }
             )

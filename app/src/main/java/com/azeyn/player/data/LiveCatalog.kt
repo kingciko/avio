@@ -56,15 +56,21 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
 
     val hasEpg: Boolean get() = isXtream
 
+    /** Starred channels come first as their own group. */
     suspend fun groups(): List<LiveGroup> {
         ensureLoaded()
-        return groups
+        return listOf(LiveGroup(FAVORITES_GROUP, "★ Favoriten")) + groups
     }
 
     /** Channels of a group, or all channels when [groupId] is null. */
     suspend fun channels(groupId: String?): List<LiveChannel> {
         ensureLoaded()
         val all = channels ?: emptyList()
+        if (groupId == FAVORITES_GROUP) {
+            val keys = runCatching { FavoritesRepository(appContext).all() }.getOrDefault(emptyList())
+                .filter { it.playlistId == playlist.id }.map { it.key }.toSet()
+            return all.filter { FavoritesRepository.key(playlist.id, it.key) in keys }
+        }
         return if (groupId == null) all else byGroup[groupId] ?: emptyList()
     }
 
@@ -280,6 +286,8 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     }
 
     companion object {
+        /** Id of the group that shows the starred channels. */
+        const val FAVORITES_GROUP = "__favorites__"
         const val MAX_AGE_MS = 24L * 60L * 60L * 1000L
         private const val EPG_TTL_MS = 5L * 60L * 1000L
         private val VIDEO_FILE = Regex("\\.(mp4|mkv|avi|mov|wmv|flv|webm|m4v)$")
