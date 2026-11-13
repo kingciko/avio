@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+/** CI run number that corresponds to version 0.0.0. */
+val VERSION_BASE_RUN = 82
 android {
     namespace = "com.azeyn.player"
     compileSdk = 36
@@ -11,8 +14,11 @@ android {
         minSdk = 24
         targetSdk = 36
         // CI numbers builds so a newer APK can always install over an older one.
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "1.0.0"
+        // Every CI build gets a higher versionCode, so a new APK installs over the
+        // old one. The visible version counts from 0.0.1 (first build after run 82).
+        val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = runNumber ?: 1
+        versionName = "0.0." + ((runNumber ?: 83) - VERSION_BASE_RUN).coerceAtLeast(1)
         // TheSportsDB key from the CI secret; "3" is the shared, rate-limited test key.
         buildConfigField("String", "SPORTSDB_KEY", "\"" + (System.getenv("SPORTSDB_KEY") ?: "3") + "\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -51,10 +51,16 @@ jobs:
       - name: Unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
 
+      - name: Name APK by version
+        run: |
+          VERSION="0.0.$(( GITHUB_RUN_NUMBER - 82 ))"
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/debug/app-debug.apk "AzeynPlayer-$VERSION.apk"
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: azeyn-player-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: AzeynPlayer-${{ env.APP_VERSION }}
+          path: AzeynPlayer-${{ env.APP_VERSION }}.apk
           if-no-files-found: error
           retention-days: 14
