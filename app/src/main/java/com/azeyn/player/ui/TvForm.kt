@@ -125,7 +125,7 @@ fun TvPill(label: String, selected: Boolean = false, modifier: Modifier = Modifi
     Text(
         label,
         color = Color.White,
-        fontSize = 15.sp,
+        fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
         modifier = modifier
             .then(
@@ -137,7 +137,7 @@ fun TvPill(label: String, selected: Boolean = false, modifier: Modifier = Modifi
             )
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 11.dp)
+            .padding(horizontal = 10.dp, vertical = 3.dp)
     )
 }
 

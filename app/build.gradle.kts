@@ -91,6 +91,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
+    // FFmpeg audio decoders (AC3, E-AC3, DTS, TrueHD, MP2 …), open source build by Jellyfin.
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
     implementation("androidx.media3:media3-session:1.11.1")
     implementation("com.squareup.okhttp3:okhttp:5.1.0")
     // YouTube trailers (NewPipeExtractor, GPLv3).

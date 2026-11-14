@@ -116,6 +116,7 @@ fun LivePlayerScreen(
     val scope = rememberCoroutineScope()
     val player = remember { sharedPlayer ?: com.azeyn.player.playback.PlayerFactory.create(context, live = true) }
     val favorites = remember { FavoritesRepository(context.applicationContext) }
+    com.azeyn.player.playback.AutoFrameRate(player, live = true)
     val resizeModes = remember {
         listOf(
             AspectRatioFrameLayout.RESIZE_MODE_FIT,

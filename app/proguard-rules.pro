@@ -28,3 +28,6 @@
 
 # Missing optional classes must not break the build.
 -ignorewarnings
+
+# FFmpeg audio decoders are loaded by DefaultRenderersFactory via reflection.
+-keep class androidx.media3.decoder.ffmpeg.** { *; }

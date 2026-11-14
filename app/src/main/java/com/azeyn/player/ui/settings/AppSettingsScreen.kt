@@ -80,18 +80,30 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
     ) {
         Text("Einstellungen", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
 
+        // Categories: only the chosen one is shown below.
+        var category by remember { mutableStateOf(SettingsCategory.GENERAL) }
+        androidx.compose.foundation.lazy.LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+        ) {
+            items(SettingsCategory.entries.size) { i ->
+                val c = SettingsCategory.entries[i]
+                com.azeyn.player.ui.TvPill(c.label, selected = c == category) { category = c; message = null }
+            }
+        }
+        when (category) {
+            SettingsCategory.GENERAL -> {
         Section("Playlist-Aktualisierung")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             RefreshMode.entries.forEach { option ->
-                ChoiceTile(option.label, selected = option == mode, modifier = Modifier.weight(1f)) {
+                ChoiceTile(option.label, selected = option == mode) {
                     mode = option
                     CatalogSettings.setRefreshMode(context, option)
                 }
             }
             ChoiceTile(
                 "↻ Jetzt",
-                if (lastUpdated > 0L) formatDate(lastUpdated) else "Neu laden",
-                modifier = Modifier.weight(1f)
+                if (lastUpdated > 0L) formatDate(lastUpdated) else "Neu laden"
             ) {
                 CatalogSettings.clearCatalog(context)
                 lastUpdated = 0L
@@ -99,24 +111,6 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
                 onDataRefreshed()
             }
         }
-
-        Section("Mediaserver")
-        // Only one media library: once one is connected, the others are hidden until it is removed.
-        val connectedServer = com.azeyn.player.data.MediaServerType.entries
-            .firstOrNull { com.azeyn.player.data.MediaServers.configs.containsKey(it) }
-        Text(
-            if (connectedServer == null) "Eine eigene Mediathek verbinden – Jellyfin, Emby oder Plex. Es ist nur ein Server möglich; er bekommt einen eigenen Eintrag im Menü."
-            else "Verbunden: ${connectedServer.label}. Es ist nur ein Mediaserver möglich – für einen anderen zuerst diesen entfernen.",
-            color = Az.Muted, fontSize = 13.sp
-        )
-        if (connectedServer == null || connectedServer == com.azeyn.player.data.MediaServerType.JELLYFIN)
-            ServerLoginSection(com.azeyn.player.data.MediaServerType.JELLYFIN) { message = it }
-        if (connectedServer == null || connectedServer == com.azeyn.player.data.MediaServerType.EMBY)
-            ServerLoginSection(com.azeyn.player.data.MediaServerType.EMBY) { message = it }
-        if (connectedServer == null || connectedServer == com.azeyn.player.data.MediaServerType.PLEX)
-            PlexSection { message = it }
-
-        AccentSection()
 
         Section("Inhalte")
         FocusRow(onClick = onOpenPlaylists) {
@@ -142,51 +136,110 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         }
 
         WeatherSection { message = it }
+        Section("Intro")
+        var intro by remember { mutableStateOf(CatalogSettings.introEnabled(context)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ChoiceTile("An", "Intro beim Start", selected = intro) {
+                intro = true; CatalogSettings.setIntroEnabled(context, true)
+            }
+            ChoiceTile("Aus", "Direkt zur App", selected = !intro) {
+                intro = false; CatalogSettings.setIntroEnabled(context, false)
+            }
+        }
 
-        Section("Wiedergabe")
+            }
+            SettingsCategory.PLAYBACK -> {
+        Section("Bild-Ton-Sync")
         Text(
             "Bild-Ton-Sync über die TV-Hardware hilft, wenn der Ton bei 4K hinterherläuft. Greift ab dem nächsten Sender/Film.",
             color = Az.Muted, fontSize = 13.sp
         )
         var tunneling by remember { mutableStateOf(com.azeyn.player.playback.PlaybackSettings.tunneling(context)) }
-        var largeBuffer by remember { mutableStateOf(com.azeyn.player.playback.PlaybackSettings.largeBuffer(context)) }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ChoiceTile("Sync an", "Hardware-Sync", selected = tunneling, modifier = Modifier.width(160.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceTile("Sync an", "Hardware-Sync", selected = tunneling) {
                 tunneling = true; com.azeyn.player.playback.PlaybackSettings.setTunneling(context, true)
             }
-            ChoiceTile("Sync aus", "Falls Bild ruckelt", selected = !tunneling, modifier = Modifier.width(160.dp)) {
+            ChoiceTile("Sync aus", "Falls Bild ruckelt", selected = !tunneling) {
                 tunneling = false; com.azeyn.player.playback.PlaybackSettings.setTunneling(context, false)
-            }
-            ChoiceTile("Puffer normal", "Schnelles Umschalten", selected = !largeBuffer, modifier = Modifier.width(170.dp)) {
-                largeBuffer = false; com.azeyn.player.playback.PlaybackSettings.setLargeBuffer(context, false)
-            }
-            ChoiceTile("Puffer groß", "Weniger Aussetzer", selected = largeBuffer, modifier = Modifier.width(170.dp)) {
-                largeBuffer = true; com.azeyn.player.playback.PlaybackSettings.setLargeBuffer(context, true)
             }
         }
 
+        Section("Puffer")
+        Text("Wie viel vorgeladen wird: kleiner schaltet schneller um, größer hat weniger Aussetzer.", color = Az.Muted, fontSize = 13.sp)
+        var buffer by remember { mutableStateOf(com.azeyn.player.playback.PlaybackSettings.buffer(context)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.azeyn.player.playback.BufferSize.entries.forEach { option ->
+                ChoiceTile(option.label, option.hint, selected = option == buffer) {
+                    buffer = option; com.azeyn.player.playback.PlaybackSettings.setBuffer(context, option)
+                }
+            }
+        }
+
+        Section("Audio-Decoder")
+        Text(
+            "FFmpeg (Software) dekodiert Dolby Digital (AC3/E-AC3), DTS, TrueHD und MP2 in der App. Hilft, wenn der Ton fehlt, hakt oder nicht synchron ist." +
+                if (!com.azeyn.player.playback.PlayerFactory.ffmpegAvailable()) " (FFmpeg ist auf diesem Gerät nicht verfügbar.)" else "",
+            color = Az.Muted, fontSize = 13.sp
+        )
+        var audio by remember { mutableStateOf(com.azeyn.player.playback.PlaybackSettings.audioDecoder(context)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.azeyn.player.playback.AudioDecoder.entries.forEach { option ->
+                ChoiceTile(option.label, option.hint, selected = option == audio) {
+                    audio = option; com.azeyn.player.playback.PlaybackSettings.setAudioDecoder(context, option)
+                }
+            }
+        }
+
+        Section("Bildrate anpassen (AFR)")
+        Text(
+            "Stellt den Fernseher auf die Bildrate des Senders/Films um (z. B. 50 Hz). Das Bild läuft gleichmäßiger; " +
+                "beim Start ist der Bildschirm kurz schwarz. Nicht jedes Gerät unterstützt das.",
+            color = Az.Muted, fontSize = 13.sp
+        )
+        var afrLive by remember { mutableStateOf(com.azeyn.player.playback.PlaybackSettings.autoFrameRate(context, true)) }
+        var afrVod by remember { mutableStateOf(com.azeyn.player.playback.PlaybackSettings.autoFrameRate(context, false)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceTile("Live TV", if (afrLive) "An" else "Aus", selected = afrLive) {
+                afrLive = !afrLive; com.azeyn.player.playback.PlaybackSettings.setAutoFrameRate(context, true, afrLive)
+            }
+            ChoiceTile("Filme & Serien", if (afrVod) "An" else "Aus", selected = afrVod) {
+                afrVod = !afrVod; com.azeyn.player.playback.PlaybackSettings.setAutoFrameRate(context, false, afrVod)
+            }
+        }
+            }
+            SettingsCategory.LOOK -> {
         Section("Darstellung")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             com.azeyn.player.data.UiSize.entries.forEach { option ->
                 ChoiceTile(
                     option.label, option.description,
-                    selected = option == com.azeyn.player.data.UiSizeSetting.current,
-                    modifier = Modifier.width(180.dp)
+                    selected = option == com.azeyn.player.data.UiSizeSetting.current
                 ) { com.azeyn.player.data.UiSizeSetting.set(context, option) }
             }
         }
 
-        Section("Intro")
-        var intro by remember { mutableStateOf(CatalogSettings.introEnabled(context)) }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ChoiceTile("An", "Intro beim Start", selected = intro, modifier = Modifier.width(180.dp)) {
-                intro = true; CatalogSettings.setIntroEnabled(context, true)
+        AccentSection()
             }
-            ChoiceTile("Aus", "Direkt zur App", selected = !intro, modifier = Modifier.width(180.dp)) {
-                intro = false; CatalogSettings.setIntroEnabled(context, false)
-            }
-        }
+            SettingsCategory.MEDIA -> {
+        Section("Mediaserver")
+        // Only one media library: once one is connected, the others are hidden until it is removed.
+        val connectedServer = com.azeyn.player.data.MediaServerType.entries
+            .firstOrNull { com.azeyn.player.data.MediaServers.configs.containsKey(it) }
+        Text(
+            if (connectedServer == null) "Eine eigene Mediathek verbinden – Jellyfin, Emby oder Plex. Es ist nur ein Server möglich; er bekommt einen eigenen Eintrag im Menü."
+            else "Verbunden: ${connectedServer.label}. Es ist nur ein Mediaserver möglich – für einen anderen zuerst diesen entfernen.",
+            color = Az.Muted, fontSize = 13.sp
+        )
+        if (connectedServer == null || connectedServer == com.azeyn.player.data.MediaServerType.JELLYFIN)
+            ServerLoginSection(com.azeyn.player.data.MediaServerType.JELLYFIN) { message = it }
+        if (connectedServer == null || connectedServer == com.azeyn.player.data.MediaServerType.EMBY)
+            ServerLoginSection(com.azeyn.player.data.MediaServerType.EMBY) { message = it }
+        if (connectedServer == null || connectedServer == com.azeyn.player.data.MediaServerType.PLEX)
+            PlexSection { message = it }
 
+            }
+            SettingsCategory.SYSTEM -> {
+        UpdateSection { message = it }
         Section("Fehlerprotokoll")
         Text(
             "Zeichnet auf, was die App lädt und welche Fehler auftreten. Zugangsdaten und Serveradressen werden unkenntlich gemacht.",
@@ -195,21 +248,19 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         var logPanel by remember { mutableStateOf(false) }
         val tv = remember { com.azeyn.player.ui.isTvDevice(context) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ChoiceTile("Aufs Handy", "Per QR-Code laden", modifier = Modifier.width(180.dp)) { logPanel = true }
+            ChoiceTile("Aufs Handy", "Per QR-Code laden") { logPanel = true }
             if (!tv) {
-                ChoiceTile("Teilen", "Mail, Messenger …", modifier = Modifier.width(180.dp)) {
+                ChoiceTile("Teilen", "Mail, Messenger …") {
                     runCatching { com.azeyn.player.ui.shareLog(context) }
                         .onFailure { message = "Teilen ist auf diesem Gerät nicht möglich." }
                 }
             }
-            ChoiceTile("Löschen", "Neu beginnen", modifier = Modifier.width(180.dp)) {
+            ChoiceTile("Löschen", "Neu beginnen") {
                 com.azeyn.player.data.AppLog.clear()
                 message = "Protokoll gelöscht."
             }
         }
         if (logPanel) com.azeyn.player.ui.LogDownloadPanel(onDismiss = { logPanel = false })
-
-        UpdateSection { message = it }
 
         Section("Über AVIO")
         com.azeyn.player.ui.AvioLogo(size = 34.sp, showClaim = true)
@@ -224,6 +275,9 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             color = Az.Muted, fontSize = 13.sp
         )
 
+            }
+        }
+
         message?.let {
             Spacer(Modifier.height(12.dp))
             Text(
@@ -232,6 +286,10 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             )
         }
     }
+}
+
+private enum class SettingsCategory(val label: String) {
+    GENERAL("Allgemein"), PLAYBACK("Wiedergabe"), LOOK("Darstellung"), MEDIA("Mediathek"), SYSTEM("System & Info")
 }
 
 @Composable
@@ -268,7 +326,7 @@ private fun BackdropSection(onChanged: () -> Unit, onMessage: (String) -> Unit) 
     Section("Hintergrund")
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         BackdropMode.entries.forEach { option ->
-            ChoiceTile(option.label, option.description, selected = option == mode, modifier = Modifier.weight(1f)) {
+            ChoiceTile(option.label, option.description, selected = option == mode) {
                 mode = option
                 BackdropSettings.setMode(context, option)
                 onChanged()
@@ -279,7 +337,7 @@ private fun BackdropSection(onChanged: () -> Unit, onMessage: (String) -> Unit) 
         Text("Bild wechselt alle", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BackdropInterval.entries.forEach { option ->
-                ChoiceTile(option.label, selected = option == interval, modifier = Modifier.width(150.dp)) {
+                ChoiceTile(option.label, selected = option == interval) {
                     interval = option
                     BackdropSettings.setInterval(context, option)
                     onChanged()
@@ -317,7 +375,7 @@ private fun BackdropSection(onChanged: () -> Unit, onMessage: (String) -> Unit) 
                 } else {
                     onMessage("Bitte einen Link beginnend mit https:// eingeben.")
                 }
-            }, modifier = Modifier.width(140.dp)) {
+            }) {
                 Text("Hinzufügen", color = Color.White)
             }
         }
@@ -417,7 +475,7 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
     var checking by remember { mutableStateOf(false) }
     Section("Updates")
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ChoiceTile(if (checking) "Prüfe …" else "Jetzt prüfen", "Version " + com.azeyn.player.BuildConfig.VERSION_NAME, modifier = Modifier.width(190.dp)) {
+        ChoiceTile(if (checking) "Prüfe …" else "Jetzt prüfen", "Version " + com.azeyn.player.BuildConfig.VERSION_NAME) {
             if (checking) return@ChoiceTile
             checking = true
             scope.launch {
@@ -426,10 +484,10 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
                 if (found != null) available = found else onMessage("AVIO ist aktuell (oder die Update-Adresse ist nicht erreichbar).")
             }
         }
-        ChoiceTile("Beim Start", "Automatisch prüfen", selected = auto, modifier = Modifier.width(190.dp)) {
+        ChoiceTile("Beim Start", "Automatisch prüfen", selected = auto) {
             auto = true; com.azeyn.player.data.UpdateChecker.setAutoCheck(context, true)
         }
-        ChoiceTile("Nur manuell", "Nicht beim Start", selected = !auto, modifier = Modifier.width(190.dp)) {
+        ChoiceTile("Nur manuell", "Nicht beim Start", selected = !auto) {
             auto = false; com.azeyn.player.data.UpdateChecker.setAutoCheck(context, false)
         }
     }
@@ -454,7 +512,7 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
         color = Az.Muted, fontSize = 13.sp
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ChoiceTile("APK auswählen", "Aus Downloads", modifier = Modifier.width(200.dp)) {
+        ChoiceTile("APK auswählen", "Aus Downloads") {
             try {
                 picker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*"))
             } catch (e: ActivityNotFoundException) {
@@ -463,7 +521,7 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
         }
         val current = check
         if (current != null && current.problem == null) {
-            ChoiceTile("Installieren", "Version ${current.versionName}", selected = true, modifier = Modifier.width(200.dp)) {
+            ChoiceTile("Installieren", "Version ${current.versionName}", selected = true) {
                 if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
                     onMessage("Bitte erlauben: AVIO darf Apps installieren.")
                     runCatching {
@@ -499,10 +557,8 @@ private fun AccentSection() {
     val current = com.azeyn.player.data.AccentSetting.color
     Section("Hintergrund")
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ChoiceTile("Animiert", "Wellen in Endlosschleife", selected = com.azeyn.player.ui.BackgroundVideoSetting.enabled,
-            modifier = Modifier.width(200.dp)) { com.azeyn.player.ui.BackgroundVideoSetting.set(context, true) }
-        ChoiceTile("Schwarz", "Ruhig und sparsam", selected = !com.azeyn.player.ui.BackgroundVideoSetting.enabled,
-            modifier = Modifier.width(200.dp)) { com.azeyn.player.ui.BackgroundVideoSetting.set(context, false) }
+        ChoiceTile("Animiert", "Wellen in Endlosschleife", selected = com.azeyn.player.ui.BackgroundVideoSetting.enabled) { com.azeyn.player.ui.BackgroundVideoSetting.set(context, true) }
+        ChoiceTile("Schwarz", "Ruhig und sparsam", selected = !com.azeyn.player.ui.BackgroundVideoSetting.enabled) { com.azeyn.player.ui.BackgroundVideoSetting.set(context, false) }
     }
 
     Section("Neonfarbe")

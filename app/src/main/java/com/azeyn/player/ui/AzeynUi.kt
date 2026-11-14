@@ -207,11 +207,11 @@ fun ChoiceTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    // Slim: the marked area sits just a few pixels around the text.
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(4.dp)
-    androidx.compose.foundation.layout.Column(
+    val shape = RoundedCornerShape(3.dp)
+    androidx.compose.foundation.layout.Row(
         modifier
-            .height(74.dp)
             .then(
                 when {
                     focused -> Modifier.neonFocus(true)
@@ -221,19 +221,18 @@ fun ChoiceTile(
             )
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+            .padding(start = 9.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
-        val main = Color.White
         Text(
-            (if (selected) "✓ " else "") + title, color = main, fontSize = 15.sp,
+            (if (selected) "✓ " else "") + title, color = Color.White, fontSize = 14.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
         subtitle?.let {
             Text(
-                it, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp,
-                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                "  $it", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
     }

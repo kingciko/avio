@@ -19,12 +19,44 @@ object PlaybackSettings {
     fun setTunneling(context: Context, on: Boolean) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("tunneling", on).apply()
 
-    /** Larger buffer: fewer stalls on 4K/weak connections, a little more delay when switching. */
-    fun largeBuffer(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("large_buffer", false)
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun setLargeBuffer(context: Context, on: Boolean) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("large_buffer", on).apply()
+    /** Buffer size; the old "large buffer" switch becomes "Groß". */
+    fun buffer(context: Context): BufferSize {
+        val p = prefs(context)
+        p.getString("buffer_size", null)?.let { name -> BufferSize.entries.firstOrNull { it.name == name }?.let { return it } }
+        return if (p.getBoolean("large_buffer", false)) BufferSize.LARGE else BufferSize.NORMAL
+    }
+
+    fun setBuffer(context: Context, value: BufferSize) = prefs(context).edit().putString("buffer_size", value.name).apply()
+
+    /** Who decodes the sound: the box, FFmpeg as fallback, or always FFmpeg. */
+    fun audioDecoder(context: Context): AudioDecoder =
+        prefs(context).getString("audio_decoder", null)?.let { n -> AudioDecoder.entries.firstOrNull { it.name == n } } ?: AudioDecoder.AUTO
+
+    fun setAudioDecoder(context: Context, value: AudioDecoder) = prefs(context).edit().putString("audio_decoder", value.name).apply()
+
+    /** Auto frame rate: switch the TV's refresh rate to the stream's frame rate. */
+    fun autoFrameRate(context: Context, live: Boolean): Boolean =
+        prefs(context).getBoolean(if (live) "afr_live" else "afr_vod", false)
+
+    fun setAutoFrameRate(context: Context, live: Boolean, on: Boolean) =
+        prefs(context).edit().putBoolean(if (live) "afr_live" else "afr_vod", on).apply()
+}
+
+/** Buffer sizes (ms): how much is loaded before playback starts and kept ahead. */
+enum class BufferSize(val label: String, val hint: String, val minMs: Int, val maxMs: Int, val startLiveMs: Int, val startVodMs: Int, val rebufferMs: Int) {
+    SMALL("Klein", "Schnellstes Umschalten", 8_000, 25_000, 1_000, 1_500, 2_500),
+    NORMAL("Normal", "Ausgewogen", 15_000, 40_000, 1_500, 2_500, 4_000),
+    MEDIUM("Mittel", "Für 4K", 25_000, 60_000, 2_500, 3_500, 5_000),
+    LARGE("Groß", "Schwaches Netz", 40_000, 120_000, 4_000, 5_000, 8_000)
+}
+
+/** Audio decoding: hardware of the box or FFmpeg (software, in the app). */
+enum class AudioDecoder(val label: String, val hint: String) {
+    AUTO("Automatisch", "Box, sonst FFmpeg"),
+    SOFTWARE("Software", "Immer FFmpeg"),
+    HARDWARE("Hardware", "Nur die Box")
 }
 
 /**
@@ -94,26 +126,39 @@ object PlayerFactory {
                     .setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build()
             ).build()
 
+    /** Whether the FFmpeg audio decoders could be loaded on this device. */
+    fun ffmpegAvailable(): Boolean = runCatching { androidx.media3.decoder.ffmpeg.FfmpegLibrary.isAvailable() }.getOrDefault(false)
+
     fun create(context: Context, live: Boolean): ExoPlayer {
         val app = context.applicationContext
         val tunneling = PlaybackSettings.tunneling(app)
-        val large = PlaybackSettings.largeBuffer(app)
+        val buffer = PlaybackSettings.buffer(app)
+        val audio = PlaybackSettings.audioDecoder(app)
 
         val trackSelector = DefaultTrackSelector(app).apply {
             parameters = buildUponParameters().setTunnelingEnabled(tunneling).build()
         }
+        // FFmpeg (in the app) decodes AC3, E-AC3, DTS, TrueHD, MP2 … when the box can't,
+        // or always when "Software" is chosen.
         val renderers = DefaultRenderersFactory(app).setEnableDecoderFallback(true)
+            .setExtensionRendererMode(
+                when (audio) {
+                    AudioDecoder.AUTO -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+                    AudioDecoder.SOFTWARE -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                    AudioDecoder.HARDWARE -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
+                }
+            )
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs = */ if (large) 30_000 else 15_000,
-                /* maxBufferMs = */ if (large) 60_000 else 40_000,
-                /* bufferForPlaybackMs = */ if (live) 1_500 else 2_500,
-                /* bufferForPlaybackAfterRebufferMs = */ if (large) 6_000 else 4_000
+                buffer.minMs,
+                buffer.maxMs,
+                if (live) buffer.startLiveMs else buffer.startVodMs,
+                buffer.rebufferMs
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
-        AppLog.i(if (live) "LivePlayer" else "VodPlayer", "Player: Tunneling=$tunneling, großer Puffer=$large")
+        AppLog.i(if (live) "LivePlayer" else "VodPlayer", "Player: Tunneling=$tunneling, Puffer=${buffer.label}, Ton=${audio.label}, FFmpeg=${ffmpegAvailable()}")
         // IPTV transport streams often lack the markers the default reader
         // expects; these flags make reading them more tolerant.
         val extractors = androidx.media3.extractor.DefaultExtractorsFactory()
