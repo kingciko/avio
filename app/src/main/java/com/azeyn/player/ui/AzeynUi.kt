@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
@@ -41,19 +43,21 @@ import coil3.compose.AsyncImage
  * (Names kept from the first palette so existing screens pick up the change.)
  */
 object Az {
-    val Bg = Color(0xFF0B1220)
-    /** Frosted, see-through card colours over the dynamic background. */
-    val Surface = Color(0x8C131C2E)
-    val Elevated = Color(0xB32A3A5C)
-    /** Opaque variants for menus and dialogs. */
-    val SurfaceSolid = Color(0xFF131C2E)
-    val ElevatedSolid = Color(0xFF1C2840)
-    val Glass = Color(0x24FFFFFF)
-    val GlassEdge = Color(0x59FFFFFF)
-    val Cyan = Color(0xFF8EAEDC)
-    val Violet = Color(0xFF3A63B8)
-    val Muted = Color(0xFF9AA6BB)
-    val Error = Color(0xFFE5636B)
+    /** Black page, anthracite menu, dark grey Material surfaces. */
+    val Bg = Color(0xFF000000)
+    val Surface = Color(0xFF16171A)
+    val Elevated = Color(0xFF24262B)
+    val SurfaceSolid = Color(0xFF16171A)
+    val ElevatedSolid = Color(0xFF24262B)
+    val Rail = Color(0xFF1F2124)
+    /** Neon accent from the settings, full strength: lines, text highlights, glow. */
+    val Cyan: Color get() = com.azeyn.player.data.AccentSetting.color
+    /** Accent for filled areas (focus, chosen tiles): a bit darker so white text stays readable. */
+    val Violet: Color get() = androidx.compose.ui.graphics.lerp(com.azeyn.player.data.AccentSetting.color, Color.Black, 0.35f)
+    val Muted = Color(0xFF9A9FA8)
+    val Error = Color(0xFFFF5A5F)
+    val Glass = Color(0x14FFFFFF)
+    val GlassEdge = Color(0x22FFFFFF)
 }
 
 /**
@@ -76,7 +80,7 @@ fun FocusRow(
             .clip(shape)
             .then(
                 when {
-                    focused -> Modifier.background(Brush.verticalGradient(listOf(Color(0xFF5A86D8), Az.Violet))).glassLight()
+                    focused -> Modifier.background(Az.Violet)
                     selected -> Modifier.background(Color.White.copy(alpha = 0.12f)).glassLight()
                     else -> Modifier
                 }
@@ -163,31 +167,10 @@ fun searchKey(value: String): String = value.lowercase()
  * border, as used for panels, cards and the side menu.
  */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(18.dp), strong: Boolean = false): Modifier =
-    this.clip(shape)
-        .background(
-            Brush.verticalGradient(
-                if (strong) listOf(Color(0x38FFFFFF), Color(0x12FFFFFF))
-                else listOf(Color(0x24FFFFFF), Color(0x08FFFFFF))
-            )
-        )
-        .glassLight()
+    this.clip(shape).background(if (strong) Az.Elevated else Az.Surface)
 
-/**
- * 3D look without an outline: light falls in from the top left, the top
- * edge catches a soft sheen and the lower part sinks into a gentle shadow.
- */
-fun Modifier.glassLight(): Modifier = this.drawBehind {
-    if (size.minDimension <= 0f) return@drawBehind
-    drawRect(
-        Brush.radialGradient(
-            listOf(Color(0x26FFFFFF), Color.Transparent),
-            center = androidx.compose.ui.geometry.Offset(size.width * 0.15f, 0f),
-            radius = size.maxDimension * 0.9f
-        )
-    )
-    drawRect(Brush.verticalGradient(0f to Color(0x2EFFFFFF), 0.08f to Color.Transparent))
-    drawRect(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color(0x33000000)))
-}
+/** Kept for callers; the Material look has no extra lighting. */
+fun Modifier.glassLight(): Modifier = this
 
 /**
  * Moves focus to [requester] on item [index] of a list: scrolls it into view
@@ -240,7 +223,7 @@ fun ChoiceTile(
                 when {
                     focused -> Modifier.clip(shape).background(Color.White)
                     selected -> Modifier.clip(shape)
-                        .background(Brush.verticalGradient(listOf(Color(0xFF5A86D8), Az.Violet)))
+                        .background(Az.Violet)
                         .glassLight()
                     else -> Modifier.glass(shape)
                 }
@@ -283,3 +266,35 @@ fun Modifier.stopAtBottom(): Modifier = this
         }
     }
     .focusGroup()
+
+/**
+ * Glowing neon tube from top to bottom (used between menu and page): a bright
+ * core in the accent colour with a soft halo around it.
+ */
+@Composable
+fun NeonLine(modifier: Modifier = Modifier) {
+    val accent = Az.Cyan
+    Box(
+        modifier.width(22.dp).drawBehind {
+            val x = size.width / 2f
+            drawRect(
+                Brush.horizontalGradient(
+                    0f to Color.Transparent, 0.3f to accent.copy(alpha = 0.10f), 0.45f to accent.copy(alpha = 0.35f),
+                    0.5f to accent.copy(alpha = 0.55f), 0.55f to accent.copy(alpha = 0.35f), 0.7f to accent.copy(alpha = 0.10f),
+                    1f to Color.Transparent
+                )
+            )
+            drawLine(accent, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 3.dp.toPx())
+            drawLine(Color.White.copy(alpha = 0.85f), androidx.compose.ui.geometry.Offset(x, 0f),
+                androidx.compose.ui.geometry.Offset(x, size.height), 1.dp.toPx())
+        }
+    )
+}
+
+/** Neon glow behind a poster or card in the accent colour (stronger while focused). */
+fun Modifier.neonGlow(shape: Shape, focused: Boolean): Modifier = this.shadow(
+    elevation = if (focused) 26.dp else 12.dp,
+    shape = shape,
+    ambientColor = com.azeyn.player.data.AccentSetting.color,
+    spotColor = com.azeyn.player.data.AccentSetting.color
+)

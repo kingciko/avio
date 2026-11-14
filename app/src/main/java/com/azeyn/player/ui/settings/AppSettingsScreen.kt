@@ -7,6 +7,11 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -95,7 +100,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             }
         }
 
-        BackdropSection(onBackdropChanged) { message = it }
+        AccentSection()
 
         Section("Inhalte")
         FocusRow(onClick = onOpenPlaylists) {
@@ -433,5 +438,55 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
             color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)
         )
         c.problem?.let { Text(it, color = Az.Error, fontSize = 13.sp) }
+    }
+}
+
+/** Neon colour for the menu line, focus and the glow behind posters. */
+@Composable
+private fun AccentSection() {
+    val context = LocalContext.current
+    val current = com.azeyn.player.data.AccentSetting.color
+    Section("Neonfarbe")
+    Text("Farbe der Leuchtlinie am Menü, der Auswahl und des Leuchtens hinter den Postern.", color = Az.Muted, fontSize = 13.sp)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
+        com.azeyn.player.data.AccentSetting.presets.forEach { (name, color) ->
+            ColorSwatch(color, selected = color == current, label = name) {
+                com.azeyn.player.data.AccentSetting.set(context, color)
+            }
+        }
+    }
+    Text("Eigene Farbe", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(com.azeyn.player.data.AccentSetting.palette.size) { i ->
+            val color = com.azeyn.player.data.AccentSetting.palette[i]
+            ColorSwatch(color, selected = color == current, label = null) {
+                com.azeyn.player.data.AccentSetting.set(context, color)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColorSwatch(color: Color, selected: Boolean, label: String?, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .size(if (label != null) 52.dp else 40.dp)
+                .shadow(if (focused || selected) 14.dp else 0.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = color, spotColor = color)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(color)
+                .border(
+                    if (focused) 3.dp else if (selected) 2.dp else 0.dp,
+                    if (focused) Color.White else if (selected) Color.White.copy(alpha = 0.7f) else Color.Transparent,
+                    androidx.compose.foundation.shape.CircleShape
+                )
+                .onFocusChanged { focused = it.isFocused }
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) Text("✓", color = Color.Black, fontWeight = FontWeight.Bold)
+        }
+        label?.let { Text(it, color = if (selected) Color.White else Az.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)) }
     }
 }

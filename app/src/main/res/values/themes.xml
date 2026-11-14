@@ -7,5 +7,5 @@
         <item name="android:statusBarColor">@color/azeyn_navy</item>
         <item name="android:navigationBarColor">@color/azeyn_navy</item>
     </style>
-    <color name="azeyn_navy">#FF101826</color>
+    <color name="azeyn_navy">#FF000000</color>
 </resources>

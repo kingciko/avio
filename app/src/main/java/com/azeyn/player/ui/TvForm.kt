@@ -131,8 +131,7 @@ fun TvPill(label: String, selected: Boolean = false, modifier: Modifier = Modifi
             .then(
                 when {
                     focused -> Modifier.clip(shape).background(Color.White)
-                    selected -> Modifier.clip(shape).background(Brush.verticalGradient(listOf(Color(0xFF5A86D8), Az.Violet)))
-                        .glassLight()
+                    selected -> Modifier.clip(shape).background(Az.Violet)
                     else -> Modifier.glass(shape)
                 }
             )

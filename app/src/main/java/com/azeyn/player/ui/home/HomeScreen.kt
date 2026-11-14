@@ -82,6 +82,7 @@ import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.glass
 import com.azeyn.player.ui.glassLight
+import com.azeyn.player.ui.neonGlow
 import com.azeyn.player.ui.stopAtBottom
 import com.azeyn.player.ui.live.LivePlayerScreen
 import com.azeyn.player.ui.player.PlayerEntry
@@ -538,7 +539,7 @@ private fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.
             .then(
                 when {
                     focused -> Modifier.clip(shape).background(Color.White)
-                    primary -> Modifier.clip(shape).background(Brush.verticalGradient(listOf(Color(0xFF5A86D8), Az.Violet))).glassLight()
+                    primary -> Modifier.clip(shape).background(Az.Violet)
                     else -> Modifier.glass(shape, strong = true)
                 }
             )
@@ -598,7 +599,7 @@ private fun PosterTile(title: String, caption: String?, posterUrl: String?, prog
         val shape = RoundedCornerShape(12.dp)
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
-                .shadow(if (focused) 16.dp else 4.dp, shape)
+                .neonGlow(shape, focused)
                 .clip(shape)
                 .background(Az.Surface)
                 .then(if (focused) Modifier.border(2.dp, Color.White, shape) else Modifier)

@@ -61,6 +61,8 @@ import com.azeyn.player.data.VodSeason
 import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.glass
+import com.azeyn.player.ui.neonGlow
+import androidx.compose.ui.graphics.graphicsLayer
 import com.azeyn.player.ui.focusItem
 import com.azeyn.player.ui.focusSoon
 import com.azeyn.player.ui.stopAtBottom
@@ -237,6 +239,8 @@ fun VodScreen(
                 LazyVerticalGrid(
                     state = gridState,
                     columns = GridCells.Adaptive(140.dp),
+                    // Room for the neon glow around the posters.
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp),
                     // Left from the first column returns to the current group.
                     modifier = Modifier.fillMaxSize().stopAtBottom().onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && !searching) {
@@ -267,11 +271,15 @@ fun VodScreen(
 @Composable
 fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.05f else 1f, label = "poster")
     Column(
         Modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            // Neon glow in the accent colour behind every poster.
+            .neonGlow(RoundedCornerShape(14.dp), focused)
             .clip(RoundedCornerShape(14.dp))
             .background(if (focused) Az.Elevated else Az.Surface)
-            .border(if (focused) 3.dp else 0.dp, if (focused) Az.Cyan else Color.Transparent, RoundedCornerShape(14.dp))
+            .border(if (focused) 2.dp else 0.dp, if (focused) Az.Cyan else Color.Transparent, RoundedCornerShape(14.dp))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
     ) {

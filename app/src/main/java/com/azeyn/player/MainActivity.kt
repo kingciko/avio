@@ -62,12 +62,12 @@ import com.azeyn.player.data.VodKind
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
-private val Bg = com.azeyn.player.ui.Az.Bg
-private val SurfaceAz = com.azeyn.player.ui.Az.Surface
-private val Elevated = com.azeyn.player.ui.Az.Elevated
-private val Cyan = com.azeyn.player.ui.Az.Cyan
-private val Violet = com.azeyn.player.ui.Az.Violet
-private val Muted = com.azeyn.player.ui.Az.Muted
+private val Bg: Color get() = com.azeyn.player.ui.Az.Bg
+private val SurfaceAz: Color get() = com.azeyn.player.ui.Az.Surface
+private val Elevated: Color get() = com.azeyn.player.ui.Az.Elevated
+private val Cyan: Color get() = com.azeyn.player.ui.Az.Cyan
+private val Violet: Color get() = com.azeyn.player.ui.Az.Violet
+private val Muted: Color get() = com.azeyn.player.ui.Az.Muted
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
             android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         )
         com.azeyn.player.data.UiSizeSetting.load(this)
+        com.azeyn.player.data.AccentSetting.load(this)
         com.azeyn.player.ui.ImageSetup.install(applicationContext)
         com.azeyn.player.data.AppLog.init(applicationContext)
         com.azeyn.player.data.AppLog.i("App", "Start · Version " + com.azeyn.player.BuildConfig.VERSION_NAME)
@@ -167,7 +168,6 @@ private fun AzeynApp() {
     val backdrop = remember { com.azeyn.player.ui.BackdropState() }
     val homeState = remember(refreshPlaylists) { com.azeyn.player.ui.home.HomeState() }
     val contentEntry = remember { com.azeyn.player.ui.ContentEntry() }
-    com.azeyn.player.ui.BackdropDriver(backdrop, context, repository, refreshPlaylists)
 
     MaterialTheme(colorScheme = darkColorScheme(background=Bg, surface=com.azeyn.player.ui.Az.SurfaceSolid, primary=Violet, secondary=Cyan, onBackground=Color.White, onSurface=Color.White)) {
         if (confirmExit) {
@@ -195,31 +195,19 @@ private fun AzeynApp() {
         BoxWithConstraints(Modifier.fillMaxSize()) {
         val screenW = maxWidth
         val screenH = maxHeight
-        com.azeyn.player.ui.BackdropLayer(backdrop, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(com.azeyn.player.ui.Az.Bg)) {
             if (wide) {
-                val railShape = RoundedCornerShape(topEnd = 30.dp, bottomEnd = 30.dp)
+                val railShape = androidx.compose.ui.graphics.RectangleShape
                 val railWidth by androidx.compose.animation.core.animateDpAsState(
                     if (railFocused) 224.dp else 68.dp, label = "rail"
                 )
                 Box(
+                    // Anthracite menu panel.
                     Modifier.zIndex(1f).width(railWidth).fillMaxHeight()
-                        .shadow(24.dp, railShape, ambientColor = Color.Black, spotColor = Color.Black)
                         .clip(railShape)
+                        .background(com.azeyn.player.ui.Az.Rail)
                         .onFocusChanged { railFocused = it.hasFocus }
                 ) {
-                    // Frosted glass: the same background again, blurred and lit from the top.
-                    Box(
-                        Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
-                            .requiredSize(screenW, screenH)
-                    ) {
-                        com.azeyn.player.ui.BackdropLayer(backdrop, Modifier.fillMaxSize(), blur = 28.dp)
-                    }
-                    Box(
-                        Modifier.matchParentSize()
-                            .background(Brush.horizontalGradient(listOf(Color(0x30FFFFFF), Color(0x14FFFFFF), Color(0x24FFFFFF))))
-                            .glassLight()
-                    )
                 Column(
                     Modifier.fillMaxHeight()
                         .padding(horizontal = 10.dp, vertical = 18.dp)
@@ -250,9 +238,13 @@ private fun AzeynApp() {
                     }
                 }
                 }
+                // Neon tube between menu and page.
+                com.azeyn.player.ui.NeonLine(
+                    Modifier.zIndex(2f).offset(x = railWidth - 11.dp).fillMaxHeight()
+                )
             }
             Column(
-                Modifier.fillMaxSize().padding(start = if (wide) 80.dp else 0.dp)
+                Modifier.fillMaxSize().padding(start = if (wide) 76.dp else 0.dp)
                     // Leaving the page towards the menu only works with Left (or Back).
                     .focusProperties {
                         onExit = {
@@ -375,7 +367,7 @@ private fun navIcon(section: String) = when (section) {
     Row(modifier.fillMaxWidth().padding(vertical=3.dp).height(46.dp)
         .clip(shape)
         .then(when {
-            focused -> Modifier.background(Brush.verticalGradient(listOf(Color(0xFF5A86D8), Violet)))
+            focused -> Modifier.background(Violet)
             active -> Modifier.background(Color.White.copy(alpha = 0.16f))
             else -> Modifier
         })
