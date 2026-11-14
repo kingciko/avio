@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -315,10 +316,18 @@ private fun AzeynApp() {
             }
             if (wide) {
                 val railShape = androidx.compose.ui.graphics.RectangleShape
-                val railWidth by androidx.compose.animation.core.animateDpAsState(if (railOpen) RAIL_OPEN else RAIL_ICONS, label = "rail")
+                // Open: only as wide as the longest name needs (never wider than RAIL_OPEN).
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                var railWidth by remember { mutableStateOf(RAIL_ICONS) }
                 Box(
                     // Anthracite menu panel.
-                    Modifier.zIndex(1f).width(railWidth).fillMaxHeight()
+                    Modifier.zIndex(1f)
+                        .then(
+                            if (railOpen) Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).widthIn(min = RAIL_ICONS, max = RAIL_OPEN)
+                            else Modifier.width(RAIL_ICONS)
+                        )
+                        .fillMaxHeight()
+                        .onSizeChanged { railWidth = with(density) { it.width.toDp() } }
                         .clip(railShape)
                         .background(com.azeyn.player.ui.Az.Rail)
                         .onFocusChanged { railFocused = it.hasFocus }
@@ -480,7 +489,7 @@ private fun AzeynApp() {
 }
 
 private val MainSections = listOf("Home", "Live TV", "Filme", "Serien")
-private val RAIL_OPEN = 188.dp
+private val RAIL_OPEN = 170.dp
 private val RAIL_ICONS = 68.dp
 
 @Composable private fun Brand(compact: Boolean = false) {
