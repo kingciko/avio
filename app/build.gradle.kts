@@ -1,3 +1,5 @@
+import java.security.SecureRandom
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -23,7 +25,7 @@ android {
         // In-app update links (Google Drive): taken from the CI secrets and stored
         // only encrypted in the app (XOR with a random key per build), so they
         // are not readable as plain text in the code or the APK.
-        val linkKey = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        val linkKey = ByteArray(32).also { SecureRandom().nextBytes(it) }
         fun hidden(value: String?): String {
             val bytes = (value ?: "").trim().toByteArray(Charsets.UTF_8)
             return bytes.mapIndexed { i, b -> (b.toInt() xor linkKey[i % linkKey.size].toInt()) and 0xFF }
