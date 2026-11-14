@@ -96,6 +96,20 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
         items = newItems
         byGroup = newItems.groupBy { it.groupId }
         newestFirst = emptyList()
+        titleIndex = null
+    }
+
+    @Volatile private var titleIndex: Map<String, VodItem>? = null
+
+    /** Library titles by comparable name (provider prefixes and years removed). */
+    suspend fun titleIndex(): Map<String, VodItem> {
+        ensureLoaded()
+        titleIndex?.let { return it }
+        val built = withContext(Dispatchers.Default) {
+            (items ?: emptyList()).associateBy { LibraryTitles.key(it.name) }
+        }
+        titleIndex = built
+        return built
     }
 
     /** Newest first, by the provider's "added" time. */

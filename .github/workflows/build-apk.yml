@@ -54,6 +54,7 @@ jobs:
       - name: Build release APK
         env:
           SPORTSDB_KEY: ${{ secrets.SPORTSDB_KEY }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: gradle --no-daemon :app:assembleRelease
 
       - name: Unit tests

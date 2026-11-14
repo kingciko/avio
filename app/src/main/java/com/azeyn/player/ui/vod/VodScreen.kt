@@ -121,9 +121,11 @@ fun VodScreen(
     if (detail != null) {
         BackHandler { state.detail = null }
         if (kind == VodKind.MOVIES) {
-            MovieDetail(catalog, detail, onBack = { state.detail = null }, openFullscreen = openFullscreen)
+            MovieDetail(catalog, detail, onBack = { state.detail = null }, openFullscreen = openFullscreen,
+                onOpen = { state.detail = it })
         } else {
-            SeriesDetail(catalog, detail, onBack = { state.detail = null }, openFullscreen = openFullscreen)
+            SeriesDetail(catalog, detail, onBack = { state.detail = null }, openFullscreen = openFullscreen,
+                onOpen = { state.detail = it })
         }
         return
     }
@@ -306,7 +308,8 @@ private fun MovieDetail(
     catalog: VodCatalog,
     item: VodItem,
     onBack: () -> Unit,
-    openFullscreen: ((@Composable () -> Unit)?) -> Unit
+    openFullscreen: ((@Composable () -> Unit)?) -> Unit,
+    onOpen: (VodItem) -> Unit = {}
 ) {
     var meta by remember(item.key) { mutableStateOf<VodMeta?>(null) }
     var streamUrl by remember(item.key) { mutableStateOf<String?>(null) }
@@ -319,7 +322,7 @@ private fun MovieDetail(
     }
     LaunchedEffect(streamUrl) { if (streamUrl != null) runCatching { playFocus.requestFocus() } }
 
-    DetailFrame(item, meta, onBack) {
+    DetailFrame(item, meta, onBack, below = { DetailExtras(catalog, item, meta, onOpen) }) {
         val url = streamUrl
         if (url == null) {
             if (error != null) Text(error!!, color = Az.Error) else CircularProgressIndicator(color = Az.Cyan)
@@ -360,7 +363,8 @@ private fun SeriesDetail(
     catalog: VodCatalog,
     item: VodItem,
     onBack: () -> Unit,
-    openFullscreen: ((@Composable () -> Unit)?) -> Unit
+    openFullscreen: ((@Composable () -> Unit)?) -> Unit,
+    onOpen: (VodItem) -> Unit = {}
 ) {
     var meta by remember(item.key) { mutableStateOf<VodMeta?>(null) }
     var seasons by remember(item.key) { mutableStateOf<List<VodSeason>?>(null) }
@@ -386,7 +390,7 @@ private fun SeriesDetail(
         if (!seasons.isNullOrEmpty()) focusSoon(episodeFocus)
     }
 
-    DetailFrame(item, meta, onBack) {
+    DetailFrame(item, meta, onBack, below = { DetailExtras(catalog, item, meta, onOpen) }) {
         val list = seasons
         ActionButton("🎬  Trailer", Modifier.focusRequester(trailerFocus)) {
             val trailer = meta?.trailer
@@ -451,7 +455,13 @@ private fun SeriesDetail(
 
 /** Backdrop, poster and metadata, with [actions] under the text. */
 @Composable
-private fun DetailFrame(item: VodItem, meta: VodMeta?, onBack: () -> Unit, actions: @Composable () -> Unit) {
+private fun DetailFrame(
+    item: VodItem,
+    meta: VodMeta?,
+    onBack: () -> Unit,
+    below: @Composable () -> Unit = {},
+    actions: @Composable () -> Unit
+) {
     Box(Modifier.fillMaxSize()) {
         val backdrop = meta?.backdropUrl ?: item.posterUrl
         if (backdrop != null) {
@@ -478,13 +488,13 @@ private fun DetailFrame(item: VodItem, meta: VodMeta?, onBack: () -> Unit, actio
                     Spacer(Modifier.height(12.dp))
                     Text(it, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 21.sp)
                 }
-                meta?.cast?.let {
-                    Spacer(Modifier.height(10.dp))
-                    Text("Besetzung: $it", color = Az.Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                meta?.director?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Regie: $it", color = Az.Muted, fontSize = 13.sp)
                 }
-                meta?.director?.let { Text("Regie: $it", color = Az.Muted, fontSize = 13.sp) }
                 Spacer(Modifier.height(18.dp))
                 actions()
+                below()
             }
         }
     }

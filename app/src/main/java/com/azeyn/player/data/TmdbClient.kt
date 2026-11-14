@@ -1,0 +1,121 @@
+package com.azeyn.player.data
+
+import com.azeyn.player.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+data class CastMember(val id: Long, val name: String, val role: String?, val photoUrl: String?)
+
+/** Titles an actor played in, as plain names (matched against the library later). */
+data class ActorTitles(val movies: List<String>, val series: List<String>)
+
+/**
+ * Cast with photos and actors' other titles from TMDB. Works with a v3 API
+ * key or a v4 read token (secret TMDB_API_KEY at build time); without one the
+ * app falls back to the provider's cast text.
+ */
+object TmdbClient {
+    private val key = BuildConfig.TMDB_KEY.trim()
+    val available get() = key.isNotEmpty()
+
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
+        .build()
+    private val cache = HashMap<String, Any?>()
+
+    suspend fun cast(tmdbId: String?, title: String, year: String?, series: Boolean): List<CastMember> {
+        if (!available) return emptyList()
+        val id = tmdbId ?: findId(title, year, series) ?: return emptyList()
+        val path = if (series) "tv/$id/aggregate_credits" else "movie/$id/credits"
+        val root = get(path) ?: return emptyList()
+        val cast = root.optJSONArray("cast") ?: return emptyList()
+        return (0 until minOf(cast.length(), 20)).mapNotNull { i ->
+            val o = cast.optJSONObject(i) ?: return@mapNotNull null
+            val role = if (series) o.optJSONArray("roles")?.optJSONObject(0)?.optString("character") else o.optString("character")
+            CastMember(
+                id = o.optLong("id"),
+                name = o.optString("name"),
+                role = role?.takeIf { it.isNotBlank() },
+                photoUrl = o.optString("profile_path").takeIf { it.isNotBlank() && it != "null" }
+                    ?.let { "https://image.tmdb.org/t/p/w185$it" }
+            )
+        }
+    }
+
+    suspend fun actorTitles(personId: Long): ActorTitles {
+        val root = get("person/$personId/combined_credits") ?: return ActorTitles(emptyList(), emptyList())
+        val cast = root.optJSONArray("cast") ?: return ActorTitles(emptyList(), emptyList())
+        val movies = ArrayList<String>()
+        val series = ArrayList<String>()
+        for (i in 0 until cast.length()) {
+            val o = cast.optJSONObject(i) ?: continue
+            when (o.optString("media_type")) {
+                "movie" -> listOf(o.optString("title"), o.optString("original_title")).filter { it.isNotBlank() }.forEach(movies::add)
+                "tv" -> listOf(o.optString("name"), o.optString("original_name")).filter { it.isNotBlank() }.forEach(series::add)
+            }
+        }
+        return ActorTitles(movies, series)
+    }
+
+    private suspend fun findId(title: String, year: String?, series: Boolean): String? {
+        val clean = LibraryTitles.clean(title)
+        if (clean.isBlank()) return null
+        val root = get(
+            if (series) "search/tv" else "search/movie",
+            "query" to clean,
+            (if (series) "first_air_date_year" else "year") to year?.take(4)
+        ) ?: return null
+        return root.optJSONArray("results")?.optJSONObject(0)?.optLong("id")?.takeIf { it > 0 }?.toString()
+    }
+
+    private suspend fun get(path: String, vararg params: Pair<String, String?>): JSONObject? {
+        val cacheKey = path + params.joinToString { "${it.first}=${it.second}" }
+        synchronized(cache) { if (cache.containsKey(cacheKey)) return cache[cacheKey] as JSONObject? }
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                val url = HttpUrl.Builder().scheme("https").host("api.themoviedb.org")
+                    .addPathSegments("3/$path")
+                    .addQueryParameter("language", "de-DE")
+                    .apply {
+                        params.forEach { (k, v) -> if (v != null) addQueryParameter(k, v) }
+                        if (key.length <= 40) addQueryParameter("api_key", key)
+                    }
+                    .build()
+                val request = Request.Builder().url(url).get()
+                    .apply { if (key.length > 40) header("Authorization", "Bearer $key") }
+                    .build()
+                http.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        AppLog.w("TMDB", "$path → HTTP ${response.code}")
+                        null
+                    } else JSONObject(response.body.string())
+                }
+            }.onFailure { AppLog.w("TMDB", "$path fehlgeschlagen", it) }.getOrNull()
+        }
+        synchronized(cache) { cache[cacheKey] = result }
+        return result
+    }
+}
+
+/** Turns provider titles like "NF - Janelle James: How Romantic (2026)" into comparable names. */
+object LibraryTitles {
+    private val prefix = Regex("^\\s*(\\[[^]]*]|\\|[^|]*\\||[A-Z0-9]{1,6}(-[A-Z0-9]{1,6})?\\s*[-:|])\\s*")
+    private val brackets = Regex("[(\\[][^)\\]]*[)\\]]")
+
+    fun clean(title: String): String {
+        var t = title
+        repeat(3) { t = prefix.replace(t, "") }
+        return brackets.replace(t, " ").replace(Regex("\\s+"), " ").trim()
+    }
+
+    fun key(title: String): String =
+        clean(title).lowercase()
+            .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+            .replace(Regex("[^a-z0-9]+"), " ").trim()
+}
