@@ -313,8 +313,8 @@ private fun PreviewPanel(state: LiveTvState, catalog: LiveCatalog) {
     Column(Modifier.width(380.dp).fillMaxHeight().padding(start = 6.dp, top = 12.dp, end = 12.dp)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                .neonGlow(androidx.compose.foundation.shape.RoundedCornerShape(14.dp), false)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                .neonGlow(androidx.compose.foundation.shape.RoundedCornerShape(4.dp), false)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
                 .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {

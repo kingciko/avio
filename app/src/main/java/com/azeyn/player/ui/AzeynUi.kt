@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusGroup
@@ -73,18 +74,10 @@ fun FocusRow(
     content: @Composable RowScope.() -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .then(
-                when {
-                    focused -> Modifier.background(Az.Violet)
-                    selected -> Modifier.background(Color.White.copy(alpha = 0.12f)).glassLight()
-                    else -> Modifier
-                }
-            )
+            .neonFocus(focused, selected)
             .onFocusChanged { state ->
                 val now = state.isFocused
                 if (now && !focused) onFocused?.invoke()
@@ -125,7 +118,7 @@ fun SectionSearchField(
         placeholder = { Text(placeholder, color = Az.Muted, fontSize = 14.sp) },
         singleLine = true,
         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(4.dp),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
             imeAction = androidx.compose.ui.text.input.ImeAction.Search
         ),
@@ -166,7 +159,7 @@ fun searchKey(value: String): String = value.lowercase()
  * Frosted glass surface: a soft white sheen, a light top edge and a hairline
  * border, as used for panels, cards and the side menu.
  */
-fun Modifier.glass(shape: Shape = RoundedCornerShape(18.dp), strong: Boolean = false): Modifier =
+fun Modifier.glass(shape: Shape = RoundedCornerShape(4.dp), strong: Boolean = false): Modifier =
     this.clip(shape).background(if (strong) Az.Elevated else Az.Surface)
 
 /** Kept for callers; the Material look has no extra lighting. */
@@ -215,16 +208,14 @@ fun ChoiceTile(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(4.dp)
     androidx.compose.foundation.layout.Column(
         modifier
             .height(74.dp)
             .then(
                 when {
-                    focused -> Modifier.clip(shape).background(Color.White)
-                    selected -> Modifier.clip(shape)
-                        .background(Az.Violet)
-                        .glassLight()
+                    focused -> Modifier.neonFocus(true)
+                    selected -> Modifier.clip(shape).background(Az.Cyan.copy(alpha = 0.16f))
                     else -> Modifier.glass(shape)
                 }
             )
@@ -233,7 +224,7 @@ fun ChoiceTile(
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
     ) {
-        val main = if (focused) Color(0xFF0B1220) else Color.White
+        val main = Color.White
         Text(
             (if (selected) "✓ " else "") + title, color = main, fontSize = 15.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1,
@@ -241,7 +232,7 @@ fun ChoiceTile(
         )
         subtitle?.let {
             Text(
-                it, color = if (focused) Color(0xFF34405A) else Color.White.copy(alpha = 0.7f), fontSize = 11.sp,
+                it, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp,
                 maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
@@ -318,3 +309,40 @@ fun NeonLineHorizontal(modifier: Modifier = Modifier) {
         }
     )
 }
+
+/**
+ * Focus marker (variant C): a slightly sunken field with a hint of the accent
+ * colour and a glowing neon bar on the left; "selected but not focused" is a
+ * faint lighter field. Corners are almost square.
+ */
+fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false): Modifier {
+    val shape = RoundedCornerShape(3.dp)
+    return when {
+        focused -> this.clip(shape)
+            .drawBehind {
+                val accent = com.azeyn.player.data.AccentSetting.color
+                drawRect(Brush.horizontalGradient(
+                    0f to accent.copy(alpha = 0.18f), 0.7f to Color.Black.copy(alpha = 0.35f), 1f to Color.Black.copy(alpha = 0.35f)
+                ))
+                drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.55f), 0.22f to Color.Transparent))
+                drawRect(Color.White.copy(alpha = 0.08f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            }
+            .drawWithContent {
+                drawContent()
+                val accent = com.azeyn.player.data.AccentSetting.color
+                val glow = 16.dp.toPx()
+                drawRect(
+                    Brush.horizontalGradient(listOf(accent.copy(alpha = 0.45f), Color.Transparent), startX = 0f, endX = glow),
+                    size = androidx.compose.ui.geometry.Size(glow, size.height)
+                )
+                drawRect(accent, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
+            }
+        selected -> this.clip(shape).background(Color.White.copy(alpha = 0.07f))
+        else -> this
+    }
+}
+
+/** Poster/card focus: thin neon frame with glow, almost square corners. */
+fun Modifier.neonFrame(focused: Boolean): Modifier =
+    if (!focused) this
+    else this.border(1.5.dp, com.azeyn.player.data.AccentSetting.color, RoundedCornerShape(4.dp))

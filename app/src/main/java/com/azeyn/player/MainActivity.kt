@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
 import com.azeyn.player.ui.glass
 import com.azeyn.player.ui.glassLight
+import com.azeyn.player.ui.neonFocus
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -399,14 +400,10 @@ private fun navIcon(section: String) = when (section) {
 }
 @Composable private fun NavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label:String, active:Boolean, expanded: Boolean, modifier: Modifier = Modifier, onClick:()->Unit) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(4.dp)
     Row(modifier.fillMaxWidth().padding(vertical=3.dp).height(46.dp)
         .clip(shape)
-        .then(when {
-            focused -> Modifier.background(Violet)
-            active -> Modifier.background(Color.White.copy(alpha = 0.16f))
-            else -> Modifier
-        })
+        .neonFocus(focused, active)
         .onFocusChanged{focused=it.isFocused}
         .clickable(onClick=onClick)
         .padding(horizontal=13.dp),
@@ -428,7 +425,7 @@ private fun navIcon(section: String) = when (section) {
     var error by remember{mutableStateOf<String?>(null)}
     var showPassword by remember(initial?.id){mutableStateOf(false)}
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 820.dp)
-        .glass(RoundedCornerShape(24.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        .glass(RoundedCornerShape(4.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text(if(initial==null) "PLAYLIST VERBINDEN" else "PLAYLIST BEARBEITEN",color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
         Text(if(initial==null) "Deine Inhalte. Deine Wahl." else "Quelle aktualisieren",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
         var phoneOpen by remember { mutableStateOf(false) }
@@ -547,7 +544,7 @@ private fun navIcon(section: String) = when (section) {
         if(playlists.isEmpty()) Text("Noch keine Playlists gespeichert.",color=Muted)
         LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)) {
             items(playlists,key={it.id}) { item ->
-                var focused by remember { mutableStateOf(false) }; Row(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz,RoundedCornerShape(14.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(14.dp)).onFocusChanged{focused=it.isFocused}.focusable().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                var focused by remember { mutableStateOf(false) }; Row(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz,RoundedCornerShape(4.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(4.dp)).onFocusChanged{focused=it.isFocused}.focusable().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text(item.name,color=Color.White,fontWeight=FontWeight.Bold)
                         Text(when(item.kind){"XTREAM"->"Xtream Codes";"JELLYFIN"->"Jellyfin";else->"M3U-URL"},color=Muted,fontSize=12.sp)
@@ -687,7 +684,7 @@ private fun navIcon(section: String) = when (section) {
                         season.episodes.forEach { episode ->
                             val episodeUrl = runCatching { XtreamPlaybackUrlBuilder.build(chosen!!, XtreamMediaType.SERIES_EPISODE, episode.id, episode.containerExtension) }.getOrNull()
                             val episodeKey = chosen?.let { FavoritesRepository.key(it.id, "episode:" + episode.id) }
-                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(4.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title, color = Color.White, modifier = Modifier.weight(1f).clickable {
                                     episodeUrl?.let { playing = PlaybackItem(episode.title, it, season.name, playlistId = chosen?.id) }
                                 }.focusable())
@@ -764,7 +761,7 @@ private fun navIcon(section: String) = when (section) {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (chosen?.kind == "M3U") {
                         items(m3uEntries) { entry ->
-                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable { playing = PlaybackItem(entry.title, entry.streamUrl, entry.group, playlistId = chosen?.id) }.focusable().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(4.dp)).clickable { playing = PlaybackItem(entry.title, entry.streamUrl, entry.group, playlistId = chosen?.id) }.focusable().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                                     Text(entry.group ?: section, color = Muted, fontSize = 12.sp)
@@ -778,7 +775,7 @@ private fun navIcon(section: String) = when (section) {
                         }
                     } else {
                         items(xtreamEntries, key = { it.id.toString() }) { entry ->
-                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable {
+                            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(4.dp)).clickable {
                                 if (section == "Serien") {
                                     selectedSeries = entry
                                     seriesLoading = true
@@ -846,7 +843,7 @@ private fun navIcon(section: String) = when (section) {
         if (playback.isBuffering) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(modifier=Modifier.size(18.dp),color=Cyan,strokeWidth=2.dp); Text("Stream wird geladen …",color=Muted,fontSize=13.sp) }
         AndroidView(modifier = Modifier.fillMaxWidth().weight(1f).focusable().onFocusChanged { state -> if (state.isFocused) { playback.player.playWhenReady = playback.player.playWhenReady } }, factory = { ctx -> PlayerView(ctx).apply { player = playback.player; useController = true; controllerAutoShow = true; controllerShowTimeoutMs = 5000; setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING); keepScreenOn = true; isFocusable = true; isFocusableInTouchMode = true } }, update = { view -> view.player = playback.player; if (view.isFocused) view.showController() })
         playback.errorMessage?.let { message ->
-            Column(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(4.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(message, color = Color(0xFFFF8585))
                 Button(onClick = { playback.retry(item) }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("Erneut versuchen") }
             }
@@ -879,7 +876,7 @@ private fun FavoritesScreen(repository: FavoritesRepository) {
         if (favorites.isEmpty() && loadError == null) Text("Noch keine Favoriten gespeichert.", color = Muted)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(favorites, key = { it.key }) { item ->
-                Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(4.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).clickable { playing = PlaybackItem(item.title, item.streamUrl, item.subtitle, playlistId = item.playlistId) }.focusable()) {
                         Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                         Text(item.subtitle ?: "Gespeicherter Stream", color = Muted, fontSize = 12.sp)
@@ -955,7 +952,7 @@ private fun EpgScreen(repository: PlaylistRepository) {
                         val m3u = m3uEntries.firstOrNull { it.tvgId == programme.channelId }
                         val xt = xtreamEntries.firstOrNull { it.epgChannelId == programme.channelId }
                         val isNow = programme.startTime.time <= now && programme.endTime.time > now
-                        var focused by remember { mutableStateOf(false) }; Column(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz, RoundedCornerShape(12.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(12.dp)).onFocusChanged{focused=it.isFocused}.focusable().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        var focused by remember { mutableStateOf(false) }; Column(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz, RoundedCornerShape(4.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(4.dp)).onFocusChanged{focused=it.isFocused}.focusable().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(m3u?.title ?: xt?.name ?: names[programme.channelId] ?: programme.channelId, color = Cyan, fontWeight = FontWeight.Bold)
                             Text(programme.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                             val timeFormat = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
@@ -1013,7 +1010,7 @@ private fun SearchScreen(repository: PlaylistRepository) {
         error?.let { Text(it, color = Color(0xFFFF8585), fontSize = 12.sp) }
         if (loaded) Text("${filtered.size} Treffer", color = Muted, fontSize = 12.sp)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) { items(filtered) { result ->
-            var focused by remember { mutableStateOf(false) }; Row(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz, RoundedCornerShape(10.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(10.dp)).onFocusChanged{focused=it.isFocused}.clickable(enabled = result.item.url.isNotBlank() || result.seriesId != null) {
+            var focused by remember { mutableStateOf(false) }; Row(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz, RoundedCornerShape(4.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(4.dp)).onFocusChanged{focused=it.isFocused}.clickable(enabled = result.item.url.isNotBlank() || result.seriesId != null) {
                 if (result.seriesId != null) {
                     selectedSeries = result; seasons = emptyList(); seriesLoading = true
                     scope.launch { runCatching { xtream.seriesDetails(result.playlist!!, result.seriesId) }.onSuccess { seasons = it }.onFailure { error = it.message ?: "Seriendetails konnten nicht geladen werden." }; seriesLoading = false }
@@ -1063,7 +1060,7 @@ private fun PlaybackHistoryScreen() {
         loadError?.let { Text(it, color = Color(0xFFFF8585)) }
         if (entries.isEmpty() && loadError == null) Text("Hier erscheinen deine zuletzt gestarteten Streams.", color = Muted)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(entries) { entry ->
-            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(12.dp)).clickable { playing = PlaybackItem(entry.title, entry.url, entry.subtitle, entry.positionMs, entry.playlistId) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(4.dp)).clickable { playing = PlaybackItem(entry.title, entry.url, entry.subtitle, entry.positionMs, entry.playlistId) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(if (entry.positionMs > 0L) "Fortsetzen · " + (entry.positionMs / 60000L) + " Min. gesehen" else entry.subtitle ?: "Zuletzt gestartet", color = Muted, fontSize = 12.sp) }
                 Text("Abspielen", color = Cyan)
             }
@@ -1093,19 +1090,19 @@ private fun PlaybackHistoryScreen() {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement=Arrangement.spacedBy(18.dp)) {
         Text("EINSTELLUNGEN",color=Cyan,fontSize=12.sp,letterSpacing=2.sp)
         Text("App-Informationen",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
-        Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(14.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(4.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("AZEYN Player",color=Color.White,fontWeight=FontWeight.SemiBold);Text("v$version",color=Muted)}
             Text("Android TV · Google TV · Android",color=Muted,fontSize=13.sp)
             Text("Inhalte und Playlists werden vom Nutzer bereitgestellt.",color=Muted,fontSize=13.sp)
         }
         dataError?.let { Text(it, color = Color(0xFFFF8585)) }
         Text("DATENVERWALTUNG",color=Muted,fontSize=11.sp,letterSpacing=2.sp)
-        Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(14.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(4.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text("Wiedergabeverlauf",color=Color.White,fontWeight=FontWeight.SemiBold)
             Text("$historyCount gespeicherte Einträge. Wiedergabeadressen werden lokal verschlüsselt gespeichert.",color=Muted,fontSize=13.sp)
             Button(onClick={scope.launch { runCatching { history.clear(); historyCount=0; message="Wiedergabeverlauf gelöscht." }.onFailure { message=it.message ?: "Löschen fehlgeschlagen." } }},enabled=historyCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Verlauf löschen")}
         }
-        Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(14.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(4.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text("Inhaltscache",color=Color.White,fontWeight=FontWeight.SemiBold)
             Text("$cacheCount gespeicherte Kataloge · ca. ${cacheBytes / 1024L} KB",color=Muted,fontSize=13.sp)
             Text("Der Cache beschleunigt den Einstieg. Nach 24 Stunden werden alte Kataloge automatisch entfernt. Beim Aktualisieren werden die Inhalte erneut vom Playlist-Anbieter geladen.",color=Muted,fontSize=12.sp)

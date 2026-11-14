@@ -83,6 +83,8 @@ import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.glass
 import com.azeyn.player.ui.glassLight
 import com.azeyn.player.ui.neonGlow
+import com.azeyn.player.ui.neonFocus
+import com.azeyn.player.ui.neonFrame
 import com.azeyn.player.ui.stopAtBottom
 import com.azeyn.player.ui.live.LivePlayerScreen
 import com.azeyn.player.ui.player.PlayerEntry
@@ -538,7 +540,7 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
 private fun Chip(text: String, accent: Boolean = false) {
     Text(
         text, color = if (accent) Color(0xFFFFD27A) else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.glass(RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp)
+        modifier = Modifier.glass(RoundedCornerShape(4.dp)).padding(horizontal = 10.dp, vertical = 4.dp)
     )
 }
 
@@ -546,14 +548,14 @@ private fun Chip(text: String, accent: Boolean = false) {
 private fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, primary: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "pill")
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(4.dp)
     Row(
         Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .shadow(if (focused) 12.dp else 0.dp, shape)
             .then(
                 when {
-                    focused -> Modifier.clip(shape).background(Color.White)
+                    focused -> Modifier.neonFocus(true)
                     primary -> Modifier.clip(shape).background(Az.Violet)
                     else -> Modifier.glass(shape, strong = true)
                 }
@@ -563,7 +565,7 @@ private fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.
             .padding(horizontal = 18.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val tint = if (focused) Color(0xFF0B1220) else Color.White
+        val tint = Color.White
         Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(label, color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -581,7 +583,7 @@ private fun SectionHeader(title: String, count: Int? = null) {
             Spacer(Modifier.width(10.dp))
             Text(
                 "$count", color = Az.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.glass(RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 1.dp)
+                modifier = Modifier.glass(RoundedCornerShape(4.dp)).padding(horizontal = 7.dp, vertical = 1.dp)
             )
         }
     }
@@ -611,13 +613,13 @@ private fun FocusTile(width: Dp, onClick: () -> Unit, content: @Composable (Bool
 @Composable
 private fun PosterTile(title: String, caption: String?, posterUrl: String?, progress: Float?, onClick: () -> Unit) {
     FocusTile(112.dp, onClick) { focused ->
-        val shape = RoundedCornerShape(12.dp)
+        val shape = RoundedCornerShape(4.dp)
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .neonGlow(shape, focused)
                 .clip(shape)
                 .background(Az.Surface)
-                .then(if (focused) Modifier.border(2.dp, Color.White, shape) else Modifier)
+                .neonFrame(focused)
         ) {
             if (posterUrl != null) {
                 NetImage(posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -646,7 +648,7 @@ private fun PosterTile(title: String, caption: String?, posterUrl: String?, prog
 private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> Unit) {
     val info by produceState<NowNext?>(null, channel.key) { value = runCatching { catalog.nowNext(channel) }.getOrNull() }
     FocusTile(230.dp, onClick) { focused ->
-        val shape = RoundedCornerShape(14.dp)
+        val shape = RoundedCornerShape(4.dp)
         Column(
             Modifier.fillMaxWidth()
                 .shadow(if (focused) 14.dp else 0.dp, shape)
@@ -658,7 +660,7 @@ private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> 
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
+                    Modifier.size(36.dp).clip(RoundedCornerShape(4.dp))
                         .background(Brush.linearGradient(listOf(Color(0xFF3A63B8), Color(0xFF1A2C66)))),
                     contentAlignment = Alignment.Center
                 ) {
@@ -720,7 +722,7 @@ private fun NewRow(title: String, items: List<VodItem>?, onOpen: (VodItem) -> Un
 @Composable
 private fun MoreTile(onClick: () -> Unit) {
     FocusTile(112.dp, onClick) { focused ->
-        val shape = RoundedCornerShape(12.dp)
+        val shape = RoundedCornerShape(4.dp)
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .then(
@@ -764,8 +766,8 @@ private fun FixtureCard(fixture: Fixture, onClick: () -> Unit) {
     Column(
         Modifier
             .width(250.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .then(if (focused) Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xE61C2840)).border(2.dp, Color.White, RoundedCornerShape(14.dp)) else Modifier.glass(RoundedCornerShape(14.dp)))
+            .clip(RoundedCornerShape(4.dp))
+            .then(if (focused) Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xE61C2840)).border(2.dp, Color.White, RoundedCornerShape(4.dp)) else Modifier.glass(RoundedCornerShape(4.dp)))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(14.dp),
@@ -801,7 +803,7 @@ private fun ChannelPicker(
     }
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(460.dp).background(Az.ElevatedSolid, RoundedCornerShape(18.dp)).padding(16.dp),
+            Modifier.width(460.dp).background(Az.ElevatedSolid, RoundedCornerShape(4.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(fixture.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -838,7 +840,7 @@ private fun HomeButton(label: String, onClick: () -> Unit) {
         color = if (focused) Color.Black else Color.White,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(4.dp))
             .background(if (focused) Color.White else Az.Violet)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)

@@ -62,6 +62,8 @@ import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.glass
 import com.azeyn.player.ui.neonGlow
+import com.azeyn.player.ui.neonFocus
+import com.azeyn.player.ui.neonFrame
 import androidx.compose.ui.graphics.graphicsLayer
 import com.azeyn.player.ui.focusItem
 import com.azeyn.player.ui.focusSoon
@@ -280,10 +282,10 @@ fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () ->
         Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             // Neon glow in the accent colour behind every poster.
-            .neonGlow(RoundedCornerShape(14.dp), focused)
-            .clip(RoundedCornerShape(14.dp))
+            .neonGlow(RoundedCornerShape(4.dp), focused)
+            .clip(RoundedCornerShape(4.dp))
             .background(if (focused) Az.Elevated else Az.Surface)
-            .border(if (focused) 2.dp else 0.dp, if (focused) Az.Cyan else Color.Transparent, RoundedCornerShape(14.dp))
+            .neonFrame(focused)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
     ) {
@@ -293,7 +295,7 @@ fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () ->
                 Text(
                     it, color = Az.Cyan, fontSize = 11.sp,
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
-                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
@@ -492,7 +494,7 @@ private fun DetailFrame(
         Row(Modifier.fillMaxSize().padding(24.dp)) {
             NetImage(
                 item.posterUrl,
-                Modifier.width(180.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)),
+                Modifier.width(180.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(4.dp)),
                 contentScale = ContentScale.Crop
             )
             Spacer(Modifier.width(24.dp))
@@ -524,18 +526,15 @@ private fun DetailFrame(
 @Composable
 private fun ActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val background = when {
-        focused -> Az.Cyan
-        primary -> Az.Violet
-        else -> Az.Elevated
-    }
     Text(
         label,
-        color = if (focused) Color.Black else Color.White,
+        color = Color.White,
         fontWeight = FontWeight.SemiBold,
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(background)
+            .then(
+                if (focused) Modifier.neonFocus(true)
+                else Modifier.clip(RoundedCornerShape(3.dp)).background(if (primary) Az.Violet else Az.Elevated)
+            )
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp)

@@ -214,7 +214,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             Spacer(Modifier.height(12.dp))
             Text(
                 it, color = Az.Cyan,
-                modifier = Modifier.fillMaxWidth().background(Az.Surface, RoundedCornerShape(12.dp)).padding(12.dp)
+                modifier = Modifier.fillMaxWidth().background(Az.Surface, RoundedCornerShape(4.dp)).padding(12.dp)
             )
         }
     }
@@ -316,7 +316,7 @@ private fun BackdropSection(onChanged: () -> Unit, onMessage: (String) -> Unit) 
                 images = BackdropSettings.images(context)
                 onChanged()
             }) {
-                NetImage(image, Modifier.size(width = 80.dp, height = 45.dp).clip(RoundedCornerShape(6.dp)), androidx.compose.ui.layout.ContentScale.Crop)
+                NetImage(image, Modifier.size(width = 80.dp, height = 45.dp).clip(RoundedCornerShape(4.dp)), androidx.compose.ui.layout.ContentScale.Crop)
                 Spacer(Modifier.width(12.dp))
                 Text(
                     image.substringAfterLast('/').ifBlank { image },

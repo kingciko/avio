@@ -84,7 +84,7 @@ fun TvTextField(
             autoCorrectEnabled = false
         ),
         keyboardActions = KeyboardActions(onNext = { finish() }, onDone = { finish() }),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(4.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = Color.White,
             unfocusedTextColor = Color.White,
@@ -121,17 +121,17 @@ fun TvTextField(
 @Composable
 fun TvPill(label: String, selected: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(4.dp)
     Text(
         label,
-        color = if (focused) Color(0xFF0B1220) else Color.White,
+        color = Color.White,
         fontSize = 15.sp,
         fontWeight = FontWeight.SemiBold,
         modifier = modifier
             .then(
                 when {
-                    focused -> Modifier.clip(shape).background(Color.White)
-                    selected -> Modifier.clip(shape).background(Az.Violet)
+                    focused -> Modifier.neonFocus(true)
+                    selected -> Modifier.clip(shape).background(Az.Cyan.copy(alpha = 0.16f))
                     else -> Modifier.glass(shape)
                 }
             )
