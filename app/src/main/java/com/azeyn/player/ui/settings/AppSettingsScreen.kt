@@ -190,6 +190,29 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             }
         }
 
+        Section("User-Agent")
+        Text("Mit welcher Kennung AVIO Streams abruft. Manche Anbieter liefern nur an bestimmte Player – dann hier wechseln. Gilt ab dem nächsten Sender/Film.",
+            color = Az.Muted, fontSize = 13.sp)
+        var agent by remember { mutableStateOf(com.azeyn.player.playback.PlaybackSettings.userAgent(context)) }
+        var customAgent by remember { mutableStateOf(com.azeyn.player.playback.PlaybackSettings.customUserAgent(context)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.azeyn.player.playback.UserAgent.entries.forEach { option ->
+                ChoiceTile(option.label, selected = option == agent) {
+                    agent = option; com.azeyn.player.playback.PlaybackSettings.setUserAgent(context, option)
+                }
+            }
+        }
+        if (agent == com.azeyn.player.playback.UserAgent.CUSTOM) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.azeyn.player.ui.TvTextField(customAgent, { customAgent = it }, "Eigener User-Agent", Modifier.weight(1f),
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
+                com.azeyn.player.ui.TvPill("Speichern", selected = true) {
+                    com.azeyn.player.playback.PlaybackSettings.setUserAgent(context, agent, customAgent)
+                    message = "User-Agent gespeichert."
+                }
+            }
+        }
+
         Section("Bildrate anpassen (AFR)")
         Text(
             "Stellt den Fernseher auf die Bildrate des Senders/Films um (z. B. 50 Hz). Das Bild läuft gleichmäßiger; " +

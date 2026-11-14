@@ -91,8 +91,14 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
-    // FFmpeg audio decoders (AC3, E-AC3, DTS, TrueHD, MP2 …), open source build by Jellyfin.
-    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
+    // Streams via OkHttp (own user agent, redirects, connection reuse).
+    implementation("androidx.media3:media3-datasource-okhttp:1.11.1")
+    // ASS/SSA subtitles rendered with libass (MIT).
+    implementation("io.github.peerless2012:ass-media:0.6.0-beta01")
+    // FFmpeg audio decoders: LGPL build of the official Media3 extension, made in CI
+    // by scripts/build-ffmpeg-extension.sh. Without it the app simply has no FFmpeg.
+    val ffmpegAar = file("libs/media3-decoder-ffmpeg.aar")
+    if (ffmpegAar.exists()) implementation(files(ffmpegAar))
     implementation("androidx.media3:media3-session:1.11.1")
     implementation("com.squareup.okhttp3:okhttp:5.1.0")
     // YouTube trailers (NewPipeExtractor, GPLv3).

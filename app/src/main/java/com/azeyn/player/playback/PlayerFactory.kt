@@ -6,6 +6,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.azeyn.player.data.AppLog
+import io.github.peerless2012.ass.media.kt.buildWithAssSupport
 
 /** Playback options from the settings. */
 object PlaybackSettings {
@@ -36,6 +37,22 @@ object PlaybackSettings {
 
     fun setAudioDecoder(context: Context, value: AudioDecoder) = prefs(context).edit().putString("audio_decoder", value.name).apply()
 
+    /** User agent sent with streams; some providers only answer certain players. */
+    fun userAgent(context: Context): UserAgent =
+        prefs(context).getString("user_agent", null)?.let { n -> UserAgent.entries.firstOrNull { it.name == n } } ?: UserAgent.AVIO
+
+    fun customUserAgent(context: Context): String = prefs(context).getString("user_agent_custom", null).orEmpty()
+
+    fun setUserAgent(context: Context, value: UserAgent, custom: String? = null) = prefs(context).edit().apply {
+        putString("user_agent", value.name)
+        if (custom != null) putString("user_agent_custom", custom.trim())
+    }.apply()
+
+    fun userAgentString(context: Context): String = when (val ua = userAgent(context)) {
+        UserAgent.CUSTOM -> customUserAgent(context).ifBlank { UserAgent.AVIO.value }
+        else -> ua.value
+    }
+
     /** Auto frame rate: switch the TV's refresh rate to the stream's frame rate. */
     fun autoFrameRate(context: Context, live: Boolean): Boolean =
         prefs(context).getBoolean(if (live) "afr_live" else "afr_vod", false)
@@ -50,6 +67,15 @@ enum class BufferSize(val label: String, val hint: String, val minMs: Int, val m
     NORMAL("Normal", "Ausgewogen", 15_000, 40_000, 1_500, 2_500, 4_000),
     MEDIUM("Mittel", "Für 4K", 25_000, 60_000, 2_500, 3_500, 5_000),
     LARGE("Groß", "Schwaches Netz", 40_000, 120_000, 4_000, 5_000, 8_000)
+}
+
+/** User agents for streams. */
+enum class UserAgent(val label: String, val value: String) {
+    AVIO("AVIO", "AVIO/" + com.azeyn.player.BuildConfig.VERSION_NAME + " (Linux; Android)"),
+    VLC("VLC", "VLC/3.0.21 LibVLC/3.0.21"),
+    EXO("ExoPlayer", "ExoPlayerLib/2.19.1"),
+    BROWSER("Browser", "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"),
+    CUSTOM("Eigener", "")
 }
 
 /** Audio decoding: hardware of the box or FFmpeg (software, in the app). */
@@ -127,7 +153,9 @@ object PlayerFactory {
             ).build()
 
     /** Whether the FFmpeg audio decoders could be loaded on this device. */
-    fun ffmpegAvailable(): Boolean = runCatching { androidx.media3.decoder.ffmpeg.FfmpegLibrary.isAvailable() }.getOrDefault(false)
+    fun ffmpegAvailable(): Boolean = runCatching {
+        Class.forName("androidx.media3.decoder.ffmpeg.FfmpegLibrary").getMethod("isAvailable").invoke(null) as Boolean
+    }.getOrDefault(false)
 
     fun create(context: Context, live: Boolean): ExoPlayer {
         val app = context.applicationContext
@@ -166,9 +194,9 @@ object PlayerFactory {
                 androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
                     androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
             )
-        val mediaSources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(app, extractors)
-        return ExoPlayer.Builder(app, renderers)
-            .setMediaSourceFactory(mediaSources)
+        val dataSources = dataSourceFactory(app)
+        // A fresh builder each time: build() may only be called once per builder.
+        fun builder() = ExoPlayer.Builder(app, renderers)
             .apply {
                 if (live) setLivePlaybackSpeedControl(
                     androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl.Builder()
@@ -177,6 +205,46 @@ object PlayerFactory {
             }
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
+        if (!live) {
+            // Movies/series: ASS/SSA subtitles (MKV or external) drawn by libass, with styling.
+            val withAss = runCatching {
+                builder().buildWithAss(app, dataSources, extractors, renderers)
+            }.onFailure { AppLog.w("VodPlayer", "libass nicht verfügbar", it) }.getOrNull()
+            if (withAss != null) return withAss
+        }
+        return builder()
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSources, extractors))
             .build()
+    }
+
+    private fun ExoPlayer.Builder.buildWithAss(
+        app: Context,
+        dataSources: androidx.media3.datasource.DataSource.Factory,
+        extractors: androidx.media3.extractor.ExtractorsFactory,
+        renderers: androidx.media3.exoplayer.RenderersFactory
+    ): ExoPlayer = buildWithAssSupport(
+        context = app,
+        renderType = io.github.peerless2012.ass.media.type.AssRenderType.CUES,
+        dataSourceFactory = dataSources,
+        extractorsFactory = extractors,
+        renderersFactory = renderers
+    )
+
+    private val streamHttp by lazy {
+        okhttp3.OkHttpClient.Builder()
+            .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    /** Streams are loaded through OkHttp with the user agent chosen in the settings. */
+    fun dataSourceFactory(context: Context): androidx.media3.datasource.DataSource.Factory {
+        val app = context.applicationContext
+        val http = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(streamHttp)
+            .setUserAgent(PlaybackSettings.userAgentString(app))
+        return androidx.media3.datasource.DefaultDataSource.Factory(app, http)
     }
 }
