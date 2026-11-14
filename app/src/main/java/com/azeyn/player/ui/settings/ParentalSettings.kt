@@ -96,11 +96,14 @@ internal fun ParentalSettings(onMessage: (String) -> Unit) {
 @Composable
 private fun GroupManager() {
     val context = LocalContext.current
+    var playlists by remember { mutableStateOf<List<PlaylistConfig>>(emptyList()) }
     var playlist by remember { mutableStateOf<PlaylistConfig?>(null) }
     var section by remember { mutableStateOf(ContentFilter.LIVE) }
     var groups by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     LaunchedEffect(Unit) {
-        playlist = runCatching { PlaylistRepository(context.applicationContext).all().firstOrNull() }.getOrNull()
+        playlists = runCatching { PlaylistRepository(context.applicationContext).all() }.getOrDefault(emptyList())
+            .filter { it.kind != "JELLYFIN" && it.kind != "EMBY" && it.kind != "PLEX" }
+        playlist = playlists.firstOrNull()
     }
     LaunchedEffect(playlist, section) {
         val p = playlist ?: return@LaunchedEffect
@@ -124,6 +127,11 @@ private fun GroupManager() {
     if (p == null) {
         Text("Füge zuerst eine Playlist hinzu.", color = Az.Muted, fontSize = 13.sp)
         return
+    }
+    if (playlists.size > 1) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+            playlists.forEach { pl -> TvPill(pl.name, selected = pl.id == p.id) { playlist = pl } }
+        }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
         listOf(ContentFilter.LIVE to "Live TV", ContentFilter.MOVIES to "Filme", ContentFilter.SERIES to "Serien").forEach { (id, label) ->

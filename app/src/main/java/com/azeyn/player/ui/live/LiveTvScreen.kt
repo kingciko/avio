@@ -64,10 +64,18 @@ import com.azeyn.player.ui.focusItem
 import com.azeyn.player.ui.stopAtBottom
 import com.azeyn.player.ui.LocalContentEntry
 import androidx.compose.runtime.DisposableEffect
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+
+/** One row of the group column: a playlist header or a group (null = all channels). */
+private data class GroupEntry(val playlist: PlaylistConfig, val group: LiveGroup?, val header: Boolean = false)
 
 /** Survives leaving the screen for the full-screen player, so group and search stay. */
 class LiveTvState {
+    /** Playlist whose group is selected (several playlists are shown one below the other). */
+    var playlistId by mutableStateOf<String?>(null)
+    /** Playlists whose groups are folded out (only matters with more than one playlist). */
+    val expanded = androidx.compose.runtime.mutableStateListOf<String>()
     var groupId by mutableStateOf<String?>(null)
     var query by mutableStateOf("")
     /** Set when the player opens, so focus returns afterwards. */
@@ -133,14 +141,17 @@ fun LiveTvScreen(
     openFullscreen: ((@Composable () -> Unit)?) -> Unit
 ) {
     val context = LocalContext.current
-    var playlist by remember { mutableStateOf<PlaylistConfig?>(null) }
+    var playlists by remember { mutableStateOf<List<PlaylistConfig>>(emptyList()) }
     var playlistsLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        playlist = runCatching { repository.all().firstOrNull() }.getOrNull()
+        playlists = runCatching { repository.all() }.getOrDefault(emptyList())
+            .filter { it.kind != "JELLYFIN" && it.kind != "EMBY" && it.kind != "PLEX" }
         playlistsLoaded = true
+        if (playlists.none { it.id == state.playlistId }) state.playlistId = playlists.firstOrNull()?.id
+        state.playlistId?.let { if (it !in state.expanded) state.expanded.add(it) }
     }
 
-    val source = playlist
+    val source = playlists.firstOrNull { it.id == state.playlistId } ?: playlists.firstOrNull()
     if (source == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (playlistsLoaded) Text("Füge zuerst in den Einstellungen eine Playlist hinzu.", color = Az.Muted)
@@ -150,24 +161,32 @@ fun LiveTvScreen(
     }
 
     val catalog = remember(source.id) { com.azeyn.player.data.Catalogs.live(context, source) }
-    var groups by remember(source.id) { mutableStateOf<List<LiveGroup>>(emptyList()) }
+    // Groups of every playlist, loaded together so switching between them is instant.
+    var groupsByPlaylist by remember { mutableStateOf<Map<String, List<LiveGroup>>>(emptyMap()) }
+    val groups = groupsByPlaylist[source.id] ?: emptyList()
     var channels by remember(source.id) { mutableStateOf<List<LiveChannel>>(emptyList()) }
-    var loading by remember(source.id) { mutableStateOf(true) }
-    var error by remember(source.id) { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(source.id) {
+    LaunchedEffect(playlists) {
         loading = true
         error = null
-        try {
-            groups = catalog.groups()
-        } catch (e: Exception) {
-            error = e.message ?: "Sender konnten nicht geladen werden."
+        val loaded = LinkedHashMap<String, List<LiveGroup>>()
+        val failures = ArrayList<String>()
+        playlists.map { p ->
+            p to async { runCatching { com.azeyn.player.data.Catalogs.live(context, p).groups() } }
+        }.forEach { (p, job) ->
+            job.await().onSuccess { loaded[p.id] = it }.onFailure {
+                loaded[p.id] = emptyList(); failures += "${p.name}: ${it.message ?: "nicht ladbar"}"
+            }
         }
+        groupsByPlaylist = loaded
+        if (failures.size == playlists.size) error = failures.joinToString("\n")
         loading = false
     }
     val searching = searchKey(state.query).length >= 2
-    LaunchedEffect(source.id, state.groupId, state.query, loading) {
+    LaunchedEffect(source.id, state.groupId, state.query, loading, groupsByPlaylist) {
         if (loading || error != null) return@LaunchedEffect
         val q = searchKey(state.query)
         channels = runCatching {
@@ -194,7 +213,16 @@ fun LiveTvScreen(
     val firstChannelFocus = remember { FocusRequester() }
     val channelListState = rememberLazyListState()
     val groupListState = rememberLazyListState()
-    val allGroups = remember(groups) { listOf<LiveGroup?>(null) + groups }
+    // Rows of the group column: with several playlists each one gets a header
+    // that folds its groups in and out.
+    val multi = playlists.size > 1
+    val entries = remember(groupsByPlaylist, multi, state.expanded.toList()) {
+        playlists.flatMap { p ->
+            val header = if (multi) listOf(GroupEntry(p, null, header = true)) else emptyList()
+            val open = !multi || p.id in state.expanded
+            header + if (open) (listOf<LiveGroup?>(null) + (groupsByPlaylist[p.id] ?: emptyList())).map { GroupEntry(p, it) } else emptyList()
+        }
+    }
 
     fun focusFirstChannel() {
         if (channels.isEmpty()) return
@@ -202,13 +230,13 @@ fun LiveTvScreen(
     }
 
     fun focusSelectedGroup() {
-        val target = allGroups.indexOfFirst { it?.id == state.groupId }.coerceAtLeast(0)
+        val target = entries.indexOfFirst { !it.header && it.playlist.id == source.id && it.group?.id == state.groupId }.coerceAtLeast(0)
         scope.launch { groupListState.focusItem(target, selectedGroupFocus) }
     }
 
     // From the side menu, focus enters at the remembered group (first time: "Alle Sender").
     val entry = LocalContentEntry.current
-    DisposableEffect(entry, allGroups) {
+    DisposableEffect(entry, entries) {
         entry.focus = { focusSelectedGroup() }
         onDispose { entry.focus = null }
     }
@@ -252,14 +280,27 @@ fun LiveTvScreen(
                 .width(220.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp).padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            itemsIndexed(allGroups) { _, group ->
+            itemsIndexed(entries) { _, row ->
+                if (row.header) {
+                    val open = row.playlist.id in state.expanded
+                    FocusRow(onClick = {
+                        if (open) state.expanded.remove(row.playlist.id) else state.expanded.add(row.playlist.id)
+                    }) {
+                        Text(if (open) "▾" else "▸", color = Az.Cyan, modifier = Modifier.width(18.dp))
+                        Text(row.playlist.name.uppercase(), color = Az.Cyan, fontSize = 12.sp, letterSpacing = 1.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    return@itemsIndexed
+                }
+                val group = row.group
                 val id = group?.id
-                val isSelected = id == state.groupId && !searching
+                val isSelected = row.playlist.id == source.id && id == state.groupId && !searching
                 FocusRow(
-                    onClick = { state.groupId = id; state.query = "" },
-                    modifier = if (isSelected) Modifier.focusRequester(selectedGroupFocus) else Modifier,
+                    onClick = { state.playlistId = row.playlist.id; state.groupId = id; state.query = "" },
+                    modifier = (if (isSelected) Modifier.focusRequester(selectedGroupFocus) else Modifier)
+                        .padding(start = if (multi) 10.dp else 0.dp),
                     selected = isSelected,
-                    onFocused = { if (!searching) state.groupId = id }
+                    onFocused = { if (!searching) { state.playlistId = row.playlist.id; state.groupId = id } }
                 ) {
                     Text(
                         group?.name ?: "Alle Sender",
