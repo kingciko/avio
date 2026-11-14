@@ -89,6 +89,7 @@ class MainActivity : ComponentActivity() {
         com.azeyn.player.data.MediaServers.load(this)
         com.azeyn.player.data.ContentFilter.load(this)
         com.azeyn.player.data.ParentalControl.load(this)
+        com.azeyn.player.data.Reminders.load(this)
         com.azeyn.player.ui.ImageSetup.install(applicationContext)
         com.azeyn.player.data.AppLog.init(applicationContext)
         com.azeyn.player.data.AppLog.i("App", "Start · Version " + com.azeyn.player.BuildConfig.VERSION_NAME)
@@ -199,6 +200,59 @@ private fun AzeynApp() {
     val contentEntry = remember { com.azeyn.player.ui.ContentEntry() }
 
     MaterialTheme(colorScheme = darkColorScheme(background=Bg, surface=com.azeyn.player.ui.Az.SurfaceSolid, primary=Violet, secondary=Cyan, onBackground=Color.White, onSurface=Color.White)) {
+        // EPG reminders: shortly before the programme starts, offer to switch.
+        var dueReminder by remember { mutableStateOf<com.azeyn.player.data.Reminder?>(null) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                if (dueReminder == null) com.azeyn.player.data.Reminders.takeDue()?.let { dueReminder = it }
+                kotlinx.coroutines.delay(20_000)
+            }
+        }
+        dueReminder?.let { reminder ->
+            AlertDialog(
+                onDismissRequest = { dueReminder = null },
+                containerColor = com.azeyn.player.ui.Az.ElevatedSolid,
+                title = { Text("Gleich beginnt", color = Color.White) },
+                text = {
+                    Text(
+                        reminder.title + "\n" + reminder.channelName + " · " +
+                            java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(reminder.startMs)),
+                        color = Muted
+                    )
+                },
+                confirmButton = {
+                    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+                    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                    Button(onClick = {
+                        dueReminder = null
+                        scope.launch {
+                            val playlist = repository.all().firstOrNull { it.id == reminder.playlistId } ?: return@launch
+                            val catalog = com.azeyn.player.data.Catalogs.live(context, playlist)
+                            val all = runCatching { catalog.channels(null) }.getOrDefault(emptyList())
+                            val channel = all.firstOrNull { it.key == reminder.channelKey } ?: return@launch
+                            val groups = runCatching { catalog.groups() }.getOrDefault(emptyList())
+                            val list = runCatching { catalog.channels(channel.groupId) }.getOrDefault(emptyList()).ifEmpty { listOf(channel) }
+                            com.azeyn.player.data.PinPrompt.ask(
+                                com.azeyn.player.data.ParentalControl.channelReason(playlist.id, channel.groupId)
+                            ) {
+                                fullscreen = {
+                                    com.azeyn.player.ui.live.LivePlayerScreen(
+                                        catalog = catalog,
+                                        groups = groups,
+                                        initialChannels = list,
+                                        initialIndex = list.indexOfFirst { it.key == channel.key }.coerceAtLeast(0),
+                                        initialGroupId = channel.groupId,
+                                        onClose = { fullscreen = null }
+                                    )
+                                }
+                            }
+                        }
+                    }, modifier = Modifier.focusRequester(focus),
+                        colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("Umschalten") }
+                },
+                dismissButton = { TextButton(onClick = { dueReminder = null }) { Text("Später", color = Muted) } }
+            )
+        }
         if (confirmExit) {
             AlertDialog(
                 onDismissRequest = { confirmExit = false },

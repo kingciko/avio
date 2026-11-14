@@ -19,7 +19,9 @@ data class XtreamStream(
     val categoryId: String?,
     val streamType: String?,
     val containerExtension: String? = null,
-    val epgChannelId: String? = null
+    val epgChannelId: String? = null,
+    /** Days the provider keeps recordings for catch-up (0 = none). */
+    val archiveDays: Int = 0
 )
 
 class XtreamApi(
@@ -155,7 +157,9 @@ class XtreamApi(
             categoryId = item.optString("category_id").takeIf(String::isNotBlank),
             streamType = item.optString("stream_type").takeIf(String::isNotBlank),
             containerExtension = item.optString("container_extension").takeIf(String::isNotBlank),
-            epgChannelId = item.optString("epg_channel_id").takeIf(String::isNotBlank)
+            epgChannelId = item.optString("epg_channel_id").takeIf(String::isNotBlank),
+            archiveDays = if (item.optString("tv_archive") == "1" || item.optInt("tv_archive", 0) == 1)
+                item.optString("tv_archive_duration").toIntOrNull()?.coerceAtLeast(1) ?: 1 else 0
         )
     }
 

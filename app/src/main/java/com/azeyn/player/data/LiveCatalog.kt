@@ -25,7 +25,9 @@ data class LiveChannel(
     val logoUrl: String?,
     val groupId: String?,
     val streamUrl: String,
-    val xtreamStreamId: Long?
+    val xtreamStreamId: Long?,
+    /** Days of catch-up (TV archive) the provider offers for this channel, 0 = none. */
+    val archiveDays: Int = 0
 )
 
 data class EpgProgram(val title: String, val startMs: Long, val endMs: Long, val description: String? = null)
@@ -162,7 +164,8 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
                     logoUrl = stream.streamIcon,
                     groupId = stream.categoryId,
                     streamUrl = XtreamPlaybackUrlBuilder.build(playlist, XtreamMediaType.LIVE, stream.id, null),
-                    xtreamStreamId = stream.id
+                    xtreamStreamId = stream.id,
+                    archiveDays = stream.archiveDays
                 )
             }
         loadedGroups to loadedChannels
@@ -197,7 +200,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     private fun cacheFile(): File {
         val dir = File(appContext.filesDir, "catalog")
         if (!dir.exists()) dir.mkdirs()
-        return File(dir, "live_" + playlist.id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".json")
+        return File(dir, "live2_" + playlist.id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".json")
     }
 
     private fun readSaved(ignoreAge: Boolean = false): Pair<List<LiveGroup>, List<LiveChannel>>? {
@@ -222,7 +225,8 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
                     logoUrl = item.optString("logo").takeIf(String::isNotBlank),
                     groupId = item.optString("group").takeIf(String::isNotBlank),
                     streamUrl = XtreamPlaybackUrlBuilder.build(playlist, XtreamMediaType.LIVE, id, null),
-                    xtreamStreamId = id
+                    xtreamStreamId = id,
+                    archiveDays = item.optInt("archive", 0)
                 )
             }
             savedGroups to savedChannels
@@ -241,12 +245,83 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
                 channelArray.put(
                     JSONObject().put("id", id).put("name", channel.name)
                         .put("logo", channel.logoUrl ?: "").put("group", channel.groupId ?: "")
+                        .put("archive", channel.archiveDays)
                 )
             }
             cacheFile().writeText(JSONObject().put("groups", groupArray).put("channels", channelArray).toString())
         } catch (_: Exception) {
             // A failed save must never break loading.
         }
+    }
+
+    // ---- catch-up (Xtream TV archive) ----
+
+    @Volatile private var serverZone: java.util.TimeZone? = null
+
+    /** Time zone of the Xtream server; catch-up start times are given in it. */
+    private suspend fun serverTimeZone(): java.util.TimeZone {
+        serverZone?.let { return it }
+        val zone = withContext(Dispatchers.IO) {
+            runCatching {
+                val url = playlist.endpoint.trimEnd('/').toHttpUrl().newBuilder()
+                    .addPathSegment("player_api.php")
+                    .addQueryParameter("username", playlist.username)
+                    .addQueryParameter("password", playlist.secret)
+                    .build()
+                http.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
+                    JSONObject(response.body.string()).optJSONObject("server_info")?.optString("timezone")
+                        ?.takeIf { it.isNotBlank() }?.let { java.util.TimeZone.getTimeZone(it) }
+                }
+            }.getOrNull()
+        } ?: java.util.TimeZone.getDefault()
+        serverZone = zone
+        return zone
+    }
+
+    /** Past programmes of a catch-up channel, newest first. */
+    suspend fun archive(channel: LiveChannel): List<EpgProgram> {
+        val streamId = channel.xtreamStreamId ?: return emptyList()
+        if (!isXtream || channel.archiveDays <= 0) return emptyList()
+        val nowMs = System.currentTimeMillis()
+        val oldest = nowMs - channel.archiveDays * 24L * 60L * 60L * 1000L
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val url = playlist.endpoint.trimEnd('/').toHttpUrl().newBuilder()
+                    .addPathSegment("player_api.php")
+                    .addQueryParameter("username", playlist.username)
+                    .addQueryParameter("password", playlist.secret)
+                    .addQueryParameter("action", "get_simple_data_table")
+                    .addQueryParameter("stream_id", streamId.toString())
+                    .build()
+                http.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
+                    val listings = JSONObject(response.body.string()).optJSONArray("epg_listings") ?: return@use emptyList()
+                    (0 until listings.length()).mapNotNull { i ->
+                        val item = listings.optJSONObject(i) ?: return@mapNotNull null
+                        val start = item.optString("start_timestamp").toLongOrNull()?.times(1000L) ?: return@mapNotNull null
+                        val stop = item.optString("stop_timestamp").toLongOrNull()?.times(1000L) ?: return@mapNotNull null
+                        if (stop > nowMs || start < oldest) return@mapNotNull null
+                        val description = item.optString("description").takeIf { it.isNotBlank() }?.let(::decodeTitle)?.trim()?.ifBlank { null }
+                        EpgProgram(decodeTitle(item.optString("title")), start, stop, description)
+                    }.sortedByDescending { it.startMs }.distinctBy { it.startMs }
+                }
+            }.onFailure { AppLog.w("Catchup", "Archiv nicht ladbar: ${channel.name}", it) }.getOrDefault(emptyList())
+        }
+    }
+
+    /** Stream of a past (or the running) programme from the provider's TV archive. */
+    suspend fun catchupUrl(channel: LiveChannel, program: EpgProgram): String? {
+        val streamId = channel.xtreamStreamId ?: return null
+        if (!isXtream || channel.archiveDays <= 0) return null
+        val format = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", java.util.Locale.ROOT).apply { timeZone = serverTimeZone() }
+        val minutes = ((program.endMs - program.startMs) / 60_000L).coerceAtLeast(1L)
+        return playlist.endpoint.trimEnd('/').toHttpUrl().newBuilder()
+            .addPathSegment("timeshift")
+            .addPathSegment(playlist.username.orEmpty())
+            .addPathSegment(playlist.secret.orEmpty())
+            .addPathSegment(minutes.toString())
+            .addPathSegment(format.format(java.util.Date(program.startMs)))
+            .addPathSegment("$streamId.ts")
+            .build().toString()
     }
 
     // ---- programme info (Xtream short EPG) ----

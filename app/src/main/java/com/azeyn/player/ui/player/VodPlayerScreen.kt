@@ -104,7 +104,9 @@ data class PlayerEntry(
     /** For intro/recap/credits timestamps from TheIntroDB. */
     val tmdbId: String? = null,
     val season: Int? = null,
-    val episode: Int? = null
+    val episode: Int? = null,
+    /** False for catch-up: not saved in "Weiterschauen". */
+    val keepHistory: Boolean = true
 )
 
 private class TrackOption(val label: String, val group: Tracks.Group?, val trackIndex: Int, val selected: Boolean)
@@ -391,7 +393,7 @@ fun VodPlayerScreen(
         duration = 0L
         val resumeAt = runCatching { history.all().firstOrNull { it.url == entry.streamUrl }?.positionMs ?: 0L }
             .getOrDefault(0L)
-        runCatching { history.record(PlaybackItem(entry.title, entry.streamUrl, entry.subtitle, resumeAt, playlistId)) }
+        if (entry.keepHistory) runCatching { history.record(PlaybackItem(entry.title, entry.streamUrl, entry.subtitle, resumeAt, playlistId)) }
         isFavorite = runCatching { favorites.all().any { it.key == entry.favoriteKey } }.getOrDefault(false)
         player.setMediaItem(MediaItem.fromUri(entry.streamUrl))
         player.prepare()

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.azeyn.player.data.LiveCatalog
 import com.azeyn.player.data.LiveChannel
 import com.azeyn.player.data.LiveGroup
+import com.azeyn.player.data.EpgProgram
 import com.azeyn.player.data.NowNext
 import com.azeyn.player.data.PlaylistConfig
 import com.azeyn.player.data.PlaylistRepository
@@ -372,13 +373,47 @@ fun LiveTvScreen(
                 }
             }
         }
-        EpgPanel(state.focusedChannel ?: channels.firstOrNull(), catalog)
+        EpgPanel(state.focusedChannel ?: channels.firstOrNull(), catalog) { channel, program ->
+            // Catch-up plays like a recording (pause, seek) and is not kept in "Weiterschauen".
+            scope.launch {
+                val url = catalog.catchupUrl(channel, program) ?: return@launch
+                com.azeyn.player.data.AppLog.i("Catchup", "${channel.name} · ${program.title}")
+                com.azeyn.player.data.PinPrompt.ask(
+                    com.azeyn.player.data.ParentalControl.channelReason(source.id, channel.groupId)
+                ) {
+                    openFullscreen {
+                        com.azeyn.player.ui.player.VodPlayerScreen(
+                            queue = listOf(
+                                com.azeyn.player.ui.player.PlayerEntry(
+                                    title = program.title,
+                                    subtitle = channel.name + " · " + java.text.SimpleDateFormat("EE dd.MM. HH:mm", java.util.Locale.getDefault())
+                                        .format(java.util.Date(program.startMs)),
+                                    streamUrl = url,
+                                    favoriteKey = "catchup:" + channel.key,
+                                    meta = channel.name,
+                                    keepHistory = false
+                                )
+                            ),
+                            startIndex = 0,
+                            playlistId = source.id,
+                            onClose = { openFullscreen(null) }
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
-/** Right side: the programme of the channel the remote is on (now with details, then what follows). */
+/**
+ * Right side: the programme of the channel the remote is on. Right from the
+ * channel list moves in here: OK on the running programme starts it from the
+ * beginning (catch-up), OK on an upcoming one sets a reminder, OK on a past
+ * one plays it from the provider's TV archive.
+ */
 @Composable
-private fun EpgPanel(channel: LiveChannel?, catalog: LiveCatalog) {
+private fun EpgPanel(channel: LiveChannel?, catalog: LiveCatalog, onPlayCatchup: (LiveChannel, EpgProgram) -> Unit) {
+    val context = LocalContext.current
     Column(
         Modifier.width(380.dp).fillMaxHeight().padding(start = 6.dp, top = 12.dp, end = 12.dp)
             .verticalScroll(androidx.compose.foundation.rememberScrollState())
@@ -387,13 +422,17 @@ private fun EpgPanel(channel: LiveChannel?, catalog: LiveCatalog) {
             Text("Keine Infos", color = Az.Muted, fontSize = 14.sp)
             return@Column
         }
+        val catchup = channel.archiveDays > 0
         Row(verticalAlignment = Alignment.CenterVertically) {
             NetImage(channel.logoUrl, Modifier.size(54.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(channel.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("OK: im Vollbild starten", color = Az.Muted, fontSize = 12.sp)
+                Text(
+                    if (catchup) "Catch-up: ${channel.archiveDays} Tag(e) · → Programm" else "OK: im Vollbild starten · → Programm",
+                    color = Az.Muted, fontSize = 12.sp
+                )
             }
         }
         com.azeyn.player.ui.NeonLineHorizontal(Modifier.fillMaxWidth().padding(vertical = 10.dp))
@@ -403,42 +442,79 @@ private fun EpgPanel(channel: LiveChannel?, catalog: LiveCatalog) {
             kotlinx.coroutines.delay(250)
             value = if (catalog.hasEpg) catalog.nowNext(channel) else null
         }
+        val past by produceState<List<EpgProgram>>(initialValue = emptyList(), channel.key) {
+            value = emptyList()
+            if (!catchup) return@produceState
+            kotlinx.coroutines.delay(400)
+            value = catalog.archive(channel).take(30)
+        }
         val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+        val day = java.text.SimpleDateFormat("EE dd.MM.", java.util.Locale.getDefault())
         val now = info?.now
         val upcoming = listOfNotNull(info?.next) + (info?.later ?: emptyList())
-        if (now == null && upcoming.isEmpty()) {
+        if (now == null && upcoming.isEmpty() && past.isEmpty()) {
             Text("Keine Infos", color = Az.Muted, fontSize = 14.sp)
             return@Column
         }
         if (now != null) {
             Text("JETZT", color = Az.Cyan, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
-            Text(now.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(clock.format(java.util.Date(now.startMs)) + " – " + clock.format(java.util.Date(now.endMs)),
-                color = Az.Muted, fontSize = 12.sp)
-            val total = (now.endMs - now.startMs).coerceAtLeast(1L)
-            val fraction = ((System.currentTimeMillis() - now.startMs).toFloat() / total.toFloat()).coerceIn(0f, 1f)
-            Spacer(Modifier.height(4.dp))
-            LinearProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier.fillMaxWidth().height(3.dp),
-                color = Az.Cyan,
-                trackColor = Az.Elevated
-            )
+            FocusRow(onClick = { if (catchup) onPlayCatchup(channel, now) }) {
+                Column(Modifier.weight(1f)) {
+                    Text(now.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        clock.format(java.util.Date(now.startMs)) + " – " + clock.format(java.util.Date(now.endMs)) +
+                            if (catchup) "   ⏮ OK: von vorne" else "",
+                        color = Az.Muted, fontSize = 12.sp
+                    )
+                    val total = (now.endMs - now.startMs).coerceAtLeast(1L)
+                    val fraction = ((System.currentTimeMillis() - now.startMs).toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                    Spacer(Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth().height(3.dp),
+                        color = Az.Cyan,
+                        trackColor = Az.Elevated
+                    )
+                }
+            }
             now.description?.let {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(it, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
             }
         }
         if (upcoming.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            Text("DANACH", color = Az.Cyan, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(12.dp))
+            Text("DANACH · OK: erinnern", color = Az.Cyan, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
             upcoming.forEach { p ->
-                Spacer(Modifier.height(6.dp))
-                Row {
+                val reminded = com.azeyn.player.data.Reminders.items.any {
+                    it.playlistId == catalog.playlist.id && it.channelKey == channel.key && it.startMs == p.startMs
+                }
+                FocusRow(onClick = {
+                    val set = com.azeyn.player.data.Reminders.toggle(
+                        com.azeyn.player.data.Reminder(catalog.playlist.id, channel.key, channel.name, p.title, p.startMs)
+                    )
+                    android.widget.Toast.makeText(
+                        context, if (set) "Erinnerung gesetzt: ${p.title}" else "Erinnerung entfernt", android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }) {
                     Text(clock.format(java.util.Date(p.startMs)), color = Az.Muted, fontSize = 13.sp, modifier = Modifier.width(52.dp))
                     Text(p.title, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (reminded) Text("🔔", fontSize = 13.sp)
+                }
+            }
+        }
+        if (past.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text("VERPASST? · OK: ansehen", color = Az.Cyan, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+            past.forEach { p ->
+                FocusRow(onClick = { onPlayCatchup(channel, p) }) {
+                    Text(day.format(java.util.Date(p.startMs)) + " " + clock.format(java.util.Date(p.startMs)),
+                        color = Az.Muted, fontSize = 12.sp, modifier = Modifier.width(110.dp))
+                    Text(p.title, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("⏪", fontSize = 12.sp, color = Az.Muted)
                 }
             }
         }
