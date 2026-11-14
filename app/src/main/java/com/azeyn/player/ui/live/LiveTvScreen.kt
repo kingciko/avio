@@ -76,6 +76,10 @@ class LiveTvState {
     var player by mutableStateOf<androidx.media3.exoplayer.ExoPlayer?>(null)
         private set
     var previewChannel by mutableStateOf<LiveChannel?>(null)
+    /** The full-screen player just closed: the preview has to pick the picture up again. */
+    var needsReattach = false
+    /** Stream address in use (the HLS variant after a .ts read error). */
+    private var playingUrl: String? = null
 
     /** Starts [channel] in the preview window. */
     fun play(context: android.content.Context, playlistId: String, channel: LiveChannel) {
@@ -83,12 +87,22 @@ class LiveTvState {
             created.addListener(object : androidx.media3.common.Player.Listener {
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     com.azeyn.player.data.AppLog.e("LivePreview", "${error.errorCodeName} · ${previewChannel?.name}", error)
-                    com.azeyn.player.playback.PlayerFactory.recoverFromAudioError(context, created, error)
+                    if (com.azeyn.player.playback.PlayerFactory.recoverFromAudioError(context, created, error)) return
+                    // .ts not readable: try the HLS variant of the same channel once.
+                    val alt = playingUrl?.let { com.azeyn.player.playback.PlayerFactory.alternativeLiveUrl(it) }
+                    if (error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED && alt != null) {
+                        com.azeyn.player.data.AppLog.i("LivePreview", "Versuche HLS statt TS · ${previewChannel?.name}")
+                        playingUrl = alt
+                        created.setMediaItem(com.azeyn.player.playback.PlayerFactory.liveItem(alt))
+                        created.prepare()
+                        created.playWhenReady = true
+                    }
                 }
             })
             player = created
         }
-        p.setMediaItem(androidx.media3.common.MediaItem.fromUri(channel.streamUrl))
+        playingUrl = channel.streamUrl
+        p.setMediaItem(com.azeyn.player.playback.PlayerFactory.liveItem(channel.streamUrl))
         p.prepare()
         p.playWhenReady = true
         previewChannel = channel
@@ -217,7 +231,7 @@ fun LiveTvScreen(
                 initialGroupId = groupId,
                 sharedPlayer = state.player,
                 onChannelChange = { state.previewChannel = it },
-                onClose = { openFullscreen(null) }
+                onClose = { state.needsReattach = true; openFullscreen(null) }
             )
         }
     }
@@ -337,6 +351,14 @@ private fun PreviewPanel(state: LiveTvState, catalog: LiveCatalog) {
                     update = { view -> view.player = player },
                     onRelease = { view -> view.player = null }
                 )
+                // Back from full screen: restart on the preview surface (black picture otherwise).
+                LaunchedEffect(player) {
+                    if (state.needsReattach) {
+                        state.needsReattach = false
+                        kotlinx.coroutines.delay(150)
+                        com.azeyn.player.playback.PlayerFactory.reattach(player)
+                    }
+                }
             } else {
                 Text("Sender mit OK starten", color = Az.Muted, fontSize = 14.sp)
             }

@@ -270,6 +270,16 @@ fun LivePlayerScreen(
             override fun onPlayerError(error: PlaybackException) {
                 com.azeyn.player.data.AppLog.e("LivePlayer", "${error.errorCodeName} · ${channels.getOrNull(index)?.name} · ${channels.getOrNull(index)?.streamUrl} · Versuch ${retries + 1}", error)
                 if (com.azeyn.player.playback.PlayerFactory.recoverFromAudioError(context, player, error)) return
+                // .ts not readable: try the HLS variant of the same channel once instead of repeating.
+                val playing = player.currentMediaItem?.localConfiguration?.uri?.toString()
+                val alt = playing?.let { com.azeyn.player.playback.PlayerFactory.alternativeLiveUrl(it) }
+                if (error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED && alt != null) {
+                    com.azeyn.player.data.AppLog.i("LivePlayer", "Versuche HLS statt TS · ${channels.getOrNull(index)?.name}")
+                    player.setMediaItem(com.azeyn.player.playback.PlayerFactory.liveItem(alt))
+                    player.prepare()
+                    player.playWhenReady = true
+                    return
+                }
                 if (retries < 3) {
                     retries++
                     retryTick++
@@ -297,14 +307,21 @@ fun LivePlayerScreen(
         retries = 0
         nowNext = null
         onChannelChange(channel)
-        val alreadyPlaying = player.currentMediaItem?.localConfiguration?.uri?.toString() == channel.streamUrl
+        val playingUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
+        val alreadyPlaying = playingUri == channel.streamUrl ||
+            (playingUri != null && playingUri == com.azeyn.player.playback.PlayerFactory.alternativeLiveUrl(channel.streamUrl))
         if (alreadyPlaying) {
-            // Coming from the preview: same channel keeps running without a restart.
+            // Coming from the preview: same channel keeps running; with tunneling
+            // it is restarted on the full-screen surface, otherwise the picture stays black.
             videoSize = player.videoSize.takeIf { it.width > 0 && it.height > 0 }?.let { it.width to it.height }
             player.playWhenReady = true
+            if (sharedPlayer != null) {
+                delay(150)
+                com.azeyn.player.playback.PlayerFactory.reattach(player)
+            }
         } else {
             videoSize = null
-            player.setMediaItem(MediaItem.fromUri(channel.streamUrl))
+            player.setMediaItem(com.azeyn.player.playback.PlayerFactory.liveItem(channel.streamUrl))
             player.prepare()
             player.playWhenReady = true
         }

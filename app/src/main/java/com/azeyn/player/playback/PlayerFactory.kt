@@ -55,6 +55,45 @@ object PlayerFactory {
         return true
     }
 
+    /**
+     * With tunneling the TV's video decoder is bound to one output surface.
+     * When the shared live player moves between the small preview and full
+     * screen, many boxes keep playing sound but show a black picture. Starting
+     * the stream again on the new surface brings the picture back.
+     */
+    fun reattach(player: androidx.media3.common.Player) {
+        val exo = player as? ExoPlayer ?: return
+        val selector = exo.trackSelector as? DefaultTrackSelector ?: return
+        if (!selector.parameters.tunnelingEnabled) return
+        if (exo.currentMediaItem == null || exo.playbackState == androidx.media3.common.Player.STATE_IDLE) return
+        AppLog.i("Player", "Bildwechsel mit Tunneling: Stream wird auf der neuen Fläche neu gestartet")
+        exo.stop()
+        exo.prepare()
+        exo.playWhenReady = true
+    }
+
+    /**
+     * Xtream servers deliver live channels as MPEG-TS (.ts) and as HLS (.m3u8).
+     * When a .ts stream cannot be read, the HLS variant often works.
+     */
+    fun alternativeLiveUrl(url: String): String? =
+        if ("/live/" in url && url.substringBefore('?').endsWith(".ts")) {
+            url.substringBefore('?').removeSuffix(".ts") + ".m3u8" +
+                (url.substringAfter('?', "").takeIf { it.isNotEmpty() }?.let { "?$it" } ?: "")
+        } else null
+
+    /**
+     * Live items always play at normal speed: ExoPlayer would otherwise speed
+     * up or slow down HLS live streams slightly to hold the live offset, which
+     * makes the picture look slow and the sound drift.
+     */
+    fun liveItem(url: String): androidx.media3.common.MediaItem =
+        androidx.media3.common.MediaItem.Builder().setUri(url)
+            .setLiveConfiguration(
+                androidx.media3.common.MediaItem.LiveConfiguration.Builder()
+                    .setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build()
+            ).build()
+
     fun create(context: Context, live: Boolean): ExoPlayer {
         val app = context.applicationContext
         val tunneling = PlaybackSettings.tunneling(app)
@@ -85,6 +124,12 @@ object PlayerFactory {
         val mediaSources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(app, extractors)
         return ExoPlayer.Builder(app, renderers)
             .setMediaSourceFactory(mediaSources)
+            .apply {
+                if (live) setLivePlaybackSpeedControl(
+                    androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl.Builder()
+                        .setFallbackMinPlaybackSpeed(1f).setFallbackMaxPlaybackSpeed(1f).build()
+                )
+            }
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
             .build()
