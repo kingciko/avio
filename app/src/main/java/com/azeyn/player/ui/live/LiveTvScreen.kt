@@ -1,6 +1,10 @@
 package com.azeyn.player.ui.live
 
 import androidx.compose.foundation.layout.Arrangement
+import com.azeyn.player.ui.neonGlow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,8 +68,38 @@ import kotlinx.coroutines.launch
 class LiveTvState {
     var groupId by mutableStateOf<String?>(null)
     var query by mutableStateOf("")
-    /** Set when the player opens, so focus returns to the group afterwards. */
+    /** Set when the player opens, so focus returns afterwards. */
     var returnFocus = false
+
+    /** Player of the small preview; the full-screen view uses the same one. */
+    var player by mutableStateOf<androidx.media3.exoplayer.ExoPlayer?>(null)
+        private set
+    var previewChannel by mutableStateOf<LiveChannel?>(null)
+
+    /** Starts [channel] in the preview window. */
+    fun play(context: android.content.Context, playlistId: String, channel: LiveChannel) {
+        val p = player ?: com.azeyn.player.playback.PlayerFactory.create(context, live = true).also { created ->
+            created.addListener(object : androidx.media3.common.Player.Listener {
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    com.azeyn.player.data.AppLog.e("LivePreview", "${error.errorCodeName} · ${previewChannel?.name}", error)
+                    com.azeyn.player.playback.PlayerFactory.recoverFromAudioError(context, created, error)
+                }
+            })
+            player = created
+        }
+        p.setMediaItem(androidx.media3.common.MediaItem.fromUri(channel.streamUrl))
+        p.prepare()
+        p.playWhenReady = true
+        previewChannel = channel
+        runCatching { com.azeyn.player.data.RecentChannels.add(context.applicationContext, playlistId, channel) }
+    }
+
+    /** Stops the channel when Live TV is left. */
+    fun release() {
+        player?.release()
+        player = null
+        previewChannel = null
+    }
 }
 
 /**
@@ -160,10 +194,30 @@ fun LiveTvScreen(
         entry.focus = { focusSelectedGroup() }
         onDispose { entry.focus = null }
     }
-    LaunchedEffect(Unit) {
-        if (state.returnFocus) {
+    val previewFocus = remember { FocusRequester() }
+    LaunchedEffect(channels) {
+        if (state.returnFocus && channels.isNotEmpty()) {
             state.returnFocus = false
-            focusSelectedGroup()
+            // Back from full screen: focus the channel that is playing.
+            val playing = channels.indexOfFirst { it.key == state.previewChannel?.key }
+            if (playing >= 0) channelListState.focusItem(playing, previewFocus) else focusSelectedGroup()
+        }
+    }
+
+    fun openFull(list: List<LiveChannel>, index: Int) {
+        val groupId = if (searching) null else state.groupId
+        state.returnFocus = true
+        openFullscreen {
+            LivePlayerScreen(
+                catalog = catalog,
+                groups = groups,
+                initialChannels = list,
+                initialIndex = index,
+                initialGroupId = groupId,
+                sharedPlayer = state.player,
+                onChannelChange = { state.previewChannel = it },
+                onClose = { openFullscreen(null) }
+            )
         }
     }
 
@@ -178,7 +232,7 @@ fun LiveTvScreen(
                     } else false
                 }
                 .stopAtBottom()
-                .width(250.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp)
+                .width(220.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp)
                 .glass(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -226,23 +280,16 @@ fun LiveTvScreen(
                     }
                 }
                 itemsIndexed(channels, key = { _, c -> c.key }) { index, channel ->
+                    val isPlaying = channel.key == state.previewChannel?.key
                     FocusRow(
+                        // First OK: plays in the preview window; OK on the playing channel: full screen.
                         onClick = {
-                            val list = channels
-                            val groupId = if (searching) null else state.groupId
-                            state.returnFocus = true
-                            openFullscreen {
-                                LivePlayerScreen(
-                                    catalog = catalog,
-                                    groups = groups,
-                                    initialChannels = list,
-                                    initialIndex = index,
-                                    initialGroupId = groupId,
-                                    onClose = { openFullscreen(null) }
-                                )
-                            }
+                            if (isPlaying && state.player != null) openFull(channels, index)
+                            else state.play(context, source.id, channel)
                         },
-                        modifier = if (index == 0) Modifier.focusRequester(firstChannelFocus) else Modifier
+                        selected = isPlaying,
+                        modifier = (if (index == 0) Modifier.focusRequester(firstChannelFocus) else Modifier)
+                            .then(if (isPlaying) Modifier.focusRequester(previewFocus) else Modifier)
                     ) {
                         Text("${index + 1}", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.width(44.dp))
                         NetImage(channel.logoUrl, Modifier.size(46.dp))
@@ -252,6 +299,62 @@ fun LiveTvScreen(
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (catalog.hasEpg) NowLine(catalog, channel)
                         }
+                        if (isPlaying) Text("▶", color = Az.Cyan, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+        }
+        PreviewPanel(state, catalog)
+    }
+}
+
+/** Top right: the running channel in a small window, its programme below. */
+@Composable
+private fun PreviewPanel(state: LiveTvState, catalog: LiveCatalog) {
+    Column(Modifier.width(380.dp).fillMaxHeight().padding(start = 6.dp, top = 12.dp, end = 12.dp)) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                .neonGlow(androidx.compose.foundation.shape.RoundedCornerShape(14.dp), false)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                .background(Color.Black),
+            contentAlignment = Alignment.Center
+        ) {
+            val player = state.player
+            if (player != null) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        androidx.media3.ui.PlayerView(ctx).apply {
+                            useController = false
+                            isFocusable = false
+                            descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                        }
+                    },
+                    update = { view -> view.player = player },
+                    onRelease = { view -> view.player = null }
+                )
+            } else {
+                Text("Sender mit OK starten", color = Az.Muted, fontSize = 14.sp)
+            }
+        }
+        val channel = state.previewChannel
+        if (channel != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(channel.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("OK auf den Sender: Vollbild", color = Az.Muted, fontSize = 12.sp)
+            if (catalog.hasEpg) {
+                val info by produceState<NowNext?>(initialValue = null, channel.key) { value = catalog.nowNext(channel) }
+                val programs = listOfNotNull(info?.now, info?.next) + (info?.later ?: emptyList())
+                val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                programs.take(5).forEachIndexed { i, p ->
+                    Spacer(Modifier.height(if (i == 0) 12.dp else 6.dp))
+                    Row {
+                        Text(clock.format(java.util.Date(p.startMs)), color = if (i == 0) Az.Cyan else Az.Muted,
+                            fontSize = 13.sp, modifier = Modifier.width(52.dp))
+                        Text(p.title, color = if (i == 0) Color.White else Color.White.copy(alpha = 0.75f),
+                            fontSize = 14.sp, fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -274,7 +377,13 @@ private fun NowLine(catalog: LiveCatalog, channel: LiveChannel) {
     }
     val total = (now.endMs - now.startMs).coerceAtLeast(1L)
     val fraction = ((System.currentTimeMillis() - now.startMs).toFloat() / total.toFloat()).coerceIn(0f, 1f)
-    Text(now.title, color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(now.title, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    info?.next?.let { next ->
+        Text(
+            java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(next.startMs)) + "  " + next.title,
+            color = Az.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+    }
     Spacer(Modifier.height(4.dp))
     LinearProgressIndicator(
         progress = { fraction },

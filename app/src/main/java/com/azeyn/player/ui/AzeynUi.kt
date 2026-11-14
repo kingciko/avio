@@ -298,3 +298,23 @@ fun Modifier.neonGlow(shape: Shape, focused: Boolean): Modifier = this.shadow(
     ambientColor = com.azeyn.player.data.AccentSetting.color,
     spotColor = com.azeyn.player.data.AccentSetting.color
 )
+
+/** Horizontal neon tube (e.g. along the top edge of the live info bar). */
+@Composable
+fun NeonLineHorizontal(modifier: Modifier = Modifier) {
+    val accent = Az.Cyan
+    Box(
+        modifier.height(18.dp).drawBehind {
+            val y = size.height / 2f
+            drawRect(
+                Brush.verticalGradient(
+                    0f to Color.Transparent, 0.35f to accent.copy(alpha = 0.18f), 0.5f to accent.copy(alpha = 0.5f),
+                    0.65f to accent.copy(alpha = 0.18f), 1f to Color.Transparent
+                )
+            )
+            drawLine(accent, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 3.dp.toPx())
+            drawLine(Color.White.copy(alpha = 0.8f), androidx.compose.ui.geometry.Offset(0f, y),
+                androidx.compose.ui.geometry.Offset(size.width, y), 1.dp.toPx())
+        }
+    )
+}

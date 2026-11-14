@@ -162,6 +162,11 @@ private fun AzeynApp() {
     updateInfo?.let { info ->
         if (fullscreen == null) com.azeyn.player.ui.UpdateDialog(info, onDismiss = { updateInfo = null })
     }
+    // The live preview keeps playing while the full-screen player is open and
+    // stops only when Live TV is left.
+    LaunchedEffect(selected, fullscreen == null) {
+        if (selected != "Live TV" && fullscreen == null) liveState.release()
+    }
     LaunchedEffect(statusMessage) {
         if (statusMessage != null) {
             kotlinx.coroutines.delay(3500)

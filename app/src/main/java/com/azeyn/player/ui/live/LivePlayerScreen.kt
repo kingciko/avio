@@ -9,6 +9,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -105,11 +107,14 @@ fun LivePlayerScreen(
     initialChannels: List<LiveChannel>,
     initialIndex: Int,
     initialGroupId: String?,
+    /** Player of the Live TV preview: keeps running when this screen closes. */
+    sharedPlayer: androidx.media3.exoplayer.ExoPlayer? = null,
+    onChannelChange: (LiveChannel) -> Unit = {},
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val player = remember { com.azeyn.player.playback.PlayerFactory.create(context, live = true) }
+    val player = remember { sharedPlayer ?: com.azeyn.player.playback.PlayerFactory.create(context, live = true) }
     val favorites = remember { FavoritesRepository(context.applicationContext) }
     val resizeModes = remember {
         listOf(
@@ -276,7 +281,7 @@ fun LivePlayerScreen(
         player.addListener(listener)
         onDispose {
             player.removeListener(listener)
-            player.release()
+            if (sharedPlayer == null) player.release()
         }
     }
 
@@ -290,11 +295,19 @@ fun LivePlayerScreen(
         val channel = current ?: return@LaunchedEffect
         errorText = null
         retries = 0
-        videoSize = null
         nowNext = null
-        player.setMediaItem(MediaItem.fromUri(channel.streamUrl))
-        player.prepare()
-        player.playWhenReady = true
+        onChannelChange(channel)
+        val alreadyPlaying = player.currentMediaItem?.localConfiguration?.uri?.toString() == channel.streamUrl
+        if (alreadyPlaying) {
+            // Coming from the preview: same channel keeps running without a restart.
+            videoSize = player.videoSize.takeIf { it.width > 0 && it.height > 0 }?.let { it.width to it.height }
+            player.playWhenReady = true
+        } else {
+            videoSize = null
+            player.setMediaItem(MediaItem.fromUri(channel.streamUrl))
+            player.prepare()
+            player.playWhenReady = true
+        }
         runCatching { RecentChannels.add(context.applicationContext, catalog.playlist.id, channel) }
         nowNext = catalog.nowNext(channel)
     }
@@ -346,6 +359,9 @@ fun LivePlayerScreen(
     BackHandler {
         when {
             audioOpen -> audioOpen = false
+            // Opened from the Live TV overview: Back returns there (the channel keeps playing).
+            sharedPlayer != null && listOpen -> closeList()
+            sharedPlayer != null -> onClose()
             listOpen -> onClose()
             else -> openList()
         }
@@ -484,25 +500,19 @@ fun LivePlayerScreen(
 
         if (listOpen) BoxWithConstraints(Modifier.fillMaxSize()) {
             val listFocusIndex = if (listGroupId == playGroupId) index else 0
-            val groupWidth = maxWidth * 0.13f
-            val channelWidth = if (groupsOpen) maxWidth * 0.19f else maxWidth * 0.24f
+            // Same look as the main menu: 50 % black panels, a neon tube between groups and channels.
+            val groupWidth = maxWidth * 0.17f
+            val channelWidth = if (groupsOpen) maxWidth * 0.27f else maxWidth * 0.32f
             Row(
                 Modifier
                     .align(Alignment.CenterStart)
                     .fillMaxHeight()
-                    .background(
-                        Brush.horizontalGradient(
-                            0f to Az.Bg.copy(alpha = 0.95f),
-                            0.8f to Az.Bg.copy(alpha = 0.85f),
-                            1f to Az.Bg.copy(alpha = 0.0f)
-                        )
-                    )
-                    .padding(end = 28.dp)
             ) {
                 if (groupsOpen) {
                     LazyColumn(
                         state = groupListState,
-                        modifier = Modifier.width(groupWidth).fillMaxHeight().padding(6.dp)
+                        modifier = Modifier.width(groupWidth).fillMaxHeight()
+                            .background(Color.Black.copy(alpha = 0.5f)).padding(6.dp)
                             .onFocusChanged { focusInGroups = it.hasFocus },
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -521,7 +531,12 @@ fun LivePlayerScreen(
                         }
                     }
                 }
-                Column(Modifier.width(channelWidth).fillMaxHeight().padding(6.dp)) {
+                if (groupsOpen) com.azeyn.player.ui.NeonLine(Modifier.fillMaxHeight().offset(x = (-11).dp).zIndex(1f))
+                Column(
+                    Modifier.offset(x = if (groupsOpen) (-22).dp else 0.dp)
+                        .width(channelWidth).fillMaxHeight()
+                        .background(Color.Black.copy(alpha = 0.5f)).padding(6.dp)
+                ) {
                     Text(
                         allGroups.firstOrNull { it?.id == listGroupId }?.name ?: "Alle Sender",
                         color = Color.White,
@@ -600,7 +615,7 @@ private fun TopAction(label: String, modifier: Modifier = Modifier, onClick: () 
     )
 }
 
-/** Receiver-style bar: logo, number, name, now and upcoming programmes, stream quality and clock. */
+/** Slim info bar: logo, number, name, quality, now with progress, the next programme, clock and actions. */
 @Composable
 private fun InfoBar(
     channel: LiveChannel,
@@ -612,82 +627,71 @@ private fun InfoBar(
     actions: @Composable () -> Unit = {}
 ) {
     Column(modifier.fillMaxWidth()) {
+        com.azeyn.player.ui.NeonLineHorizontal(Modifier.fillMaxWidth().offset(y = 9.dp).zIndex(1f))
         Row(
             Modifier
                 .fillMaxWidth()
-                // Fades in from fully transparent, no visible edge.
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.3f to Az.Bg.copy(alpha = 0.55f),
-                        0.65f to Az.Bg.copy(alpha = 0.85f),
-                        1f to Az.Bg.copy(alpha = 0.95f)
-                    )
-                )
-                .padding(start = 28.dp, end = 28.dp, top = 56.dp, bottom = 20.dp),
-            verticalAlignment = Alignment.Top
+                .background(Color.Black.copy(alpha = 0.5f))
+                .padding(start = 24.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(104.dp).background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp)).padding(10.dp),
+                Modifier.size(58.dp).background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp)).padding(6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 NetImage(channel.logoUrl, Modifier.fillMaxSize())
             }
-            Spacer(Modifier.width(22.dp))
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("$number", color = Az.Cyan, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.width(14.dp))
-                    Text(channel.name, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold,
+                    Text("$number", color = Az.Cyan, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(10.dp))
+                    Text(channel.name, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (quality != null) {
-                        Spacer(Modifier.width(10.dp))
-                        Text(quality, color = Az.Cyan, fontSize = 10.sp,
-                            modifier = Modifier.background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(6.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(quality, color = Az.Cyan, fontSize = 9.sp,
+                            modifier = Modifier.background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(5.dp))
+                                .padding(horizontal = 5.dp, vertical = 1.dp))
                     }
-                    Spacer(Modifier.weight(1f))
-                    Text(clock(System.currentTimeMillis()), color = Az.Muted, fontSize = 18.sp)
                 }
-                Spacer(Modifier.height(10.dp))
                 val now = nowNext?.now
-                val upcoming = listOfNotNull(nowNext?.next) + (nowNext?.later ?: emptyList())
+                val next = nowNext?.next
                 when {
-                    !hasEpg -> Text("Keine Programminfo für diese Playlist", color = Az.Muted, fontSize = 15.sp)
-                    now == null && upcoming.isEmpty() -> Text("Keine Programminfo", color = Az.Muted, fontSize = 15.sp)
+                    !hasEpg || (now == null && next == null) ->
+                        Text("Keine Programminfo", color = Az.Muted, fontSize = 13.sp)
                     else -> {
                         if (now != null) {
                             val total = (now.endMs - now.startMs).coerceAtLeast(1L)
                             val fraction = ((System.currentTimeMillis() - now.startMs).toFloat() / total.toFloat()).coerceIn(0f, 1f)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("${clock(now.startMs)} – ${clock(now.endMs)}", color = Az.Cyan, fontSize = 15.sp,
-                                    modifier = Modifier.width(132.dp))
-                                Text(now.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${clock(now.startMs)} – ${clock(now.endMs)}", color = Az.Cyan, fontSize = 12.sp,
+                                    modifier = Modifier.width(98.dp))
+                                Text(now.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Spacer(Modifier.width(10.dp))
+                                LinearProgressIndicator(
+                                    progress = { fraction },
+                                    modifier = Modifier.width(120.dp).height(3.dp),
+                                    color = Az.Cyan,
+                                    trackColor = Color.White.copy(alpha = 0.18f)
+                                )
                             }
-                            Spacer(Modifier.height(8.dp))
-                            LinearProgressIndicator(
-                                progress = { fraction },
-                                modifier = Modifier.fillMaxWidth().height(4.dp),
-                                color = Az.Cyan,
-                                trackColor = Color.White.copy(alpha = 0.18f)
-                            )
                         }
-                        upcoming.take(3).forEach { program ->
-                            Spacer(Modifier.height(7.dp))
+                        if (next != null) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(clock(program.startMs), color = Az.Muted, fontSize = 14.sp, modifier = Modifier.width(132.dp))
-                                Text(program.title, color = Color.White.copy(alpha = 0.78f), fontSize = 15.sp,
+                                Text(clock(next.startMs), color = Az.Muted, fontSize = 12.sp, modifier = Modifier.width(98.dp))
+                                Text(next.title, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth()) {
-                    Spacer(Modifier.weight(1f))
-                    actions()
-                }
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(clock(System.currentTimeMillis()), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
+                actions()
             }
         }
     }
