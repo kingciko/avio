@@ -613,7 +613,7 @@ private fun FocusTile(width: Dp, onClick: () -> Unit, content: @Composable (Bool
 @Composable
 private fun PosterTile(title: String, caption: String?, posterUrl: String?, progress: Float?, onClick: () -> Unit) {
     FocusTile(112.dp, onClick) { focused ->
-        val shape = RoundedCornerShape(4.dp)
+        val shape = androidx.compose.ui.graphics.RectangleShape
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .neonGlow(shape, focused)
@@ -722,7 +722,7 @@ private fun NewRow(title: String, items: List<VodItem>?, onOpen: (VodItem) -> Un
 @Composable
 private fun MoreTile(onClick: () -> Unit) {
     FocusTile(112.dp, onClick) { focused ->
-        val shape = RoundedCornerShape(4.dp)
+        val shape = androidx.compose.ui.graphics.RectangleShape
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .then(

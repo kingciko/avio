@@ -345,4 +345,4 @@ fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false): Modifier {
 /** Poster/card focus: thin neon frame with glow, almost square corners. */
 fun Modifier.neonFrame(focused: Boolean): Modifier =
     if (!focused) this
-    else this.border(1.5.dp, com.azeyn.player.data.AccentSetting.color, RoundedCornerShape(4.dp))
+    else this.border(1.5.dp, com.azeyn.player.data.AccentSetting.color, androidx.compose.ui.graphics.RectangleShape)
