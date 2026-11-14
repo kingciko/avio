@@ -260,6 +260,8 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
 
             }
             SettingsCategory.SYSTEM -> {
+        Section("Sicherung")
+        BackupSettings { message = it }
         UpdateSection { message = it }
         Section("Fehlerprotokoll")
         Text(

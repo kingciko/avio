@@ -111,6 +111,31 @@ object MediaServers {
         configs[type] = config
     }
 
+    /** Connected servers with their (decrypted) access data, for the backup. */
+    fun export(context: Context): org.json.JSONArray {
+        val array = org.json.JSONArray()
+        configs.forEach { (type, c) ->
+            val p = prefs(context, type)
+            val account = p.getString("account", null)?.let { runCatching { SecretStore().decrypt(it) }.getOrNull() }
+            array.put(org.json.JSONObject().put("type", type.name).put("server", c.endpoint).put("user", c.username ?: "")
+                .put("secret", c.secret ?: "").put("account", account ?: "").put("serverId", p.getString("server_id", "") ?: ""))
+        }
+        return array
+    }
+
+    /** Restores servers from a backup (replaces the ones of the same type). */
+    fun import(context: Context, array: org.json.JSONArray) {
+        for (i in 0 until array.length()) {
+            val o = array.optJSONObject(i) ?: continue
+            val type = runCatching { MediaServerType.valueOf(o.getString("type")) }.getOrNull() ?: continue
+            val config = PlaylistConfig(type.id, type.label, type.kind, o.optString("server"), o.optString("user").ifBlank { null }, o.optString("secret"))
+            save(context, config)
+            if (type == MediaServerType.PLEX) prefs(context, type).edit()
+                .putString("account", SecretStore().encrypt(o.optString("account")))
+                .putString("server_id", o.optString("serverId")).apply()
+        }
+    }
+
     fun disconnect(context: Context, type: MediaServerType) {
         prefs(context, type).edit().clear().apply()
         JellyfinClient.forget(type.id)
