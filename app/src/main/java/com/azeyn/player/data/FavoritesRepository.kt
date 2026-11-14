@@ -24,7 +24,8 @@ class FavoritesRepository(
     private val context: Context,
     private val secrets: SecretStore = SecretStore()
 ) {
-    private val key = stringPreferencesKey("favorite_items_v2")
+    // Every profile has its own favourites.
+    private val key get() = stringPreferencesKey("favorite_items_v2" + Profiles.suffix())
 
     suspend fun all(): List<FavoriteItem> {
         val raw = context.favoritesStore.data.first()[key] ?: return emptyList()

@@ -16,7 +16,8 @@ private val Context.playbackHistoryStore by preferencesDataStore(name = "azeyn_p
 data class PlaybackHistoryItem(val title: String, val subtitle: String?, val url: String, val lastPlayed: Long, val positionMs: Long = 0L, val playlistId: String? = null)
 
 class PlaybackHistoryRepository(private val context: Context, private val secrets: SecretStore = SecretStore()) {
-    private val key = stringPreferencesKey("history_v1")
+    // Every profile has its own history / "Weiterschauen".
+    private val key get() = stringPreferencesKey("history_v1" + Profiles.suffix())
 
     suspend fun all(): List<PlaybackHistoryItem> {
         val raw = context.playbackHistoryStore.data.first()[key] ?: return emptyList()

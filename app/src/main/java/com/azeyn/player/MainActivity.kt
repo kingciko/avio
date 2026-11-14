@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
         com.azeyn.player.data.AccentSetting.load(this)
         com.azeyn.player.ui.BackgroundVideoSetting.load(this)
         com.azeyn.player.data.MediaServers.load(this)
+        com.azeyn.player.data.Profiles.load(this)
         com.azeyn.player.data.ContentFilter.load(this)
         com.azeyn.player.data.ParentalControl.load(this)
         com.azeyn.player.data.Reminders.load(this)
@@ -150,8 +151,9 @@ private fun AzeynApp() {
     // themselves), then into the side menu, and from the menu it asks
     // whether to close the app.
     var railFocused by remember { mutableStateOf(false) }
-    // TV: the menu always shows its names; phones and tablets: icons only.
-    val railOpen = remember { com.azeyn.player.ui.isTvDevice(context) }
+    // The menu shows only icons and folds out with names while it has focus.
+    val railOpen = railFocused
+    var showProfiles by remember { mutableStateOf(false) }
     // Jellyfin appears as its own entry once it is connected in the settings.
     val sections = MainSections + com.azeyn.player.data.MediaServerType.entries
         .filter { com.azeyn.player.data.MediaServers.configs.containsKey(it) }.map { it.label } +
@@ -286,6 +288,7 @@ private fun AzeynApp() {
                 }
             )
         }
+        if (showProfiles) com.azeyn.player.ui.ProfileDialog(onDismiss = { showProfiles = false })
         // Parental PIN question (shown above everything, also over players).
         com.azeyn.player.ui.PinPromptHost()
         val fullscreenContent = fullscreen
@@ -312,7 +315,7 @@ private fun AzeynApp() {
             }
             if (wide) {
                 val railShape = androidx.compose.ui.graphics.RectangleShape
-                val railWidth = if (railOpen) RAIL_OPEN else RAIL_ICONS
+                val railWidth by androidx.compose.animation.core.animateDpAsState(if (railOpen) RAIL_OPEN else RAIL_ICONS, label = "rail")
                 Box(
                     // Anthracite menu panel.
                     Modifier.zIndex(1f).width(railWidth).fillMaxHeight()
@@ -335,8 +338,9 @@ private fun AzeynApp() {
                             }
                         }
                 ) {
-                    Brand(compact = !railOpen)
-                    Spacer(Modifier.height(30.dp))
+                    // Top: who is watching; the sections sit in the middle, Settings at the bottom.
+                    com.azeyn.player.ui.ProfileButton(expanded = railOpen) { showProfiles = true }
+                    Spacer(Modifier.weight(1f))
                     sections.forEach {
                         NavItem(navIcon(it), it, selected == it && !showAdd, railOpen,
                             if (selected == it) Modifier.focusRequester(navFocus) else Modifier
@@ -356,7 +360,8 @@ private fun AzeynApp() {
                 )
             }
             Column(
-                Modifier.fillMaxSize().padding(start = if (wide) (if (railOpen) RAIL_OPEN else RAIL_ICONS) + 8.dp else 0.dp)
+                // The folded-out menu lies over the page, so the page does not jump.
+                Modifier.fillMaxSize().padding(start = if (wide) RAIL_ICONS + 8.dp else 0.dp)
                     // Leaving the page towards the menu only works with Left (or Back).
                     .focusProperties {
                         onExit = {
@@ -365,7 +370,11 @@ private fun AzeynApp() {
                     }
                     .focusGroup()
             ) {
-                if (!wide) Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically) { Brand() }
+                if (!wide) Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically) {
+                    com.azeyn.player.ui.ProfileButton(expanded = false) { showProfiles = true }
+                    Spacer(Modifier.width(12.dp))
+                    Brand()
+                }
                 // Live TV, movies, series and Jellyfin sit on a grey layer (70 % see-through)
                 // over the animated background so text stays easy to read.
                 Box(
@@ -395,7 +404,7 @@ private fun AzeynApp() {
                             }
                         }
                     )
-                    selected == "Home" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version) {
+                    selected == "Home" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version, com.azeyn.player.data.Profiles.current.id) {
                         com.azeyn.player.ui.home.HomeScreen(
                             repository = repository,
                             onAddPlaylist = { editingPlaylist = null; showAdd = true },
@@ -436,9 +445,9 @@ private fun AzeynApp() {
                         openFullscreen = { fullscreen = it }
                     )
                     selected == "Downloads" -> com.azeyn.player.ui.DownloadsScreen { fullscreen = it }
-                    selected == "Live TV" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version) { LiveTvScreen(repository, liveState) { fullscreen = it } }
-                    selected == "Filme" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version) { VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it } }
-                    selected == "Serien" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version) { VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it } }
+                    selected == "Live TV" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version, com.azeyn.player.data.Profiles.current.id) { LiveTvScreen(repository, liveState) { fullscreen = it } }
+                    selected == "Filme" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version, com.azeyn.player.data.Profiles.current.id) { VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it } }
+                    selected == "Serien" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version, com.azeyn.player.data.Profiles.current.id) { VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it } }
                     com.azeyn.player.data.MediaServerType.ofLabel(selected) != null -> {
                         val type = com.azeyn.player.data.MediaServerType.ofLabel(selected)!!
                         com.azeyn.player.data.MediaServers.config(type)?.let { server ->

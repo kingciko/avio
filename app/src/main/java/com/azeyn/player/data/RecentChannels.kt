@@ -12,7 +12,8 @@ data class RecentChannel(val playlistId: String, val key: String, val name: Stri
  */
 object RecentChannels {
     private const val PREFS = "azeyn_recent_channels"
-    private const val KEY = "items"
+    // Every profile has its own recent channels.
+    private val KEY get() = "items" + Profiles.suffix()
     private const val MAX = 12
 
     fun all(context: Context, playlistId: String): List<RecentChannel> = read(context).filter { it.playlistId == playlistId }
