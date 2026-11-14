@@ -116,6 +116,7 @@ fun LivePlayerScreen(
     val scope = rememberCoroutineScope()
     val player = remember { sharedPlayer ?: com.azeyn.player.playback.PlayerFactory.create(context, live = true) }
     val favorites = remember { FavoritesRepository(context.applicationContext) }
+    var statsOpen by remember { mutableStateOf(false) }
     com.azeyn.player.playback.AutoFrameRate(player, live = true)
     val resizeModes = remember {
         listOf(
@@ -432,6 +433,22 @@ fun LivePlayerScreen(
             update = { view -> view.resizeMode = resizeModes[resizeIndex] }
         )
 
+        // Stream info (Info button): refreshed every second while shown.
+        if (statsOpen) {
+            var lines by remember { mutableStateOf(com.azeyn.player.playback.PlaybackDiagnostics.lines(player)) }
+            LaunchedEffect(Unit) {
+                while (true) { lines = com.azeyn.player.playback.PlaybackDiagnostics.lines(player); delay(1000) }
+            }
+            Column(
+                Modifier.align(Alignment.TopEnd).padding(24.dp)
+                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Text("STREAM-INFO", color = Az.Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
+                lines.forEach { Text(it, color = Color.White, fontSize = 12.sp) }
+            }
+        }
+
         val message = errorText
         if (message != null) {
             Text(
@@ -464,6 +481,15 @@ fun LivePlayerScreen(
                         com.azeyn.player.ui.player.CircleIcon(com.azeyn.player.ui.player.PlayerIcons.Episodes) { openList() }
                     }
                     com.azeyn.player.ui.player.CircleIcon(com.azeyn.player.ui.player.PlayerIcons.Audio) { audioOpen = true }
+                    com.azeyn.player.ui.player.CircleIcon(com.azeyn.player.ui.player.PlayerIcons.Info) { statsOpen = !statsOpen; showInfo() }
+                    com.azeyn.player.ui.player.CircleIcon(
+                        com.azeyn.player.ui.player.PlayerIcons.Timer,
+                        tint = if (com.azeyn.player.playback.SleepTimer.endsAt > 0L) Az.Cyan else Color.White
+                    ) {
+                        com.azeyn.player.playback.SleepTimer.cycle()
+                        android.widget.Toast.makeText(context, com.azeyn.player.playback.SleepTimer.label(), android.widget.Toast.LENGTH_SHORT).show()
+                        showInfo()
+                    }
                     com.azeyn.player.ui.player.CircleIcon(com.azeyn.player.ui.player.PlayerIcons.Aspect) {
                         resizeIndex = (resizeIndex + 1) % resizeModes.size
                         showInfo()

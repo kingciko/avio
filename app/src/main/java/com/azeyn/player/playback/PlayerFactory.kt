@@ -157,7 +157,9 @@ object PlayerFactory {
         Class.forName("androidx.media3.decoder.ffmpeg.FfmpegLibrary").getMethod("isAvailable").invoke(null) as Boolean
     }.getOrDefault(false)
 
-    fun create(context: Context, live: Boolean): ExoPlayer {
+    fun create(context: Context, live: Boolean): ExoPlayer = build(context, live).also { PlaybackDiagnostics.attach(it) }
+
+    private fun build(context: Context, live: Boolean): ExoPlayer {
         val app = context.applicationContext
         val tunneling = PlaybackSettings.tunneling(app)
         val buffer = PlaybackSettings.buffer(app)

@@ -654,6 +654,10 @@ fun VodPlayerScreen(
                         showControls()
                     }
                     CircleIcon(PlayerIcons.Info) { sheet = Sheet.INFO }
+                    CircleIcon(PlayerIcons.Timer, tint = if (com.azeyn.player.playback.SleepTimer.endsAt > 0L) com.azeyn.player.ui.Az.Cyan else Color.White) {
+                        com.azeyn.player.playback.SleepTimer.cycle()
+                        android.widget.Toast.makeText(context, com.azeyn.player.playback.SleepTimer.label(), android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
         }
@@ -694,7 +698,7 @@ fun VodPlayerScreen(
                 Sheet.EPISODES -> queue.mapIndexed { i, e ->
                     TrackOption(listOfNotNull(e.meta, e.episodeTitle).joinToString(" · ").ifBlank { e.title }, null, -1, i == index)
                 }
-                Sheet.INFO -> streamInfo(player).map { TrackOption(it, null, -1, false) }
+                Sheet.INFO -> com.azeyn.player.playback.PlaybackDiagnostics.lines(player).map { TrackOption(it, null, -1, false) }
             }
             Column(
                 Modifier.align(Alignment.CenterEnd).width(380.dp).fillMaxHeight()

@@ -200,6 +200,19 @@ private fun AzeynApp() {
     val contentEntry = remember { com.azeyn.player.ui.ContentEntry() }
 
     MaterialTheme(colorScheme = darkColorScheme(background=Bg, surface=com.azeyn.player.ui.Az.SurfaceSolid, primary=Violet, secondary=Cyan, onBackground=Color.White, onSurface=Color.White)) {
+        // Sleep timer: when it runs out, playback stops and the player closes.
+        LaunchedEffect(Unit) {
+            while (true) {
+                kotlinx.coroutines.delay(10_000)
+                if (com.azeyn.player.playback.SleepTimer.expired()) {
+                    com.azeyn.player.playback.SleepTimer.clear()
+                    if (fullscreen != null) {
+                        fullscreen = null
+                        android.widget.Toast.makeText(context, "Schlaf-Timer: Wiedergabe beendet", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
         // EPG reminders: shortly before the programme starts, offer to switch.
         var dueReminder by remember { mutableStateOf<com.azeyn.player.data.Reminder?>(null) }
         LaunchedEffect(Unit) {
