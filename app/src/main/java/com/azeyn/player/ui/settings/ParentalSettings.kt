@@ -84,7 +84,7 @@ internal fun ParentalSettings(onMessage: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ParentalControl.limits.forEach { limit ->
             ChoiceTile(if (limit == 0) "Aus" else "ab $limit", selected = limit == ParentalControl.ageLimit) {
-                ParentalControl.setAgeLimit(limit)
+                ParentalControl.changeAgeLimit(limit)
             }
         }
     }

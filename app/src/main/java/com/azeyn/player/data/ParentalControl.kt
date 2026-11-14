@@ -49,7 +49,7 @@ object ParentalControl {
         hasPin = false
     }
 
-    fun setAgeLimit(limit: Int) {
+    fun changeAgeLimit(limit: Int) {
         ageLimit = limit
         prefs().edit().putInt("age_limit", limit).apply()
     }
