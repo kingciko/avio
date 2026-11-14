@@ -51,7 +51,7 @@ fun UpdateDialog(info: UpdateInfo, onDismiss: () -> Unit) {
 
     fun start() {
         if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-            error = "Bitte im nächsten Fenster erlauben, dass AZEYN Player Apps installieren darf, dann erneut „Aktualisieren“."
+            error = "Bitte im nächsten Fenster erlauben, dass AVIO Apps installieren darf, dann erneut „Aktualisieren“."
             runCatching {
                 context.startActivity(
                     Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName))
@@ -83,7 +83,7 @@ fun UpdateDialog(info: UpdateInfo, onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("Update verfügbar", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("AZEYN Player ${info.versionName} ist da.", color = Az.Cyan, fontSize = 15.sp)
+            Text("AVIO ${info.versionName} ist da.", color = Az.Cyan, fontSize = 15.sp)
             info.notes?.let { Text(it, color = Az.Muted, fontSize = 13.sp, maxLines = 4) }
             if (downloading) {
                 if (progress >= 0f) {

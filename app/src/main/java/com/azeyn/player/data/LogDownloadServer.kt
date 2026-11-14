@@ -35,7 +35,7 @@ class LogDownloadServer(private val content: () -> String) {
                             val bytes = content().toByteArray(Charsets.UTF_8)
                             out.write(
                                 ("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n" +
-                                    "Content-Disposition: attachment; filename=\"azeyn-protokoll.txt\"\r\n" +
+                                    "Content-Disposition: attachment; filename=\"avio-protokoll.txt\"\r\n" +
                                     "Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n").toByteArray()
                             )
                             out.write(bytes)

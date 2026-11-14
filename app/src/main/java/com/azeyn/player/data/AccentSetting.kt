@@ -14,6 +14,7 @@ object AccentSetting {
 
     /** Ready-made neon colours. */
     val presets = listOf(
+        "AVIO-Cyan" to Color(0xFF00C8F0),
         "Neonblau" to Color(0xFF00B4FF),
         "Neonrot" to Color(0xFFFF2D55),
         "Neongrün" to Color(0xFF39FF14),

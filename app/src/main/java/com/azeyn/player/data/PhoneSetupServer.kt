@@ -126,14 +126,14 @@ class PhoneSetupServer(private val onReceived: (PhonePlaylist) -> Unit) {
     private fun page(title: String, body: String) = """
         <!doctype html><html lang="de"><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>AZEYN Player</title><style>$CSS</style></head>
+        <title>AVIO</title><style>$CSS</style></head>
         <body><main><h1>$title</h1>$body</main></body></html>
     """.trimIndent()
 
     private fun form() = page(
         "Playlist hinzufügen",
         """
-        <p class="sub">AZEYN Player · Eingabe für deinen Fernseher</p>
+        <p class="sub">AVIO · Eingabe für deinen Fernseher</p>
         <form method="post">
           <div class="seg">
             <label><input type="radio" name="type" value="xtream" checked onchange="sw()"> Xtream Codes</label>

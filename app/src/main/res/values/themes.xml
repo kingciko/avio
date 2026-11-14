@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Navy window so the app never flashes white or grey before the intro. -->
+    <!-- Anthracite window (AVIO background) so nothing flashes before the intro. -->
     <style name="Theme.Azeyn" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/azeyn_navy</item>
         <item name="android:colorBackground">@color/azeyn_navy</item>
         <item name="android:statusBarColor">@color/azeyn_navy</item>
         <item name="android:navigationBarColor">@color/azeyn_navy</item>
     </style>
-    <color name="azeyn_navy">#FF000000</color>
+    <color name="azeyn_navy">#FF24272D</color>
 </resources>

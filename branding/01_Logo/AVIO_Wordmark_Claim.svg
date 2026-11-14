@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 270">
+      <defs>
+        <linearGradient id="wordmetal" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#C9CED6"/><stop offset="1" stop-color="#929BA6"/>
+        </linearGradient>
+      </defs>
+      <text x="600" y="166" text-anchor="middle" fill="url(#wordmetal)"
+        font-family="Manrope, Inter, Arial, sans-serif" font-size="150" font-weight="600" letter-spacing="18">AVIO</text>
+      
+        <g fill="#E8ECF1" font-family="Manrope, Inter, Arial, sans-serif" font-size="24" letter-spacing="5">
+          <text x="600" y="226" text-anchor="middle">ONE PLAYER. ALL ENTERTAINMENT.</text>
+        </g>
+        <g stroke="#00C8F0" stroke-width="3" stroke-linecap="round">
+          <path d="M140 218 H205"/><path d="M995 218 H1060"/>
+        </g>
+    </svg>

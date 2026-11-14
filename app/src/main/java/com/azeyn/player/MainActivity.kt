@@ -202,7 +202,7 @@ private fun AzeynApp() {
                 onDismissRequest = { confirmExit = false },
                 containerColor = com.azeyn.player.ui.Az.ElevatedSolid,
                 title = { Text("App beenden?", color = Color.White) },
-                text = { Text("Möchtest du AZEYN Player wirklich verlassen?", color = Muted) },
+                text = { Text("Möchtest du AVIO wirklich verlassen?", color = Muted) },
                 confirmButton = {
                     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
                     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -392,8 +392,8 @@ private val RAIL_ICONS = 68.dp
 
 @Composable private fun Brand(compact: Boolean = false) {
     Row(Modifier.padding(start = 2.dp).height(44.dp), verticalAlignment=Alignment.CenterVertically) {
-        if (compact) com.azeyn.player.ui.AzeynMonogram()
-        else com.azeyn.player.ui.AzeynLogo(size = 22.sp)
+        if (compact) com.azeyn.player.ui.AvioSymbol(size = 40.dp)
+        else com.azeyn.player.ui.AvioLogo(size = 22.sp)
     }
 }
 
@@ -474,7 +474,7 @@ private fun navIcon(section: String) = when (section) {
             }
         } else com.azeyn.player.ui.TvTextField(m3u, { m3u = it }, "M3U-Playlist-URL")
         if (type != "Jellyfin") com.azeyn.player.ui.TvTextField(epgUrl, { epgUrl = it }, "EPG-URL (optional, XMLTV)")
-        Text("AZEYN liefert keine Sender oder Streams. Zugangsdaten und EPG-Adresse werden lokal geschützt gespeichert.",color=Muted,fontSize=12.sp)
+        Text("AVIO liefert keine Sender oder Streams. Zugangsdaten und EPG-Adresse werden lokal geschützt gespeichert.",color=Muted,fontSize=12.sp)
         error?.let { Text(it,color=Color(0xFFFF7777)) }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
             com.azeyn.player.ui.TvPill("Zurück", onClick = onBack)
@@ -913,7 +913,7 @@ private fun EpgScreen(repository: PlaylistRepository) {
     val chosen = playlists.firstOrNull { it.id == selectedId }
     LaunchedEffect(Unit) { runCatching { repository.all() }.onSuccess { playlists = it; selectedId = it.firstOrNull()?.id } }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("AZEYN GUIDE", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
+        Text("AVIO GUIDE", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
         Text("Programmübersicht", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         if (playlists.isEmpty()) Text("Bitte zuerst eine Playlist hinzufügen.", color = Muted) else {
             Box(Modifier.fillMaxWidth()) {
@@ -1097,7 +1097,7 @@ private fun PlaybackHistoryScreen() {
         Text("EINSTELLUNGEN",color=Cyan,fontSize=12.sp,letterSpacing=2.sp)
         Text("App-Informationen",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
         Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(4.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("AZEYN Player",color=Color.White,fontWeight=FontWeight.SemiBold);Text("v$version",color=Muted)}
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("AVIO",color=Color.White,fontWeight=FontWeight.SemiBold);Text("v$version",color=Muted)}
             Text("Android TV · Google TV · Android",color=Muted,fontSize=13.sp)
             Text("Inhalte und Playlists werden vom Nutzer bereitgestellt.",color=Muted,fontSize=13.sp)
         }
@@ -1115,7 +1115,7 @@ private fun PlaybackHistoryScreen() {
             Button(onClick={scope.launch { runCatching { cache.clearAll(); cacheCount=0; cacheBytes=0L; message="Inhaltscache gelöscht." }.onFailure { message=it.message ?: "Cache konnte nicht gelöscht werden." } }},enabled=cacheCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Inhaltscache löschen")}
         }
         Text("DATENSCHUTZ",color=Muted,fontSize=11.sp,letterSpacing=2.sp)
-        Text("AZEYN Player stellt keine TV-Sender, Filme oder Serien bereit. Verbindungsdaten deiner eigenen Playlists werden lokal auf diesem Gerät gespeichert.",color=Muted,fontSize=13.sp)
+        Text("AVIO stellt keine TV-Sender, Filme oder Serien bereit. Verbindungsdaten deiner eigenen Playlists werden lokal auf diesem Gerät gespeichert.",color=Muted,fontSize=13.sp)
         message?.let { Text(it,color=Cyan) }
     }
 }

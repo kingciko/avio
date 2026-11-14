@@ -71,7 +71,7 @@ fun LogDownloadPanel(onDismiss: () -> Unit) {
             Column(Modifier.width(320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Protokoll aufs Handy", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Handy ins gleiche WLAN, QR-Code scannen – die Datei „azeyn-protokoll.txt“ wird heruntergeladen. " +
+                    "Handy ins gleiche WLAN, QR-Code scannen – die Datei „avio-protokoll.txt“ wird heruntergeladen. " +
                         "Zugangsdaten und Serveradressen sind darin unkenntlich gemacht.",
                     color = Az.Muted, fontSize = 14.sp
                 )
@@ -90,12 +90,12 @@ fun LogDownloadPanel(onDismiss: () -> Unit) {
 /** Phones: hands the log file to the share sheet (mail, messenger, Drive …). */
 fun shareLog(context: Context) {
     val dir = File(context.cacheDir, "logs").apply { mkdirs() }
-    val file = File(dir, "azeyn-protokoll.txt").apply { writeText(AppLog.report(context.applicationContext)) }
+    val file = File(dir, "avio-protokoll.txt").apply { writeText(AppLog.report(context.applicationContext)) }
     val uri = FileProvider.getUriForFile(context, "com.azeyn.player.logs", file)
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
         .putExtra(Intent.EXTRA_STREAM, uri)
-        .putExtra(Intent.EXTRA_SUBJECT, "AZEYN Player – Fehlerprotokoll")
+        .putExtra(Intent.EXTRA_SUBJECT, "AVIO – Fehlerprotokoll")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, "Protokoll teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

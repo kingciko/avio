@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 
 /**
- * AZEYN colours: deep navy surfaces with calm blues.
+ * AVIO colours: deep navy surfaces with calm blues.
  * [Cyan] is the soft, washed-out blue used for highlights and progress;
  * [Violet] is the stronger blue used for focus and primary buttons.
  * (Names kept from the first palette so existing screens pick up the change.)

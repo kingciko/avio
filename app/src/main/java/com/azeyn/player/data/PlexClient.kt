@@ -84,10 +84,10 @@ class PlexClient(private val playlist: PlaylistConfig, private val clientId: Str
 
         private fun request(url: String, clientId: String) = Request.Builder().url(url)
             .header("Accept", "application/json")
-            .header("X-Plex-Product", "AZEYN Player")
+            .header("X-Plex-Product", "AVIO")
             .header("X-Plex-Version", BuildConfig.VERSION_NAME)
             .header("X-Plex-Client-Identifier", clientId)
-            .header("X-Plex-Device-Name", "AZEYN Player")
+            .header("X-Plex-Device-Name", "AVIO")
             .header("X-Plex-Platform", "Android")
 
         /** Starts linking: returns the pin id and the 4-character code to enter on plex.tv/link. */

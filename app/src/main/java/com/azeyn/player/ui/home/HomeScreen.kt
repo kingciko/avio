@@ -235,7 +235,7 @@ fun HomeScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.Start
         ) {
-            com.azeyn.player.ui.AzeynLogo(size = 64.sp)
+            com.azeyn.player.ui.AvioLogo(size = 64.sp)
             Spacer(Modifier.height(18.dp))
             Text("ONE PLAYER. ALL ENTERTAINMENT.", color = Az.Cyan, fontSize = 13.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))

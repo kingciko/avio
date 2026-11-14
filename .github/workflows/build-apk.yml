@@ -73,9 +73,9 @@ jobs:
         run: |
           VERSION="0.0.$(( GITHUB_RUN_NUMBER - 82 ))"
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
-          cp app/build/outputs/apk/release/app-release.apk "AzeynPlayer-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "AVIO-$VERSION.apk"
           # For Google Drive: upload both as new versions of the two fixed files.
-          cp app/build/outputs/apk/release/app-release.apk AzeynPlayer.apk
+          cp app/build/outputs/apk/release/app-release.apk AVIO.apk
           jq -n --argjson code "$GITHUB_RUN_NUMBER" --arg name "$VERSION" --arg notes "$(git log -1 --pretty=%s)" \
             '{versionCode: $code, versionName: $name, notes: $notes}' > latest.json
           cat latest.json
@@ -83,10 +83,10 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: AzeynPlayer-${{ env.APP_VERSION }}
+          name: AVIO-${{ env.APP_VERSION }}
           path: |
-            AzeynPlayer-${{ env.APP_VERSION }}.apk
-            AzeynPlayer.apk
+            AVIO-${{ env.APP_VERSION }}.apk
+            AVIO.apk
             latest.json
           if-no-files-found: error
           retention-days: 14

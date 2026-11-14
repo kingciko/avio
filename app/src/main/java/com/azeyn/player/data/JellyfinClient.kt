@@ -30,7 +30,7 @@ class JellyfinClient(private val playlist: PlaylistConfig) {
     data class Session(val token: String, val userId: String)
 
     private fun authHeader(token: String?): String =
-        "MediaBrowser Client=\"AZEYN Player\", Device=\"Android TV\", DeviceId=\"azeyn-${playlist.id}\", " +
+        "MediaBrowser Client=\"AVIO\", Device=\"Android TV\", DeviceId=\"azeyn-${playlist.id}\", " +
             "Version=\"${BuildConfig.VERSION_NAME}\"" + (token?.let { ", Token=\"$it\"" } ?: "")
 
     suspend fun session(): Session = mutex.withLock {

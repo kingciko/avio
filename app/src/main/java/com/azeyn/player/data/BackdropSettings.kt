@@ -5,7 +5,7 @@ import org.json.JSONArray
 
 /** What the app shows behind its pages. */
 enum class BackdropMode(val label: String, val description: String) {
-    AZEYN("AZEYN", "Blaue Wellen"),
+    AZEYN("AVIO", "Blaue Wellen"),
     AURORA("Aurora", "Bewegte Farben"),
     POSTERS("Poster", "Aus deiner Playlist"),
     CUSTOM("Eigene", "Bilder vom Gerät/Link"),

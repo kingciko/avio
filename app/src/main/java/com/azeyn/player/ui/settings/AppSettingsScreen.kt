@@ -63,7 +63,7 @@ import java.util.Locale
 
 /**
  * Settings: playlist refresh interval and manual refresh, playlists, history
- * and image cache. Licenses are bought and managed on the AZEYN website.
+ * and image cache. Licenses are bought and managed on the AVIO website.
  */
 @Composable
 fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, onBackdropChanged: () -> Unit = {}) {
@@ -175,7 +175,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             }
         }
 
-        Section("Startvideo")
+        Section("Intro")
         var intro by remember { mutableStateOf(CatalogSettings.introEnabled(context)) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ChoiceTile("An", "Intro beim Start", selected = intro, modifier = Modifier.width(180.dp)) {
@@ -210,16 +210,15 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
 
         UpdateSection { message = it }
 
-        Section("Über AZEYN Player")
-        com.azeyn.player.ui.AzeynLogo(size = 34.sp)
-        Text("ONE PLAYER. ALL ENTERTAINMENT.", color = Az.Muted, fontSize = 11.sp, letterSpacing = 2.sp)
+        Section("Über AVIO")
+        com.azeyn.player.ui.AvioLogo(size = 34.sp, showClaim = true)
         Text("Version " + com.azeyn.player.BuildConfig.VERSION_NAME + " (" + com.azeyn.player.BuildConfig.VERSION_CODE + ")" +
             " · Signatur " + com.azeyn.player.data.AppLog.signature(context),
             color = Az.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
 
         Section("Lizenz")
         Text(
-            "Lizenzen (monatlich, jährlich, Lifetime) werden ausschließlich auf der AZEYN-Website gekauft und verwaltet. " +
+            "Lizenzen (monatlich, jährlich, Lifetime) werden ausschließlich auf der AVIO-Website gekauft und verwaltet. " +
                 "Es gibt keine In-App-Käufe.",
             color = Az.Muted, fontSize = 13.sp
         )
@@ -423,7 +422,7 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
             scope.launch {
                 val found = com.azeyn.player.data.UpdateChecker.check(context)
                 checking = false
-                if (found != null) available = found else onMessage("AZEYN Player ist aktuell (oder die Update-Adresse ist nicht erreichbar).")
+                if (found != null) available = found else onMessage("AVIO ist aktuell (oder die Update-Adresse ist nicht erreichbar).")
             }
         }
         ChoiceTile("Beim Start", "Automatisch prüfen", selected = auto, modifier = Modifier.width(190.dp)) {
@@ -465,7 +464,7 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
         if (current != null && current.problem == null) {
             ChoiceTile("Installieren", "Version ${current.versionName}", selected = true, modifier = Modifier.width(200.dp)) {
                 if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-                    onMessage("Bitte erlauben: AZEYN Player darf Apps installieren.")
+                    onMessage("Bitte erlauben: AVIO darf Apps installieren.")
                     runCatching {
                         context.startActivity(
                             Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName))

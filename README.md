@@ -1,4 +1,4 @@
-# AZEYN PLAYER
+# AVIO
 
 Native Android player for Android TV, Google TV, Fire TV, phones and tablets. The app plays user-provided playlists only; it does not provide channels or media content.
 
@@ -6,7 +6,7 @@ Native Android player for Android TV, Google TV, Fire TV, phones and tablets. Th
 - Hybrid home: Live TV, Movies and Series are equally prominent.
 - One shared profile; no user-profile switching.
 - Playlist formats: Xtream Codes and M3U URL, with optional XMLTV EPG URL.
-- Monthly, Annual and Lifetime licenses are planned for purchase and management on the AZEYN website only; no in-app purchases.
+- Monthly, Annual and Lifetime licenses are planned for purchase and management on the AVIO website only; no in-app purchases.
 - Dark blue palette with frosted-glass surfaces and a dynamic background.
 
 ## Technology
