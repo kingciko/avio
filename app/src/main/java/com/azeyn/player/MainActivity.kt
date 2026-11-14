@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
         com.azeyn.player.data.UiSizeSetting.load(this)
         com.azeyn.player.data.AccentSetting.load(this)
         com.azeyn.player.ui.BackgroundVideoSetting.load(this)
-        com.azeyn.player.data.JellyfinSettings.load(this)
+        com.azeyn.player.data.MediaServers.load(this)
         com.azeyn.player.ui.ImageSetup.install(applicationContext)
         com.azeyn.player.data.AppLog.init(applicationContext)
         com.azeyn.player.data.AppLog.i("App", "Start · Version " + com.azeyn.player.BuildConfig.VERSION_NAME)
@@ -132,8 +132,8 @@ private fun AzeynApp() {
     val liveState = remember { LiveTvState() }
     val movieState = remember { VodState() }
     // Jellyfin: chosen library and the browsing state of each library.
-    var jellyfinView by remember { mutableStateOf<String?>(null) }
-    val jellyfinStates = remember { HashMap<String, VodState>() }
+    val serverViews = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    val serverStates = remember { HashMap<String, VodState>() }
     val seriesState = remember { VodState() }
     val context = LocalContext.current
     val activity = context as? android.app.Activity
@@ -149,7 +149,8 @@ private fun AzeynApp() {
     // TV: the menu always shows its names; phones and tablets: icons only.
     val railOpen = remember { com.azeyn.player.ui.isTvDevice(context) }
     // Jellyfin appears as its own entry once it is connected in the settings.
-    val sections = if (com.azeyn.player.data.JellyfinSettings.config != null) MainSections + "Jellyfin" else MainSections
+    val sections = MainSections + com.azeyn.player.data.MediaServerType.entries
+        .filter { com.azeyn.player.data.MediaServers.configs.containsKey(it) }.map { it.label }
     val navFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val wideScreen = LocalConfiguration.current.screenWidthDp >= 800
     androidx.activity.compose.BackHandler(enabled = fullscreen == null) {
@@ -286,7 +287,7 @@ private fun AzeynApp() {
                 // over the animated background so text stays easy to read.
                 Box(
                     Modifier.weight(1f).fillMaxWidth().then(
-                        if (selected in listOf("Live TV", "Filme", "Serien", "Jellyfin") && !showAdd)
+                        if ((selected in listOf("Live TV", "Filme", "Serien") || com.azeyn.player.data.MediaServerType.ofLabel(selected) != null) && !showAdd)
                             Modifier.background(Color(0xFF2A2C30).copy(alpha = 0.30f))
                         else Modifier
                     )
@@ -354,8 +355,13 @@ private fun AzeynApp() {
                     selected == "Live TV" -> key(refreshPlaylists) { LiveTvScreen(repository, liveState) { fullscreen = it } }
                     selected == "Filme" -> key(refreshPlaylists) { VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it } }
                     selected == "Serien" -> key(refreshPlaylists) { VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it } }
-                    selected == "Jellyfin" -> com.azeyn.player.data.JellyfinSettings.config?.let { server ->
-                        JellyfinScreen(repository, server, jellyfinView, { jellyfinView = it }, jellyfinStates) { fullscreen = it }
+                    com.azeyn.player.data.MediaServerType.ofLabel(selected) != null -> {
+                        val type = com.azeyn.player.data.MediaServerType.ofLabel(selected)!!
+                        com.azeyn.player.data.MediaServers.config(type)?.let { server ->
+                            key(type) {
+                                MediaServerScreen(repository, type, server, serverViews[type.id], { serverViews[type.id] = it }, serverStates) { fullscreen = it }
+                            }
+                        }
                     }
                     else -> PlaceholderScreen(selected)
                 }
@@ -395,7 +401,7 @@ private fun navIcon(section: String) = when (section) {
     "Live TV" -> com.azeyn.player.ui.AzIcons.LiveTv
     "Filme" -> com.azeyn.player.ui.AzIcons.Movie
     "Serien" -> com.azeyn.player.ui.AzIcons.Series
-    "Jellyfin" -> com.azeyn.player.ui.AzIcons.Playlist
+    "Jellyfin", "Emby", "Plex" -> com.azeyn.player.ui.AzIcons.Playlist
     else -> com.azeyn.player.ui.AzIcons.Home
 }
 @Composable private fun NavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label:String, active:Boolean, expanded: Boolean, modifier: Modifier = Modifier, onClick:()->Unit) {
@@ -1120,26 +1126,32 @@ private fun PlaybackHistoryScreen() {
 }
 
 /**
- * Jellyfin in its own menu entry: the server's libraries (categories) as tabs,
- * each shown like the movie/series pages (genres as groups on the left).
+ * A media server (Jellyfin, Emby or Plex) in its own menu entry: the server's
+ * libraries as tabs, each shown like the movie/series pages.
  */
 @Composable
-private fun JellyfinScreen(
+private fun MediaServerScreen(
     repository: PlaylistRepository,
+    type: com.azeyn.player.data.MediaServerType,
     server: PlaylistConfig,
     viewId: String?,
     onView: (String) -> Unit,
     states: HashMap<String, VodState>,
     openFullscreen: ((@Composable () -> Unit)?) -> Unit
 ) {
+    val context = LocalContext.current
     var views by remember(server) { mutableStateOf<List<Triple<String, String, String>>?>(null) }
     var error by remember(server) { mutableStateOf<String?>(null) }
     LaunchedEffect(server) {
-        runCatching { com.azeyn.player.data.JellyfinClient(server).views() }
+        runCatching {
+            if (type == com.azeyn.player.data.MediaServerType.PLEX)
+                com.azeyn.player.data.PlexClient(server, com.azeyn.player.data.MediaServers.plexClientId(context)).views()
+            else com.azeyn.player.data.JellyfinClient(server).views()
+        }
             .onSuccess { views = it }
             .onFailure {
-                com.azeyn.player.data.AppLog.e("Jellyfin", "Bibliotheken nicht lesbar", it)
-                error = it.message ?: "Jellyfin ist nicht erreichbar."
+                com.azeyn.player.data.AppLog.e(type.label, "Bibliotheken nicht lesbar", it)
+                error = it.message ?: "${type.label} ist nicht erreichbar."
             }
     }
     val list = views
@@ -1164,10 +1176,10 @@ private fun JellyfinScreen(
                 Box(Modifier.weight(1f)) {
                     key(current.first) {
                         val kind = if (current.third == "tvshows") VodKind.SERIES else VodKind.MOVIES
-                        val state = states.getOrPut(current.first) { VodState() }
+                        val state = states.getOrPut(type.id + "/" + current.first) { VodState() }
                         VodScreen(
                             repository, kind, state,
-                            fixedSource = server.copy(id = com.azeyn.player.data.JellyfinSettings.ID + "/" + current.first),
+                            fixedSource = server.copy(id = type.id + "/" + current.first),
                             openFullscreen = openFullscreen
                         )
                     }

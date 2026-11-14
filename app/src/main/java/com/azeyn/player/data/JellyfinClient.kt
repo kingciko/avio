@@ -20,7 +20,10 @@ import java.util.concurrent.TimeUnit
  * links (the original file is played directly).
  */
 class JellyfinClient(private val playlist: PlaylistConfig) {
-    private val base = playlist.endpoint.trim().trimEnd('/')
+    // Emby serves its API under /emby; Jellyfin at the root.
+    private val base = playlist.endpoint.trim().trimEnd('/').let {
+        if (playlist.kind == "EMBY" && !it.endsWith("/emby", ignoreCase = true)) "$it/emby" else it
+    }
     /** One sign-in per server and user, shared by all libraries. */
     private val sessionKey = base + "|" + playlist.username.orEmpty()
 
@@ -33,6 +36,7 @@ class JellyfinClient(private val playlist: PlaylistConfig) {
     suspend fun session(): Session = mutex.withLock {
         sessions[sessionKey]?.let { return@withLock it }
         val body = JSONObject().put("Username", playlist.username.orEmpty()).put("Pw", playlist.secret.orEmpty())
+            .apply { if (playlist.kind == "EMBY") put("Password", playlist.secret.orEmpty()) }
         val json = withContext(Dispatchers.IO) {
             val request = Request.Builder().url("$base/Users/AuthenticateByName")
                 .header("Authorization", authHeader(null))
@@ -40,13 +44,13 @@ class JellyfinClient(private val playlist: PlaylistConfig) {
                 .post(body.toString().toRequestBody("application/json".toMediaType()))
                 .build()
             http.newCall(request).execute().use { response ->
-                if (response.code == 401) throw IllegalStateException("Jellyfin: Benutzername oder Passwort falsch.")
-                if (!response.isSuccessful) throw IllegalStateException("Jellyfin antwortet mit HTTP ${response.code}.")
+                if (response.code == 401) throw IllegalStateException("${playlist.name}: Benutzername oder Passwort falsch.")
+                if (!response.isSuccessful) throw IllegalStateException("${playlist.name} antwortet mit HTTP ${response.code}.")
                 JSONObject(response.body.string())
             }
         }
         val session = Session(json.getString("AccessToken"), json.getJSONObject("User").getString("Id"))
-        AppLog.i("Jellyfin", "Angemeldet")
+        AppLog.i(playlist.name, "Angemeldet")
         sessions[sessionKey] = session
         session
     }

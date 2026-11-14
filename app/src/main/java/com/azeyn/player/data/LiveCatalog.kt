@@ -92,7 +92,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
         mutex.withLock {
             if (channels != null) return@withLock
             // Jellyfin playlists bring movies and series only.
-            if (playlist.kind == "JELLYFIN") {
+            if (playlist.kind == "JELLYFIN" || playlist.kind == "EMBY" || playlist.kind == "PLEX") {
                 setData(emptyList(), emptyList())
                 return@withLock
             }

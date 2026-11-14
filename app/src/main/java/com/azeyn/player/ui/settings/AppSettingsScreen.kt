@@ -99,7 +99,11 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             }
         }
 
-        JellyfinSection { message = it }
+        Section("Mediaserver")
+        Text("Eigene Mediathek: jeder verbundene Server bekommt einen eigenen Eintrag im Menü.", color = Az.Muted, fontSize = 13.sp)
+        ServerLoginSection(com.azeyn.player.data.MediaServerType.JELLYFIN) { message = it }
+        ServerLoginSection(com.azeyn.player.data.MediaServerType.EMBY) { message = it }
+        PlexSection { message = it }
 
         AccentSection()
 
@@ -536,24 +540,24 @@ private fun ColorSwatch(color: Color, selected: Boolean, label: String?, onClick
     }
 }
 
-/** Connect a Jellyfin server; it then gets its own entry in the menu. */
+/** Jellyfin or Emby: server, user name and password; checked by signing in. */
 @Composable
-private fun JellyfinSection(onMessage: (String) -> Unit) {
+private fun ServerLoginSection(type: com.azeyn.player.data.MediaServerType, onMessage: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val connected = com.azeyn.player.data.JellyfinSettings.config
+    val connected = com.azeyn.player.data.MediaServers.configs[type]
     var server by remember { mutableStateOf(connected?.endpoint.orEmpty()) }
     var user by remember { mutableStateOf(connected?.username.orEmpty()) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
-    Section("Jellyfin")
+    Text(type.label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
     Text(
-        if (connected != null) "Verbunden mit ${connected.endpoint} als ${connected.username} – im Menü unter „Jellyfin“."
-        else "Eigene Mediathek vom Jellyfin-Server: verbinden, dann erscheint „Jellyfin“ im Menü.",
-        color = Az.Muted, fontSize = 13.sp
+        if (connected != null) "Verbunden mit ${connected.endpoint} als ${connected.username}."
+        else "Server, Benutzername und Passwort eingeben.",
+        color = Az.Muted, fontSize = 12.sp
     )
-    com.azeyn.player.ui.TvTextField(server, { server = it }, "Server (z. B. http://192.168.1.10:8096)", Modifier.padding(top = 6.dp))
+    com.azeyn.player.ui.TvTextField(server, { server = it }, "Server (z. B. http://192.168.1.10:8096)", Modifier.padding(top = 4.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         com.azeyn.player.ui.TvTextField(user, { user = it }, "Benutzername", Modifier.weight(1f),
             keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
@@ -561,17 +565,17 @@ private fun JellyfinSection(onMessage: (String) -> Unit) {
             Modifier.weight(1f), password = true, keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
-        com.azeyn.player.ui.TvPill(if (busy) "Verbinde …" else "Verbinden", selected = true) {
+        com.azeyn.player.ui.TvPill(if (busy) "Verbinde …" else "${type.label} verbinden", selected = true) {
             if (busy) return@TvPill
             if (!server.startsWith("http://") && !server.startsWith("https://")) {
                 onMessage("Die Server-Adresse muss mit http:// oder https:// beginnen."); return@TvPill
             }
             busy = true
             scope.launch {
-                runCatching { com.azeyn.player.data.JellyfinSettings.connect(context, server, user, password) }
-                    .onSuccess { onMessage("Jellyfin verbunden – jetzt im Menü."); password = "" }
+                runCatching { com.azeyn.player.data.MediaServers.connect(context, type, server, user, password) }
+                    .onSuccess { onMessage("${type.label} verbunden – jetzt im Menü."); password = "" }
                     .onFailure {
-                        com.azeyn.player.data.AppLog.e("Jellyfin", "Verbinden fehlgeschlagen", it)
+                        com.azeyn.player.data.AppLog.e(type.label, "Verbinden fehlgeschlagen", it)
                         onMessage(it.message ?: "Verbindung fehlgeschlagen.")
                     }
                 busy = false
@@ -579,8 +583,71 @@ private fun JellyfinSection(onMessage: (String) -> Unit) {
         }
         if (connected != null) {
             com.azeyn.player.ui.TvPill("Entfernen") {
-                com.azeyn.player.data.JellyfinSettings.disconnect(context)
-                onMessage("Jellyfin entfernt.")
+                com.azeyn.player.data.MediaServers.disconnect(context, type)
+                onMessage("${type.label} entfernt.")
+            }
+        }
+    }
+}
+
+/**
+ * Plex: shows a code to enter on plex.tv/link (phone or computer); once
+ * confirmed, the account's server is linked automatically.
+ */
+@Composable
+private fun PlexSection(onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val connected = com.azeyn.player.data.MediaServers.configs[com.azeyn.player.data.MediaServerType.PLEX]
+    var code by remember { mutableStateOf<String?>(null) }
+    var linking by remember { mutableStateOf(false) }
+
+    Text("Plex", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+    Text(
+        if (connected != null) "Verbunden mit dem Server „${connected.username}“."
+        else "Mit deinem Plex-Konto verknüpfen: du bekommst einen Code für plex.tv/link.",
+        color = Az.Muted, fontSize = 12.sp
+    )
+    code?.let {
+        Text("Auf plex.tv/link eingeben:", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(it, color = Az.Cyan, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp)
+        Text("Warte auf Bestätigung …", color = Az.Muted, fontSize = 12.sp)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+        com.azeyn.player.ui.TvPill(if (linking) "Verknüpfe …" else "Mit Plex verbinden", selected = true) {
+            if (linking) return@TvPill
+            linking = true
+            scope.launch {
+                val clientId = com.azeyn.player.data.MediaServers.plexClientId(context)
+                runCatching {
+                    val (pinId, pinCode) = com.azeyn.player.data.PlexClient.requestPin(clientId)
+                    code = pinCode
+                    var token: String? = null
+                    // Up to 5 minutes for entering the code.
+                    repeat(100) {
+                        if (token == null) {
+                            kotlinx.coroutines.delay(3_000)
+                            token = com.azeyn.player.data.PlexClient.pollPin(clientId, pinId)
+                        }
+                    }
+                    val account = token ?: throw IllegalStateException("Der Code wurde nicht rechtzeitig bestätigt.")
+                    val servers = com.azeyn.player.data.PlexClient.servers(clientId, account)
+                    val (name, url) = servers.firstOrNull() ?: throw IllegalStateException("In deinem Plex-Konto wurde kein Server gefunden.")
+                    com.azeyn.player.data.MediaServers.savePlex(context, url, name, account)
+                    name
+                }.onSuccess { onMessage("Plex verbunden: $it – jetzt im Menü.") }
+                    .onFailure {
+                        com.azeyn.player.data.AppLog.e("Plex", "Verknüpfen fehlgeschlagen", it)
+                        onMessage(it.message ?: "Plex-Verbindung fehlgeschlagen.")
+                    }
+                code = null
+                linking = false
+            }
+        }
+        if (connected != null) {
+            com.azeyn.player.ui.TvPill("Entfernen") {
+                com.azeyn.player.data.MediaServers.disconnect(context, com.azeyn.player.data.MediaServerType.PLEX)
+                onMessage("Plex entfernt.")
             }
         }
     }

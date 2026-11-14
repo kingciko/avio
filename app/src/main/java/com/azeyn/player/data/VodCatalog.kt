@@ -71,7 +71,9 @@ data class VodSeason(val number: Int, val episodes: List<VodEpisode>)
 class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKind) {
     private val appContext = context.applicationContext
     private val isXtream = playlist.kind == "XTREAM"
-    private val isJellyfin = playlist.kind == "JELLYFIN"
+    // Emby speaks the same API as Jellyfin.
+    private val isJellyfin = playlist.kind == "JELLYFIN" || playlist.kind == "EMBY"
+    private val isPlex = playlist.kind == "PLEX"
     private val mutex = Mutex()
     private var groups: List<VodGroup> = emptyList()
     private var items: List<VodItem>? = null
@@ -130,6 +132,7 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
             val started = System.currentTimeMillis()
             try {
                 when {
+                    isPlex -> loadPlex()
                     isJellyfin -> loadJellyfin()
                     isXtream -> loadXtream()
                     else -> loadM3u()
@@ -390,6 +393,83 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
         return meta to seasons
     }
 
+    // ---- Plex ----
+
+    private fun plex() = PlexClient(playlist, MediaServers.plexClientId(appContext))
+
+    private suspend fun loadPlex() {
+        val px = plex()
+        val section = JellyfinClient.viewOf(playlist) ?: throw IllegalStateException("Plex-Bibliothek fehlt.")
+        val list = px.items(section)
+        val loaded = withContext(Dispatchers.Default) {
+            (0 until list.length()).mapNotNull { i ->
+                val o = list.optJSONObject(i) ?: return@mapNotNull null
+                val key = o.optString("ratingKey").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val genre = o.optJSONArray("Genre")?.optJSONObject(0)?.optString("tag")?.takeIf { it.isNotBlank() } ?: "Sonstige"
+                val firstPart = o.optJSONArray("Media")?.optJSONObject(0)?.optJSONArray("Part")?.optJSONObject(0)?.optString("key")
+                val score = o.optDouble("audienceRating").takeIf { !it.isNaN() && it > 0 } ?: o.optDouble("rating").takeIf { !it.isNaN() && it > 0 }
+                VodItem(
+                    key = "px:$key",
+                    name = o.optString("title"),
+                    posterUrl = px.image(o.optString("thumb")),
+                    groupId = genre,
+                    added = o.optLong("addedAt"),
+                    rating = score?.let { "%.1f".format(java.util.Locale.ROOT, it) },
+                    xtreamId = null,
+                    extension = null,
+                    streamUrl = if (kind == VodKind.MOVIES && !firstPart.isNullOrBlank()) px.part(firstPart) else null
+                )
+            }
+        }
+        val groupNames = loaded.mapNotNull { it.groupId }.distinct().sorted()
+        setData(groupNames.map { VodGroup(it, it) }, loaded)
+    }
+
+    private fun plexMeta(px: PlexClient, o: JSONObject): VodMeta {
+        fun tags(name: String) = o.optJSONArray(name)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("tag") } }
+            ?.filter { it.isNotBlank() }.orEmpty()
+        val minutes = (o.optLong("duration") / 60_000L).toInt()
+        val tmdb = o.optJSONArray("Guid")?.let { g -> (0 until g.length()).mapNotNull { g.optJSONObject(it)?.optString("id") } }
+            ?.firstOrNull { it.startsWith("tmdb://") }?.removePrefix("tmdb://")
+        return VodMeta(
+            plot = o.optString("summary").takeIf { it.isNotBlank() },
+            genre = tags("Genre").joinToString(", ").takeIf { it.isNotBlank() },
+            cast = tags("Role").take(15).joinToString(", ").takeIf { it.isNotBlank() },
+            director = tags("Director").joinToString(", ").takeIf { it.isNotBlank() },
+            year = o.optInt("year").takeIf { it > 0 }?.toString(),
+            duration = if (minutes > 0) (if (minutes >= 60) "${minutes / 60} Std ${minutes % 60} Min" else "$minutes Min") else null,
+            rating = (o.optDouble("audienceRating").takeIf { !it.isNaN() && it > 0 } ?: o.optDouble("rating").takeIf { !it.isNaN() && it > 0 })
+                ?.let { "%.1f".format(java.util.Locale.ROOT, it) },
+            backdropUrl = px.image(o.optString("art")),
+            tmdbId = tmdb
+        )
+    }
+
+    private suspend fun plexMovie(item: VodItem): Pair<VodMeta, String> {
+        val px = plex()
+        val o = px.metadata(item.key.removePrefix("px:"))
+        val sources = px.sources(o)
+        AppLog.i("Plex", "${sources.size} Version(en) für ${item.name}")
+        val url = sources.firstOrNull()?.url ?: item.streamUrl ?: throw IllegalStateException("Keine abspielbare Datei.")
+        return plexMeta(px, o).copy(sources = sources) to url
+    }
+
+    private suspend fun plexSeries(item: VodItem): Pair<VodMeta, List<VodSeason>> {
+        val px = plex()
+        val key = item.key.removePrefix("px:")
+        val meta = runCatching { plexMeta(px, px.metadata(key)) }.getOrDefault(VodMeta())
+        val list = px.episodes(key)
+        val episodes = (0 until list.length()).mapNotNull { i ->
+            val e = list.optJSONObject(i) ?: return@mapNotNull null
+            val part = e.optJSONArray("Media")?.optJSONObject(0)?.optJSONArray("Part")?.optJSONObject(0)?.optString("key")
+                ?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val number = e.optInt("index", i + 1)
+            VodEpisode(e.optString("title", "Folge $number"), e.optInt("parentIndex", 1), number, px.part(part), e.optString("ratingKey"))
+        }
+        val seasons = episodes.groupBy { it.season }.toSortedMap().map { (n, eps) -> VodSeason(n, eps.sortedBy { it.number }) }
+        return meta to seasons
+    }
+
     // ---- details ----
 
     /** Movie details and the playable stream URL. */
@@ -400,6 +480,7 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
 
     private suspend fun loadMovieDetails(item: VodItem): Pair<VodMeta, String> {
         if (isJellyfin) return jellyfinMovie(item)
+        if (isPlex) return plexMovie(item)
         val direct = item.streamUrl
         if (direct != null) return VodMeta() to direct
         val id = item.xtreamId ?: throw IllegalStateException("Film ohne ID.")
@@ -425,6 +506,7 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
 
     private suspend fun loadSeriesDetails(item: VodItem): Pair<VodMeta, List<VodSeason>> {
         if (isJellyfin) return jellyfinSeries(item)
+        if (isPlex) return plexSeries(item)
         if (item.m3uEpisodes.isNotEmpty()) {
             val episodes = item.m3uEpisodes.mapIndexed { i, e ->
                 val (season, number) = episodeNumbers(e.title) ?: (1 to i + 1)

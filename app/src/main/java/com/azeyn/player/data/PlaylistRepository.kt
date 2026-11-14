@@ -62,7 +62,6 @@ class PlaylistRepository(
         val normalized = config.copy(id = id, name = config.name.trim())
         cached = null
         Catalogs.clear()
-        JellyfinClient.forget(config.id)
         context.playlistStore.edit { preferences ->
             val current = JSONArray(preferences[key] ?: "[]")
             val next = JSONArray()
