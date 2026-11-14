@@ -55,6 +55,8 @@ jobs:
         env:
           SPORTSDB_KEY: ${{ secrets.SPORTSDB_KEY }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          UPDATE_URL: ${{ secrets.UPDATE_URL }}
+          UPDATE_APK_URL: ${{ secrets.UPDATE_APK_URL }}
         run: gradle --no-daemon :app:assembleRelease
 
       - name: Unit tests
@@ -72,11 +74,19 @@ jobs:
           VERSION="0.0.$(( GITHUB_RUN_NUMBER - 82 ))"
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           cp app/build/outputs/apk/release/app-release.apk "AzeynPlayer-$VERSION.apk"
+          # For Google Drive: upload both as new versions of the two fixed files.
+          cp app/build/outputs/apk/release/app-release.apk AzeynPlayer.apk
+          jq -n --argjson code "$GITHUB_RUN_NUMBER" --arg name "$VERSION" --arg notes "$(git log -1 --pretty=%s)" \
+            '{versionCode: $code, versionName: $name, notes: $notes}' > latest.json
+          cat latest.json
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: AzeynPlayer-${{ env.APP_VERSION }}
-          path: AzeynPlayer-${{ env.APP_VERSION }}.apk
+          path: |
+            AzeynPlayer-${{ env.APP_VERSION }}.apk
+            AzeynPlayer.apk
+            latest.json
           if-no-files-found: error
           retention-days: 14

@@ -21,16 +21,33 @@ data class UpdateInfo(val versionCode: Long, val versionName: String, val apkUrl
  */
 object UpdateChecker {
     private const val PREFS = "azeyn_settings"
-    const val DEFAULT_URL = "https://github.com/kingciko/azeyn-player-releases/releases/latest/download/latest.json"
+    /** Built-in address (from the build, decrypted only when used). */
+    private fun builtIn(hex: String): String {
+        if (hex.isEmpty()) return ""
+        val key = BuildConfig.LINK_KEY.chunked(2).map { it.toInt(16).toByte() }
+        val data = hex.chunked(2).map { it.toInt(16) }
+        return String(ByteArray(data.size) { i -> (data[i] xor key[i % key.size].toInt()).toByte() }, Charsets.UTF_8)
+    }
+
+    val hasBuiltIn: Boolean get() = BuildConfig.UPDATE_JSON_LINK.isNotEmpty()
+
+    /** Google Drive share links ("…/file/d/<id>/view") become direct download links. */
+    fun direct(link: String): String {
+        val id = Regex("/file/d/([A-Za-z0-9_-]+)").find(link)?.groupValues?.get(1)
+            ?: Regex("[?&]id=([A-Za-z0-9_-]+)").find(link)?.groupValues?.get(1)?.takeIf { "drive.google" in link }
+        return if (id != null) "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t" else link
+    }
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    fun url(context: Context): String =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("update_url", null)
-            ?: BuildConfig.UPDATE_URL.ifBlank { DEFAULT_URL }
+    /** Own address set in the settings (empty = the built-in one). */
+    fun customUrl(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("update_url", null).orEmpty()
+
+    private fun url(context: Context): String = customUrl(context).ifBlank { builtIn(BuildConfig.UPDATE_JSON_LINK) }
 
     fun setUrl(context: Context, value: String?) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply {
@@ -51,7 +68,12 @@ object UpdateChecker {
     /** The newer version, or null when the app is up to date (or the address can't be read). */
     suspend fun check(context: Context): UpdateInfo? = withContext(Dispatchers.IO) {
         runCatching {
-            http.newCall(Request.Builder().url(url(context)).header("Cache-Control", "no-cache").get().build()).execute().use { response ->
+            val address = url(context)
+            if (address.isBlank()) {
+                AppLog.i("Update", "Keine Update-Adresse hinterlegt")
+                return@runCatching null
+            }
+            http.newCall(Request.Builder().url(direct(address)).header("Cache-Control", "no-cache").get().build()).execute().use { response ->
                 if (!response.isSuccessful) {
                     AppLog.w("Update", "Prüfung: HTTP ${response.code}")
                     return@runCatching null
@@ -60,7 +82,8 @@ object UpdateChecker {
                 val info = UpdateInfo(
                     versionCode = json.getLong("versionCode"),
                     versionName = json.optString("versionName", "?"),
-                    apkUrl = json.getString("apk"),
+                    // latest.json may name the APK link; otherwise the built-in one is used.
+                    apkUrl = json.optString("apk").takeIf { it.isNotBlank() } ?: builtIn(BuildConfig.UPDATE_APK_LINK),
                     notes = json.optString("notes").takeIf { it.isNotBlank() }
                 )
                 val installed = installedCode(context)
@@ -73,8 +96,12 @@ object UpdateChecker {
     /** Downloads the APK; [progress] gets 0..1 (or -1 when the size is unknown). */
     suspend fun download(context: Context, info: UpdateInfo, progress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val file = File(context.cacheDir, "update.apk")
-        http.newCall(Request.Builder().url(info.apkUrl).get().build()).execute().use { response ->
+        if (info.apkUrl.isBlank()) throw IllegalStateException("Kein Download-Link für das Update hinterlegt.")
+        http.newCall(Request.Builder().url(direct(info.apkUrl)).get().build()).execute().use { response ->
             if (!response.isSuccessful) throw IllegalStateException("Download fehlgeschlagen (HTTP ${response.code}).")
+            if (response.body.contentType()?.subtype == "html") {
+                throw IllegalStateException("Google Drive hat statt der Datei eine Webseite geliefert – ist die Datei für „Jeder mit dem Link“ freigegeben?")
+            }
             val total = response.body.contentLength()
             response.body.byteStream().use { input ->
                 file.outputStream().use { out ->

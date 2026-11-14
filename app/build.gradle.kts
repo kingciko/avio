@@ -20,8 +20,18 @@ android {
         versionCode = runNumber ?: 1
         versionName = "0.0." + ((runNumber ?: 83) - VERSION_BASE_RUN).coerceAtLeast(1)
         // TheSportsDB key from the CI secret; "3" is the shared, rate-limited test key.
-        // Address of latest.json for in-app updates (empty = built-in default).
-        buildConfigField("String", "UPDATE_URL", "\"" + (System.getenv("AZEYN_UPDATE_URL") ?: "") + "\"")
+        // In-app update links (Google Drive): taken from the CI secrets and stored
+        // only encrypted in the app (XOR with a random key per build), so they
+        // are not readable as plain text in the code or the APK.
+        val linkKey = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        fun hidden(value: String?): String {
+            val bytes = (value ?: "").trim().toByteArray(Charsets.UTF_8)
+            return bytes.mapIndexed { i, b -> (b.toInt() xor linkKey[i % linkKey.size].toInt()) and 0xFF }
+                .joinToString("") { "%02x".format(it) }
+        }
+        buildConfigField("String", "LINK_KEY", "\"" + linkKey.joinToString("") { "%02x".format(it) } + "\"")
+        buildConfigField("String", "UPDATE_JSON_LINK", "\"" + hidden(System.getenv("UPDATE_URL")) + "\"")
+        buildConfigField("String", "UPDATE_APK_LINK", "\"" + hidden(System.getenv("UPDATE_APK_URL")) + "\"")
         // TMDB key or read token for cast photos and actors' titles (empty = not used).
         buildConfigField("String", "TMDB_KEY", "\"" + (System.getenv("TMDB_API_KEY") ?: "") + "\"")
         buildConfigField("String", "SPORTSDB_KEY", "\"" + (System.getenv("SPORTSDB_KEY") ?: "3") + "\"")

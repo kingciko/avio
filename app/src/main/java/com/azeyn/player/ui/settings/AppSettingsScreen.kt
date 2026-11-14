@@ -401,7 +401,7 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var available by remember { mutableStateOf<com.azeyn.player.data.UpdateInfo?>(null) }
     var auto by remember { mutableStateOf(com.azeyn.player.data.UpdateChecker.autoCheck(context)) }
-    var address by remember { mutableStateOf(com.azeyn.player.data.UpdateChecker.url(context)) }
+    var address by remember { mutableStateOf(com.azeyn.player.data.UpdateChecker.customUrl(context)) }
     var checking by remember { mutableStateOf(false) }
     Section("Updates")
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -421,16 +421,17 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
             auto = false; com.azeyn.player.data.UpdateChecker.setAutoCheck(context, false)
         }
     }
+    Text(
+        if (com.azeyn.player.data.UpdateChecker.hasBuiltIn) "Update-Quelle: in der App hinterlegt (verschlüsselt)."
+        else "Keine Update-Quelle hinterlegt – unten eine eigene Adresse eintragen.",
+        color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)
+    )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.padding(top = 8.dp)) {
-        com.azeyn.player.ui.TvTextField(address, { address = it }, "Update-Adresse (latest.json)", Modifier.weight(1f))
+        modifier = Modifier.padding(top = 4.dp)) {
+        com.azeyn.player.ui.TvTextField(address, { address = it }, "Eigene Adresse (optional, latest.json)", Modifier.weight(1f))
         com.azeyn.player.ui.TvPill("Speichern") {
-            com.azeyn.player.data.UpdateChecker.setUrl(context, address.takeIf { it != com.azeyn.player.data.UpdateChecker.DEFAULT_URL })
-            onMessage("Update-Adresse gespeichert.")
-        }
-        com.azeyn.player.ui.TvPill("Standard") {
-            com.azeyn.player.data.UpdateChecker.setUrl(context, null)
-            address = com.azeyn.player.data.UpdateChecker.url(context)
+            com.azeyn.player.data.UpdateChecker.setUrl(context, address)
+            onMessage(if (address.isBlank()) "Hinterlegte Update-Quelle wird verwendet." else "Eigene Update-Adresse gespeichert.")
         }
     }
     available?.let { com.azeyn.player.ui.UpdateDialog(it, onDismiss = { available = null }) }
