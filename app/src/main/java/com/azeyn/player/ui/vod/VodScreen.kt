@@ -415,6 +415,19 @@ private fun MovieDetail(
                     if (sources.size <= 1) {
                         ActionButton("▶  Abspielen", Modifier.focusRequester(playFocus), primary = true) { play(url) }
                     }
+                    if (catalog.isMediaServer) {
+                        // Jellyfin/Emby/Plex: save on the device for offline viewing (first version if several).
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        ActionButton("⬇  Herunterladen") {
+                            val started = com.azeyn.player.data.Downloads.start(
+                                context, item.name, meta?.year, sources.firstOrNull()?.url ?: url, item.posterUrl
+                            )
+                            android.widget.Toast.makeText(
+                                context, if (started) "Download gestartet – unter „Downloads“ im Menü" else "Schon heruntergeladen",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
                     ActionButton("🎬  Trailer") {
                         val trailer = meta?.trailer
                         openFullscreen {
@@ -481,6 +494,24 @@ private fun SeriesDetail(
                 }
                 Spacer(Modifier.height(10.dp))
                 val season = list[seasonIndex.coerceIn(0, list.size - 1)]
+                if (catalog.isMediaServer) {
+                    // Jellyfin/Emby/Plex: the whole season onto the device for offline viewing.
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    ActionButton("⬇  Staffel ${season.number} herunterladen") {
+                        val count = season.episodes.count { e ->
+                            com.azeyn.player.data.Downloads.start(
+                                context, item.name,
+                                String.format(java.util.Locale.ROOT, "S%02dE%02d", e.season, e.number) + " · " + e.title,
+                                e.streamUrl, item.posterUrl
+                            )
+                        }
+                        android.widget.Toast.makeText(
+                            context, if (count > 0) "$count Folge(n) werden heruntergeladen – unter „Downloads“ im Menü" else "Schon heruntergeladen",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
                 val last = SeriesMemory.lastEpisode[item.key]
                 val focusKey = season.episodes.firstOrNull { it.key == last }?.key ?: season.episodes.firstOrNull()?.key
                 season.episodes.forEach { episode ->

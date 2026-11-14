@@ -36,6 +36,7 @@ object AzIcons {
     }
     val Playlist by lazy { icon("playlist", "M14,10H2v2h12v-2zM14,6H2v2h12V6zM2,16h8v-2H2v2zM16,6v8.18C15.69,14.07 15.35,14 15,14c-1.66,0 -3,1.34 -3,3s1.34,3 3,3s3,-1.34 3,-3V8h3V6h-5z") }
     val Play by lazy { icon("play", "M8,5v14l11,-7z") }
+    val Download by lazy { icon("download", "M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z") }
     val Info by lazy {
         icon("info", "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10s10,-4.48 10,-10S17.52,2 12,2zM13,17h-2v-6h2v6zM13,9h-2V7h2v2z")
     }

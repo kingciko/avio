@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
         com.azeyn.player.data.ContentFilter.load(this)
         com.azeyn.player.data.ParentalControl.load(this)
         com.azeyn.player.data.Reminders.load(this)
+        com.azeyn.player.data.Downloads.load(this)
         com.azeyn.player.ui.ImageSetup.install(applicationContext)
         com.azeyn.player.data.AppLog.init(applicationContext)
         com.azeyn.player.data.AppLog.i("App", "Start · Version " + com.azeyn.player.BuildConfig.VERSION_NAME)
@@ -153,7 +154,9 @@ private fun AzeynApp() {
     val railOpen = remember { com.azeyn.player.ui.isTvDevice(context) }
     // Jellyfin appears as its own entry once it is connected in the settings.
     val sections = MainSections + com.azeyn.player.data.MediaServerType.entries
-        .filter { com.azeyn.player.data.MediaServers.configs.containsKey(it) }.map { it.label }
+        .filter { com.azeyn.player.data.MediaServers.configs.containsKey(it) }.map { it.label } +
+        // Downloads appear in the menu once something was downloaded.
+        (if (com.azeyn.player.data.Downloads.items.isNotEmpty()) listOf("Downloads") else emptyList())
     val navFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val wideScreen = LocalConfiguration.current.screenWidthDp >= 800
     androidx.activity.compose.BackHandler(enabled = fullscreen == null) {
@@ -432,6 +435,7 @@ private fun AzeynApp() {
                         onOpenSeries = { seriesState.detail = it; selected = "Serien" },
                         openFullscreen = { fullscreen = it }
                     )
+                    selected == "Downloads" -> com.azeyn.player.ui.DownloadsScreen { fullscreen = it }
                     selected == "Live TV" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version) { LiveTvScreen(repository, liveState) { fullscreen = it } }
                     selected == "Filme" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version) { VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it } }
                     selected == "Serien" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version) { VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it } }
@@ -482,6 +486,7 @@ private fun navIcon(section: String) = when (section) {
     "Filme" -> com.azeyn.player.ui.AzIcons.Movie
     "Serien" -> com.azeyn.player.ui.AzIcons.Series
     "Jellyfin", "Emby", "Plex" -> com.azeyn.player.ui.AzIcons.Playlist
+    "Downloads" -> com.azeyn.player.ui.AzIcons.Download
     else -> com.azeyn.player.ui.AzIcons.Home
 }
 @Composable private fun NavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label:String, active:Boolean, expanded: Boolean, modifier: Modifier = Modifier, onClick:()->Unit) {

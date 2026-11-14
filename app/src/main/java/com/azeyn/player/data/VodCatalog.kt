@@ -74,6 +74,8 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
     // Emby speaks the same API as Jellyfin.
     private val isJellyfin = playlist.kind == "JELLYFIN" || playlist.kind == "EMBY"
     private val isPlex = playlist.kind == "PLEX"
+    /** Jellyfin, Emby or Plex: titles can be downloaded. */
+    val isMediaServer get() = isJellyfin || isPlex
     private val mutex = Mutex()
     private var groups: List<VodGroup> = emptyList()
     private var items: List<VodItem>? = null
