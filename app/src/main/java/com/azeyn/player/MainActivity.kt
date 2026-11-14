@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
         com.azeyn.player.data.UiSizeSetting.load(this)
         com.azeyn.player.data.AccentSetting.load(this)
         com.azeyn.player.ui.BackgroundVideoSetting.load(this)
+        com.azeyn.player.data.JellyfinSettings.load(this)
         com.azeyn.player.ui.ImageSetup.install(applicationContext)
         com.azeyn.player.data.AppLog.init(applicationContext)
         com.azeyn.player.data.AppLog.i("App", "Start · Version " + com.azeyn.player.BuildConfig.VERSION_NAME)
@@ -129,6 +130,9 @@ private fun AzeynApp() {
     var fullscreen by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     val liveState = remember { LiveTvState() }
     val movieState = remember { VodState() }
+    val jellyfinMovies = remember { VodState() }
+    val jellyfinSeries = remember { VodState() }
+    var jellyfinTab by remember { mutableStateOf(VodKind.MOVIES) }
     val seriesState = remember { VodState() }
     val context = LocalContext.current
     val activity = context as? android.app.Activity
@@ -141,6 +145,10 @@ private fun AzeynApp() {
     // themselves), then into the side menu, and from the menu it asks
     // whether to close the app.
     var railFocused by remember { mutableStateOf(false) }
+    // TV: the menu always shows its names; phones and tablets: icons only.
+    val railOpen = remember { com.azeyn.player.ui.isTvDevice(context) }
+    // Jellyfin appears as its own entry once it is connected in the settings.
+    val sections = if (com.azeyn.player.data.JellyfinSettings.config != null) MainSections + "Jellyfin" else MainSections
     val navFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val wideScreen = LocalConfiguration.current.screenWidthDp >= 800
     androidx.activity.compose.BackHandler(enabled = fullscreen == null) {
@@ -219,9 +227,7 @@ private fun AzeynApp() {
             }
             if (wide) {
                 val railShape = androidx.compose.ui.graphics.RectangleShape
-                val railWidth by androidx.compose.animation.core.animateDpAsState(
-                    if (railFocused) 224.dp else 68.dp, label = "rail"
-                )
+                val railWidth = if (railOpen) RAIL_OPEN else RAIL_ICONS
                 Box(
                     // Anthracite menu panel.
                     Modifier.zIndex(1f).width(railWidth).fillMaxHeight()
@@ -244,15 +250,15 @@ private fun AzeynApp() {
                             }
                         }
                 ) {
-                    Brand(compact = !railFocused)
+                    Brand(compact = !railOpen)
                     Spacer(Modifier.height(30.dp))
-                    MainSections.forEach {
-                        NavItem(navIcon(it), it, selected == it && !showAdd, railFocused,
+                    sections.forEach {
+                        NavItem(navIcon(it), it, selected == it && !showAdd, railOpen,
                             if (selected == it) Modifier.focusRequester(navFocus) else Modifier
                         ) { selected = it; showAdd = false; statusMessage = null }
                     }
                     Spacer(Modifier.weight(1f))
-                    NavItem(com.azeyn.player.ui.AzIcons.Settings, "Einstellungen", (selected == "Einstellungen" || selected == "Playlists") && !showAdd, railFocused,
+                    NavItem(com.azeyn.player.ui.AzIcons.Settings, "Settings", (selected == "Einstellungen" || selected == "Playlists") && !showAdd, railOpen,
                         if (selected == "Einstellungen" || selected == "Playlists") Modifier.focusRequester(navFocus) else Modifier
                     ) {
                         selected = "Einstellungen"; showAdd = false; statusMessage = null
@@ -265,7 +271,7 @@ private fun AzeynApp() {
                 )
             }
             Column(
-                Modifier.fillMaxSize().padding(start = if (wide) 76.dp else 0.dp)
+                Modifier.fillMaxSize().padding(start = if (wide) (if (railOpen) RAIL_OPEN else RAIL_ICONS) + 8.dp else 0.dp)
                     // Leaving the page towards the menu only works with Left (or Back).
                     .focusProperties {
                         onExit = {
@@ -275,7 +281,15 @@ private fun AzeynApp() {
                     .focusGroup()
             ) {
                 if (!wide) Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically) { Brand() }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                // Live TV, movies, series and Jellyfin sit on a grey layer (70 % see-through)
+                // over the animated background so text stays easy to read.
+                Box(
+                    Modifier.weight(1f).fillMaxWidth().then(
+                        if (selected in listOf("Live TV", "Filme", "Serien", "Jellyfin") && !showAdd)
+                            Modifier.background(Color(0xFF2A2C30).copy(alpha = 0.30f))
+                        else Modifier
+                    )
+                ) {
                 when {
                     showAdd -> AddPlaylistScreen(
                         initial = editingPlaylist,
@@ -304,6 +318,7 @@ private fun AzeynApp() {
                             onOpenSeries = { seriesState.detail = it; selected = "Serien" },
                             onShowAllMovies = { movieState.groupId = null; movieState.detail = null; selected = "Filme" },
                             onShowAllSeries = { seriesState.groupId = null; seriesState.detail = null; selected = "Serien" },
+                            onOpenSettings = { selected = "Einstellungen" },
                             openFullscreen = { fullscreen = it },
                             state = homeState
                         )
@@ -338,16 +353,22 @@ private fun AzeynApp() {
                     selected == "Live TV" -> key(refreshPlaylists) { LiveTvScreen(repository, liveState) { fullscreen = it } }
                     selected == "Filme" -> key(refreshPlaylists) { VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it } }
                     selected == "Serien" -> key(refreshPlaylists) { VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it } }
+                    selected == "Jellyfin" -> com.azeyn.player.data.JellyfinSettings.config?.let { server ->
+                        JellyfinScreen(repository, server, jellyfinTab, { jellyfinTab = it }, jellyfinMovies, jellyfinSeries) { fullscreen = it }
+                    }
                     else -> PlaceholderScreen(selected)
                 }
                 }
                 statusMessage?.let { Text(it, color=Cyan, modifier=Modifier.padding(horizontal=20.dp, vertical=8.dp)) }
                 if (!wide && !showAdd) {
                     NavigationBar(containerColor=SurfaceAz) {
-                        (MainSections + "Einstellungen").forEach { item ->
+                        (sections + "Einstellungen").forEach { item ->
                             NavigationBarItem(selected==item, { selected = item }, icon={
-                                Text(when(item){"Home"->"⌂";"Live TV"->"◉";"Filme"->"▣";"Serien"->"▤";else->"⚙"})
-                            }, label={Text(if (item == "Einstellungen") "Mehr" else item)})
+                                androidx.compose.material3.Icon(
+                                    if (item == "Einstellungen") com.azeyn.player.ui.AzIcons.Settings else navIcon(item),
+                                    contentDescription = if (item == "Einstellungen") "Settings" else item
+                                )
+                            }, alwaysShowLabel = false)
                         }
                     }
                 }
@@ -359,6 +380,8 @@ private fun AzeynApp() {
 }
 
 private val MainSections = listOf("Home", "Live TV", "Filme", "Serien")
+private val RAIL_OPEN = 188.dp
+private val RAIL_ICONS = 68.dp
 
 @Composable private fun Brand(compact: Boolean = false) {
     Row(Modifier.padding(start = 2.dp).height(44.dp), verticalAlignment=Alignment.CenterVertically) {
@@ -371,6 +394,7 @@ private fun navIcon(section: String) = when (section) {
     "Live TV" -> com.azeyn.player.ui.AzIcons.LiveTv
     "Filme" -> com.azeyn.player.ui.AzIcons.Movie
     "Serien" -> com.azeyn.player.ui.AzIcons.Series
+    "Jellyfin" -> com.azeyn.player.ui.AzIcons.Playlist
     else -> com.azeyn.player.ui.AzIcons.Home
 }
 @Composable private fun NavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label:String, active:Boolean, expanded: Boolean, modifier: Modifier = Modifier, onClick:()->Unit) {
@@ -409,7 +433,7 @@ private fun navIcon(section: String) = when (section) {
         Text(if(initial==null) "Deine Inhalte. Deine Wahl." else "Quelle aktualisieren",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
         var phoneOpen by remember { mutableStateOf(false) }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            listOf("Xtream Codes","M3U URL","Jellyfin").forEach { option ->
+            listOf("Xtream Codes","M3U URL").forEach { option ->
                 com.azeyn.player.ui.TvPill(option, selected = type == option) { type = option; error = null }
             }
             Spacer(Modifier.width(12.dp))
@@ -1095,5 +1119,29 @@ private fun PlaybackHistoryScreen() {
 @Composable private fun PlaceholderScreen(title:String) {
     Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center) {
         Column(horizontalAlignment=Alignment.CenterHorizontally){Text(title,color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold);Text("Dieser Bereich wird als nächstes angebunden.",color=Muted)}
+    }
+}
+
+/** Jellyfin in its own menu entry: movies and series of the server, switched with two tabs. */
+@Composable
+private fun JellyfinScreen(
+    repository: PlaylistRepository,
+    server: PlaylistConfig,
+    tab: VodKind,
+    onTab: (VodKind) -> Unit,
+    movies: VodState,
+    series: VodState,
+    openFullscreen: ((@Composable () -> Unit)?) -> Unit
+) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(start = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            com.azeyn.player.ui.TvPill("Filme", selected = tab == VodKind.MOVIES) { onTab(VodKind.MOVIES) }
+            com.azeyn.player.ui.TvPill("Serien", selected = tab == VodKind.SERIES) { onTab(VodKind.SERIES) }
+        }
+        Box(Modifier.weight(1f)) {
+            key(tab) {
+                VodScreen(repository, tab, if (tab == VodKind.MOVIES) movies else series, fixedSource = server, openFullscreen = openFullscreen)
+            }
+        }
     }
 }

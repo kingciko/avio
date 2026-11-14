@@ -232,8 +232,7 @@ fun LiveTvScreen(
                     } else false
                 }
                 .stopAtBottom()
-                .width(220.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp)
-                .glass(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(6.dp),
+                .width(220.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp).padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             itemsIndexed(allGroups) { _, group ->

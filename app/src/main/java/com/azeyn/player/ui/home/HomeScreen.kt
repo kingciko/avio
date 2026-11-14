@@ -143,6 +143,7 @@ fun HomeScreen(
     onOpenSeries: (VodItem) -> Unit,
     onShowAllMovies: () -> Unit = {},
     onShowAllSeries: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     openFullscreen: ((@Composable () -> Unit)?) -> Unit,
     state: HomeState = remember { HomeState() }
 ) {
@@ -313,6 +314,23 @@ fun HomeScreen(
                         }
                     }
                 ) }
+            }
+            slot++
+        }
+        // Hint: own library with Jellyfin, set up in the settings.
+        if (com.azeyn.player.data.JellyfinSettings.config == null) {
+            item {
+                Box(Modifier.padding(start = 40.dp, end = 40.dp, top = 14.dp).widthIn(max = 620.dp)) {
+                    FocusRow(onClick = onOpenSettings) {
+                        Icon(AzIcons.Playlist, null, tint = Az.Cyan, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Eigene Mediathek mit Jellyfin?", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("In den Settings verbinden – dann erscheint „Jellyfin“ im Menü.", color = Az.Muted, fontSize = 12.sp)
+                        }
+                        Text("›", color = Az.Muted, fontSize = 20.sp)
+                    }
+                }
             }
             slot++
         }

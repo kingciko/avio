@@ -74,8 +74,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
     var message by remember { mutableStateOf<String?>(null) }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 760.dp)
-            .glass(RoundedCornerShape(22.dp)).padding(20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text("Einstellungen", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
@@ -99,6 +98,8 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
                 onDataRefreshed()
             }
         }
+
+        JellyfinSection { message = it }
 
         AccentSection()
 
@@ -532,5 +533,55 @@ private fun ColorSwatch(color: Color, selected: Boolean, label: String?, onClick
             if (selected) Text("✓", color = Color.Black, fontWeight = FontWeight.Bold)
         }
         label?.let { Text(it, color = if (selected) Color.White else Az.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)) }
+    }
+}
+
+/** Connect a Jellyfin server; it then gets its own entry in the menu. */
+@Composable
+private fun JellyfinSection(onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val connected = com.azeyn.player.data.JellyfinSettings.config
+    var server by remember { mutableStateOf(connected?.endpoint.orEmpty()) }
+    var user by remember { mutableStateOf(connected?.username.orEmpty()) }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    Section("Jellyfin")
+    Text(
+        if (connected != null) "Verbunden mit ${connected.endpoint} als ${connected.username} – im Menü unter „Jellyfin“."
+        else "Eigene Mediathek vom Jellyfin-Server: verbinden, dann erscheint „Jellyfin“ im Menü.",
+        color = Az.Muted, fontSize = 13.sp
+    )
+    com.azeyn.player.ui.TvTextField(server, { server = it }, "Server (z. B. http://192.168.1.10:8096)", Modifier.padding(top = 6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        com.azeyn.player.ui.TvTextField(user, { user = it }, "Benutzername", Modifier.weight(1f),
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
+        com.azeyn.player.ui.TvTextField(password, { password = it }, if (connected != null) "Passwort (neu)" else "Passwort",
+            Modifier.weight(1f), password = true, keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+        com.azeyn.player.ui.TvPill(if (busy) "Verbinde …" else "Verbinden", selected = true) {
+            if (busy) return@TvPill
+            if (!server.startsWith("http://") && !server.startsWith("https://")) {
+                onMessage("Die Server-Adresse muss mit http:// oder https:// beginnen."); return@TvPill
+            }
+            busy = true
+            scope.launch {
+                runCatching { com.azeyn.player.data.JellyfinSettings.connect(context, server, user, password) }
+                    .onSuccess { onMessage("Jellyfin verbunden – jetzt im Menü."); password = "" }
+                    .onFailure {
+                        com.azeyn.player.data.AppLog.e("Jellyfin", "Verbinden fehlgeschlagen", it)
+                        onMessage(it.message ?: "Verbindung fehlgeschlagen.")
+                    }
+                busy = false
+            }
+        }
+        if (connected != null) {
+            com.azeyn.player.ui.TvPill("Entfernen") {
+                com.azeyn.player.data.JellyfinSettings.disconnect(context)
+                onMessage("Jellyfin entfernt.")
+            }
+        }
     }
 }

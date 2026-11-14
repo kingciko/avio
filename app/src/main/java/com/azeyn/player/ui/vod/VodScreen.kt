@@ -97,12 +97,15 @@ fun VodScreen(
     repository: PlaylistRepository,
     kind: VodKind,
     state: VodState,
+    /** Fixed source (e.g. the Jellyfin server) instead of the first playlist. */
+    fixedSource: PlaylistConfig? = null,
     openFullscreen: ((@Composable () -> Unit)?) -> Unit
 ) {
     val context = LocalContext.current
-    var playlist by remember { mutableStateOf<PlaylistConfig?>(null) }
-    var playlistsLoaded by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    var playlist by remember(fixedSource) { mutableStateOf(fixedSource) }
+    var playlistsLoaded by remember(fixedSource) { mutableStateOf(fixedSource != null) }
+    LaunchedEffect(fixedSource) {
+        if (fixedSource != null) return@LaunchedEffect
         playlist = runCatching { repository.all().firstOrNull() }.getOrNull()
         playlistsLoaded = true
     }
@@ -206,8 +209,7 @@ fun VodScreen(
                     } else false
                 }
                 .stopAtBottom()
-                .width(250.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp)
-                .glass(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(6.dp),
+                .width(250.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp).padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             items(allGroups) { group ->
