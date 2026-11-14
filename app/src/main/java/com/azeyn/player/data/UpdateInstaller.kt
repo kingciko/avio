@@ -44,6 +44,10 @@ object UpdateInstaller {
     fun check(context: Context, uri: Uri): ApkCheck {
         val file = File(context.cacheDir, "update.apk")
         context.contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
+        return check(context, file)
+    }
+
+    fun check(context: Context, file: File): ApkCheck {
         val pm = context.packageManager
         val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
         val archive = pm.getPackageArchiveInfo(file.path, flags)

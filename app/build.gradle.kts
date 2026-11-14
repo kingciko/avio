@@ -20,6 +20,8 @@ android {
         versionCode = runNumber ?: 1
         versionName = "0.0." + ((runNumber ?: 83) - VERSION_BASE_RUN).coerceAtLeast(1)
         // TheSportsDB key from the CI secret; "3" is the shared, rate-limited test key.
+        // Address of latest.json for in-app updates (empty = built-in default).
+        buildConfigField("String", "UPDATE_URL", "\"" + (System.getenv("AZEYN_UPDATE_URL") ?: "") + "\"")
         // TMDB key or read token for cast photos and actors' titles (empty = not used).
         buildConfigField("String", "TMDB_KEY", "\"" + (System.getenv("TMDB_API_KEY") ?: "") + "\"")
         buildConfigField("String", "SPORTSDB_KEY", "\"" + (System.getenv("SPORTSDB_KEY") ?: "3") + "\"")

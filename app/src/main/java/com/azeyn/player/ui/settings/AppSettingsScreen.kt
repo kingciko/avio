@@ -397,7 +397,45 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
             .onFailure { onMessage(it.message ?: "Datei konnte nicht gelesen werden.") }
     }
 
-    Section("Update installieren")
+    // In-app update from the update address.
+    val scope = rememberCoroutineScope()
+    var available by remember { mutableStateOf<com.azeyn.player.data.UpdateInfo?>(null) }
+    var auto by remember { mutableStateOf(com.azeyn.player.data.UpdateChecker.autoCheck(context)) }
+    var address by remember { mutableStateOf(com.azeyn.player.data.UpdateChecker.url(context)) }
+    var checking by remember { mutableStateOf(false) }
+    Section("Updates")
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ChoiceTile(if (checking) "Prüfe …" else "Jetzt prüfen", "Version " + com.azeyn.player.BuildConfig.VERSION_NAME, modifier = Modifier.width(190.dp)) {
+            if (checking) return@ChoiceTile
+            checking = true
+            scope.launch {
+                val found = com.azeyn.player.data.UpdateChecker.check(context)
+                checking = false
+                if (found != null) available = found else onMessage("AZEYN Player ist aktuell (oder die Update-Adresse ist nicht erreichbar).")
+            }
+        }
+        ChoiceTile("Beim Start", "Automatisch prüfen", selected = auto, modifier = Modifier.width(190.dp)) {
+            auto = true; com.azeyn.player.data.UpdateChecker.setAutoCheck(context, true)
+        }
+        ChoiceTile("Nur manuell", "Nicht beim Start", selected = !auto, modifier = Modifier.width(190.dp)) {
+            auto = false; com.azeyn.player.data.UpdateChecker.setAutoCheck(context, false)
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.padding(top = 8.dp)) {
+        com.azeyn.player.ui.TvTextField(address, { address = it }, "Update-Adresse (latest.json)", Modifier.weight(1f))
+        com.azeyn.player.ui.TvPill("Speichern") {
+            com.azeyn.player.data.UpdateChecker.setUrl(context, address.takeIf { it != com.azeyn.player.data.UpdateChecker.DEFAULT_URL })
+            onMessage("Update-Adresse gespeichert.")
+        }
+        com.azeyn.player.ui.TvPill("Standard") {
+            com.azeyn.player.data.UpdateChecker.setUrl(context, null)
+            address = com.azeyn.player.data.UpdateChecker.url(context)
+        }
+    }
+    available?.let { com.azeyn.player.ui.UpdateDialog(it, onDismiss = { available = null }) }
+
+    Section("Update aus Datei")
     Text(
         "APK-Datei auswählen – die App prüft Version und Signatur und installiert das Update ohne Deinstallieren.",
         color = Az.Muted, fontSize = 13.sp

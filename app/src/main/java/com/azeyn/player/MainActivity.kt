@@ -151,6 +151,17 @@ private fun AzeynApp() {
             else -> confirmExit = true
         }
     }
+    // In-app update: look for a newer version shortly after start.
+    var updateInfo by remember { mutableStateOf<com.azeyn.player.data.UpdateInfo?>(null) }
+    LaunchedEffect(Unit) {
+        if (com.azeyn.player.data.UpdateChecker.autoCheck(context)) {
+            kotlinx.coroutines.delay(2500)
+            updateInfo = com.azeyn.player.data.UpdateChecker.check(context)
+        }
+    }
+    updateInfo?.let { info ->
+        if (fullscreen == null) com.azeyn.player.ui.UpdateDialog(info, onDismiss = { updateInfo = null })
+    }
     LaunchedEffect(statusMessage) {
         if (statusMessage != null) {
             kotlinx.coroutines.delay(3500)
