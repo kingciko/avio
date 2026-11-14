@@ -101,8 +101,8 @@ dependencies {
     if (ffmpegAar.exists()) implementation(files(ffmpegAar))
     implementation("androidx.media3:media3-session:1.11.1")
     implementation("com.squareup.okhttp3:okhttp:5.1.0")
-    // YouTube trailers (NewPipeExtractor, GPLv3).
-    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
+    // Trailers with the official YouTube player (IFrame API, Apache 2.0).
+    implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:13.1.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     // Image loading with a disk cache for logos and covers.
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
