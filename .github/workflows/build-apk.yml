@@ -35,13 +35,18 @@ jobs:
         env:
           SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
         run: |
-          if [ -n "$SIGNING_KEYSTORE_B64" ]; then
-            mkdir -p "$HOME/.android"
-            echo "$SIGNING_KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
-            echo "Using the fixed signing key."
-          else
-            echo "::warning::SIGNING_KEYSTORE_B64 is not set. This APK cannot update an installed app."
+          if [ -z "$SIGNING_KEYSTORE_B64" ]; then
+            echo "::error::SIGNING_KEYSTORE_B64 is not set – updates would not install over the old app."
+            exit 1
           fi
+          KS="$RUNNER_TEMP/azeyn.keystore"
+          echo "$SIGNING_KEYSTORE_B64" | base64 -d > "$KS"
+          # Stop here if the secret is not a readable keystore with the expected key.
+          keytool -list -keystore "$KS" -storepass android -alias androiddebugkey | grep -i "SHA-256\|SHA256" || {
+            echo "::error::The keystore in SIGNING_KEYSTORE_B64 cannot be read with alias androiddebugkey / password android."
+            exit 1
+          }
+          echo "AZEYN_KEYSTORE=$KS" >> "$GITHUB_ENV"
 
       - name: Build release APK
         env:

@@ -23,6 +23,20 @@ android {
         buildConfigField("String", "SPORTSDB_KEY", "\"" + (System.getenv("SPORTSDB_KEY") ?: "3") + "\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // The fixed key from CI (secret SIGNING_KEYSTORE_B64, written to the path in
+    // AZEYN_KEYSTORE). Every APK must carry the same key, otherwise Android
+    // refuses to install it over the previous one.
+    val ciKeystore = System.getenv("AZEYN_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        create("azeyn") {
+            if (ciKeystore != null) {
+                storeFile = ciKeystore
+                storePassword = System.getenv("AZEYN_KEYSTORE_PASSWORD") ?: "android"
+                keyAlias = System.getenv("AZEYN_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword = System.getenv("AZEYN_KEY_PASSWORD") ?: "android"
+            }
+        }
+    }
     buildTypes {
         // The TV gets the optimised build: no debug overhead, R8-shrunk code and
         // the libraries' baseline profiles, which makes Compose much smoother.
@@ -31,7 +45,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (ciKeystore != null) signingConfigs.getByName("azeyn") else signingConfigs.getByName("debug")
         }
     }
     buildFeatures {
