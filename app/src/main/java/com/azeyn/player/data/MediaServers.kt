@@ -48,7 +48,6 @@ object MediaServers {
         MediaServerType.entries.forEach { type ->
             val p = prefs(context, type)
             val server = p.getString("server", null) ?: return@forEach
-            if (configs.isNotEmpty()) return@forEach // only one media library at a time
             val secret = p.getString("password", null)?.let { runCatching { SecretStore().decrypt(it) }.getOrNull() }
             configs[type] = PlaylistConfig(type.id, type.label, type.kind, server, p.getString("user", null), secret)
         }
@@ -102,9 +101,6 @@ object MediaServers {
     }
 
     private fun save(context: Context, config: PlaylistConfig) {
-        // Only one media library at a time: connecting one removes any other.
-        MediaServerType.entries.filter { it.id != config.id && configs.containsKey(it) }
-            .forEach { disconnect(context, it) }
         val type = MediaServerType.entries.first { it.kind == config.kind }
         prefs(context, type).edit()
             .putString("server", config.endpoint)
