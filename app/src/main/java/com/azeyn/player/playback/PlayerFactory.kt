@@ -37,6 +37,24 @@ object PlaybackSettings {
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object PlayerFactory {
+    /**
+     * Some TVs cannot output multichannel (5.1) sound while tunneling is on and
+     * refuse the audio track ("Cannot create AudioTrack"). Then tunneling is
+     * switched off for good on this device and the title is started again.
+     * Returns true when the error was handled this way.
+     */
+    fun recoverFromAudioError(context: Context, player: ExoPlayer, error: androidx.media3.common.PlaybackException): Boolean {
+        if (error.errorCode != androidx.media3.common.PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED) return false
+        val selector = player.trackSelector as? DefaultTrackSelector ?: return false
+        if (!selector.parameters.tunnelingEnabled) return false
+        AppLog.w("Player", "Tonausgabe mit Tunneling nicht möglich – Tunneling wird auf diesem Gerät abgeschaltet")
+        PlaybackSettings.setTunneling(context.applicationContext, false)
+        selector.parameters = selector.buildUponParameters().setTunnelingEnabled(false).build()
+        player.prepare()
+        player.playWhenReady = true
+        return true
+    }
+
     fun create(context: Context, live: Boolean): ExoPlayer {
         val app = context.applicationContext
         val tunneling = PlaybackSettings.tunneling(app)

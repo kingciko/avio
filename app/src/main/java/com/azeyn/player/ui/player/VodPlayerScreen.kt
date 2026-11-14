@@ -363,6 +363,7 @@ fun VodPlayerScreen(
 
             override fun onPlayerError(error: PlaybackException) {
                 com.azeyn.player.data.AppLog.e("VodPlayer", "${error.errorCodeName} · $currentUrl", error)
+                if (com.azeyn.player.playback.PlayerFactory.recoverFromAudioError(context, player, error)) return
                 errorText = "Dieser Titel lässt sich gerade nicht abspielen."
             }
         }

@@ -264,6 +264,7 @@ fun LivePlayerScreen(
 
             override fun onPlayerError(error: PlaybackException) {
                 com.azeyn.player.data.AppLog.e("LivePlayer", "${error.errorCodeName} · ${channels.getOrNull(index)?.name} · ${channels.getOrNull(index)?.streamUrl} · Versuch ${retries + 1}", error)
+                if (com.azeyn.player.playback.PlayerFactory.recoverFromAudioError(context, player, error)) return
                 if (retries < 3) {
                     retries++
                     retryTick++
