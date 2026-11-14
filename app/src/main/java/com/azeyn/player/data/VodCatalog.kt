@@ -67,6 +67,7 @@ data class VodSeason(val number: Int, val episodes: List<VodEpisode>)
 class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKind) {
     private val appContext = context.applicationContext
     private val isXtream = playlist.kind == "XTREAM"
+    private val isJellyfin = playlist.kind == "JELLYFIN"
     private val mutex = Mutex()
     private var groups: List<VodGroup> = emptyList()
     private var items: List<VodItem>? = null
@@ -124,7 +125,11 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
             if (items != null) return@withLock
             val started = System.currentTimeMillis()
             try {
-                if (isXtream) loadXtream() else loadM3u()
+                when {
+                    isJellyfin -> loadJellyfin()
+                    isXtream -> loadXtream()
+                    else -> loadM3u()
+                }
                 AppLog.i(kind.name, "${groups.size} Gruppen, ${items?.size ?: 0} Titel in ${System.currentTimeMillis() - started} ms")
             } catch (e: Exception) {
                 AppLog.e(kind.name, "Laden fehlgeschlagen nach ${System.currentTimeMillis() - started} ms", e)
@@ -304,6 +309,78 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
         setData(names.map { VodGroup(it, it) }, loaded)
     }
 
+    // ---- Jellyfin ----
+
+    private suspend fun loadJellyfin() {
+        val jf = JellyfinClient(playlist)
+        val token = jf.session().token
+        val list = jf.items(if (kind == VodKind.MOVIES) "Movie" else "Series")
+        val loaded = withContext(Dispatchers.Default) {
+            (0 until list.length()).mapNotNull { i ->
+                val o = list.optJSONObject(i) ?: return@mapNotNull null
+                val id = o.optString("Id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val genre = o.optJSONArray("Genres")?.optString(0)?.takeIf { it.isNotBlank() } ?: "Sonstige"
+                val hasPoster = o.optJSONObject("ImageTags")?.has("Primary") == true
+                VodItem(
+                    key = "jf:$id",
+                    name = o.optString("Name"),
+                    posterUrl = if (hasPoster) jf.image(id) else null,
+                    groupId = genre,
+                    added = runCatching { java.time.Instant.parse(o.optString("DateCreated")).epochSecond }.getOrDefault(0L),
+                    rating = o.optDouble("CommunityRating").takeIf { !it.isNaN() && it > 0 }?.let { "%.1f".format(java.util.Locale.ROOT, it) },
+                    xtreamId = null,
+                    extension = null,
+                    streamUrl = if (kind == VodKind.MOVIES) jf.stream(id, token) else null
+                )
+            }
+        }
+        val groupNames = loaded.mapNotNull { it.groupId }.distinct().sorted()
+        setData(groupNames.map { VodGroup(it, it) }, loaded)
+    }
+
+    private fun jellyfinMeta(jf: JellyfinClient, o: JSONObject): VodMeta {
+        val id = o.optString("Id")
+        val people = o.optJSONArray("People") ?: JSONArray()
+        fun names(type: String) = (0 until people.length()).mapNotNull { people.optJSONObject(it) }
+            .filter { it.optString("Type") == type }.map { it.optString("Name") }.filter { it.isNotBlank() }
+        val minutes = (o.optLong("RunTimeTicks") / 600_000_000L).toInt()
+        return VodMeta(
+            plot = o.optString("Overview").takeIf { it.isNotBlank() },
+            genre = o.optJSONArray("Genres")?.let { g -> (0 until g.length()).map { g.optString(it) }.joinToString(", ") }?.takeIf { it.isNotBlank() },
+            cast = names("Actor").take(15).joinToString(", ").takeIf { it.isNotBlank() },
+            director = names("Director").joinToString(", ").takeIf { it.isNotBlank() },
+            year = o.optInt("ProductionYear").takeIf { it > 0 }?.toString(),
+            duration = if (minutes > 0) (if (minutes >= 60) "${minutes / 60} Std ${minutes % 60} Min" else "$minutes Min") else null,
+            rating = o.optDouble("CommunityRating").takeIf { !it.isNaN() && it > 0 }?.let { "%.1f".format(java.util.Locale.ROOT, it) },
+            backdropUrl = if ((o.optJSONArray("BackdropImageTags")?.length() ?: 0) > 0) jf.image(id, "Backdrop/0", 1080) else null,
+            trailer = o.optJSONArray("RemoteTrailers")?.optJSONObject(0)?.optString("Url")?.takeIf { it.isNotBlank() },
+            tmdbId = o.optJSONObject("ProviderIds")?.optString("Tmdb")?.takeIf { it.isNotBlank() }
+        )
+    }
+
+    private suspend fun jellyfinMovie(item: VodItem): Pair<VodMeta, String> {
+        val jf = JellyfinClient(playlist)
+        val id = item.key.removePrefix("jf:")
+        val meta = runCatching { jellyfinMeta(jf, jf.item(id)) }.getOrDefault(VodMeta())
+        return meta to (item.streamUrl ?: jf.stream(id, jf.session().token))
+    }
+
+    private suspend fun jellyfinSeries(item: VodItem): Pair<VodMeta, List<VodSeason>> {
+        val jf = JellyfinClient(playlist)
+        val id = item.key.removePrefix("jf:")
+        val token = jf.session().token
+        val meta = runCatching { jellyfinMeta(jf, jf.item(id)) }.getOrDefault(VodMeta())
+        val list = jf.episodes(id)
+        val episodes = (0 until list.length()).mapNotNull { i ->
+            val e = list.optJSONObject(i) ?: return@mapNotNull null
+            val epId = e.optString("Id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val number = e.optInt("IndexNumber", i + 1)
+            VodEpisode(e.optString("Name", "Folge $number"), e.optInt("ParentIndexNumber", 1), number, jf.stream(epId, token), epId)
+        }
+        val seasons = episodes.groupBy { it.season }.toSortedMap().map { (n, eps) -> VodSeason(n, eps.sortedBy { it.number }) }
+        return meta to seasons
+    }
+
     // ---- details ----
 
     /** Movie details and the playable stream URL. */
@@ -313,6 +390,7 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
     }
 
     private suspend fun loadMovieDetails(item: VodItem): Pair<VodMeta, String> {
+        if (isJellyfin) return jellyfinMovie(item)
         val direct = item.streamUrl
         if (direct != null) return VodMeta() to direct
         val id = item.xtreamId ?: throw IllegalStateException("Film ohne ID.")
@@ -337,6 +415,7 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
     }
 
     private suspend fun loadSeriesDetails(item: VodItem): Pair<VodMeta, List<VodSeason>> {
+        if (isJellyfin) return jellyfinSeries(item)
         if (item.m3uEpisodes.isNotEmpty()) {
             val episodes = item.m3uEpisodes.mapIndexed { i, e ->
                 val (season, number) = episodeNumbers(e.title) ?: (1 to i + 1)

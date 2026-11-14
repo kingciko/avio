@@ -91,6 +91,11 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     private suspend fun ensureLoaded() {
         mutex.withLock {
             if (channels != null) return@withLock
+            // Jellyfin playlists bring movies and series only.
+            if (playlist.kind == "JELLYFIN") {
+                setData(emptyList(), emptyList())
+                return@withLock
+            }
             val started = System.currentTimeMillis()
             try {
                 if (isXtream) loadXtream() else loadM3u()

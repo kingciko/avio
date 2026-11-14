@@ -62,6 +62,7 @@ class PlaylistRepository(
         val normalized = config.copy(id = id, name = config.name.trim())
         cached = null
         Catalogs.clear()
+        JellyfinClient.forget(config.id)
         context.playlistStore.edit { preferences ->
             val current = JSONArray(preferences[key] ?: "[]")
             val next = JSONArray()
@@ -98,13 +99,13 @@ class PlaylistRepository(
             .put("kind", item.kind)
             .put("endpoint", if (item.kind == KIND_M3U) secrets.encrypt(item.endpoint) else item.endpoint)
         item.username?.takeIf(String::isNotBlank)?.let { json.put("username", it) }
-        if (item.kind == KIND_XTREAM) item.secret?.let { json.put("secret", secrets.encrypt(it)) }
+        if (item.kind == KIND_XTREAM || item.kind == KIND_JELLYFIN) item.secret?.let { json.put("secret", secrets.encrypt(it)) }
         item.epgUrl?.takeIf(String::isNotBlank)?.let { json.put("epgUrl", secrets.encrypt(it)) }
         return json
     }
     private fun validate(config: PlaylistConfig) {
         require(config.name.isNotBlank()) { "Playlist-Name darf nicht leer sein." }
-        require(config.kind == KIND_M3U || config.kind == KIND_XTREAM) {
+        require(config.kind == KIND_M3U || config.kind == KIND_XTREAM || config.kind == KIND_JELLYFIN) {
             "Nicht unterstützter Playlist-Typ."
         }
         val parsed = runCatching { config.endpoint.trim().toHttpUrl() }.getOrNull()
@@ -133,5 +134,6 @@ class PlaylistRepository(
         @Volatile private var cached: List<PlaylistConfig>? = null
         private const val KIND_M3U = "M3U"
         private const val KIND_XTREAM = "XTREAM"
+        private const val KIND_JELLYFIN = "JELLYFIN"
     }
 }

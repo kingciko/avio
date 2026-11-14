@@ -398,7 +398,7 @@ private fun navIcon(section: String) = when (section) {
     }
 }
 @Composable private fun AddPlaylistScreen(initial: PlaylistConfig? = null, onBack:()->Unit,onSave:(PlaylistConfig)->Unit) {
-    var type by remember(initial?.id){mutableStateOf(if(initial?.kind=="M3U") "M3U URL" else "Xtream Codes")}
+    var type by remember(initial?.id){mutableStateOf(when (initial?.kind) { "M3U" -> "M3U URL"; "JELLYFIN" -> "Jellyfin"; else -> "Xtream Codes" })}
     var name by remember(initial?.id){mutableStateOf(initial?.name.orEmpty())}; var server by remember(initial?.id){mutableStateOf(initial?.endpoint.orEmpty())}
     var user by remember(initial?.id){mutableStateOf(initial?.username.orEmpty())}; var password by remember(initial?.id){mutableStateOf(initial?.secret.orEmpty())}; var m3u by remember(initial?.id){mutableStateOf(initial?.endpoint.orEmpty())}; var epgUrl by remember(initial?.id){mutableStateOf(initial?.epgUrl.orEmpty())}
     var error by remember{mutableStateOf<String?>(null)}
@@ -409,7 +409,7 @@ private fun navIcon(section: String) = when (section) {
         Text(if(initial==null) "Deine Inhalte. Deine Wahl." else "Quelle aktualisieren",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
         var phoneOpen by remember { mutableStateOf(false) }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            listOf("Xtream Codes","M3U URL").forEach { option ->
+            listOf("Xtream Codes","M3U URL","Jellyfin").forEach { option ->
                 com.azeyn.player.ui.TvPill(option, selected = type == option) { type = option; error = null }
             }
             Spacer(Modifier.width(12.dp))
@@ -435,8 +435,9 @@ private fun navIcon(section: String) = when (section) {
         LaunchedEffect(Unit) { com.azeyn.player.ui.focusSoon(firstField) }
         com.azeyn.player.ui.TvTextField(name, { name = it }, "Playlist-Name (optional)", Modifier.focusRequester(firstField),
             keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
-        if(type=="Xtream Codes") {
-            com.azeyn.player.ui.TvTextField(server, { server = it }, "Server-URL (http://…)")
+        if(type!="M3U URL") {
+            com.azeyn.player.ui.TvTextField(server, { server = it },
+                if (type == "Jellyfin") "Jellyfin-Server (z. B. http://192.168.1.10:8096)" else "Server-URL (http://…)")
             com.azeyn.player.ui.TvTextField(user, { user = it }, "Benutzername", keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 com.azeyn.player.ui.TvTextField(password, { password = it }, "Passwort", Modifier.weight(1f), password = !showPassword,
@@ -445,17 +446,29 @@ private fun navIcon(section: String) = when (section) {
                 com.azeyn.player.ui.TvPill(if (showPassword) "Verbergen" else "Anzeigen") { showPassword = !showPassword }
             }
         } else com.azeyn.player.ui.TvTextField(m3u, { m3u = it }, "M3U-Playlist-URL")
-        com.azeyn.player.ui.TvTextField(epgUrl, { epgUrl = it }, "EPG-URL (optional, XMLTV)")
+        if (type != "Jellyfin") com.azeyn.player.ui.TvTextField(epgUrl, { epgUrl = it }, "EPG-URL (optional, XMLTV)")
         Text("AZEYN liefert keine Sender oder Streams. Zugangsdaten und EPG-Adresse werden lokal geschützt gespeichert.",color=Muted,fontSize=12.sp)
         error?.let { Text(it,color=Color(0xFFFF7777)) }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
             com.azeyn.player.ui.TvPill("Zurück", onClick = onBack)
             com.azeyn.player.ui.TvPill("Speichern", selected = true, onClick = {
-                val endpoint=if(type=="Xtream Codes") server.trim().trimEnd('/') else m3u.trim()
+                val endpoint=if(type!="M3U URL") server.trim().trimEnd('/') else m3u.trim()
                 when {
                     endpoint.isBlank() -> error="Bitte eine Server- oder M3U-URL eingeben."
                     !endpoint.startsWith("https://",true) && !endpoint.startsWith("http://",true) -> error="Die URL muss mit http:// oder https:// beginnen."
                     type=="Xtream Codes" && (user.isBlank() || password.isBlank()) -> error="Benutzername und Passwort fehlen."
+                    type=="Jellyfin" && user.isBlank() -> error="Jellyfin-Benutzername fehlt."
+                    type=="Jellyfin" -> {
+                        error=null
+                        onSave(PlaylistConfig(
+                            id = initial?.id.orEmpty(),
+                            name = name.ifBlank { "Jellyfin" },
+                            kind = "JELLYFIN",
+                            endpoint = endpoint,
+                            username = user.trim(),
+                            secret = password
+                        ))
+                    }
                     else -> {
                         error=null
                         val m3uAsXtream = if (type == "M3U URL") {
@@ -513,7 +526,7 @@ private fun navIcon(section: String) = when (section) {
                 var focused by remember { mutableStateOf(false) }; Row(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz,RoundedCornerShape(14.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(14.dp)).onFocusChanged{focused=it.isFocused}.focusable().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text(item.name,color=Color.White,fontWeight=FontWeight.Bold)
-                        Text(if(item.kind=="XTREAM") "Xtream Codes" else "M3U-URL",color=Muted,fontSize=12.sp)
+                        Text(when(item.kind){"XTREAM"->"Xtream Codes";"JELLYFIN"->"Jellyfin";else->"M3U-URL"},color=Muted,fontSize=12.sp)
                     }
                     TextButton(onClick={onEdit(item)}) { Text("Bearbeiten",color=Cyan) }
                     TextButton(onClick={onDelete(item.id)}) { Text("Löschen",color=Color(0xFFFF8585)) }
