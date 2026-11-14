@@ -232,7 +232,10 @@ fun VodScreen(
                 }
             }
         }
-        Column(Modifier.weight(1f).fillMaxHeight().padding(8.dp)) {
+        // Back from the titles (or search) steps to the groups; from there the menu takes over.
+        var gridFocused by remember { mutableStateOf(false) }
+        BackHandler(enabled = gridFocused) { focusSelectedGroup() }
+        Column(Modifier.weight(1f).fillMaxHeight().padding(8.dp).onFocusChanged { gridFocused = it.hasFocus }) {
             SectionSearchField(
                 query = state.query,
                 onQueryChange = { state.query = it },

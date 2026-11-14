@@ -100,10 +100,20 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         }
 
         Section("Mediaserver")
-        Text("Eigene Mediathek: jeder verbundene Server bekommt einen eigenen Eintrag im Menü.", color = Az.Muted, fontSize = 13.sp)
-        ServerLoginSection(com.azeyn.player.data.MediaServerType.JELLYFIN) { message = it }
-        ServerLoginSection(com.azeyn.player.data.MediaServerType.EMBY) { message = it }
-        PlexSection { message = it }
+        // Only one media library: once one is connected, the others are hidden until it is removed.
+        val connectedServer = com.azeyn.player.data.MediaServerType.entries
+            .firstOrNull { com.azeyn.player.data.MediaServers.configs.containsKey(it) }
+        Text(
+            if (connectedServer == null) "Eine eigene Mediathek verbinden – Jellyfin, Emby oder Plex. Es ist nur ein Server möglich; er bekommt einen eigenen Eintrag im Menü."
+            else "Verbunden: ${connectedServer.label}. Es ist nur ein Mediaserver möglich – für einen anderen zuerst diesen entfernen.",
+            color = Az.Muted, fontSize = 13.sp
+        )
+        if (connectedServer == null || connectedServer == com.azeyn.player.data.MediaServerType.JELLYFIN)
+            ServerLoginSection(com.azeyn.player.data.MediaServerType.JELLYFIN) { message = it }
+        if (connectedServer == null || connectedServer == com.azeyn.player.data.MediaServerType.EMBY)
+            ServerLoginSection(com.azeyn.player.data.MediaServerType.EMBY) { message = it }
+        if (connectedServer == null || connectedServer == com.azeyn.player.data.MediaServerType.PLEX)
+            PlexSection { message = it }
 
         AccentSection()
 

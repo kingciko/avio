@@ -34,6 +34,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -253,7 +254,11 @@ fun LiveTvScreen(
                 }
             }
         }
-        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp, vertical = 8.dp)) {
+        // Back from the channel list (or search) steps to the groups; from there the menu takes over.
+        var channelsFocused by remember { mutableStateOf(false) }
+        androidx.activity.compose.BackHandler(enabled = channelsFocused) { focusSelectedGroup() }
+        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp, vertical = 8.dp)
+            .onFocusChanged { channelsFocused = it.hasFocus }) {
             SectionSearchField(
                 query = state.query,
                 onQueryChange = { state.query = it },
