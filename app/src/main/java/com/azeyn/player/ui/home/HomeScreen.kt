@@ -312,7 +312,7 @@ fun HomeScreen(
                     onDetails = { onOpenMovie(it.item) },
                     onTrailer = { hero ->
                         openFullscreen {
-                            com.azeyn.player.ui.player.TrailerPlayerScreen(hero.item.name, hero.meta?.trailer) { openFullscreen(null) }
+                            com.azeyn.player.ui.player.TrailerPlayerScreen(hero.item.name, hero.meta?.trailer, hero.meta?.tmdbId, hero.meta?.year) { openFullscreen(null) }
                         }
                     }
                 ) }

@@ -49,15 +49,50 @@ object TrailerRepository {
         if (initialized) return
         synchronized(this) {
             if (initialized) return
-            NewPipe.init(OkHttpDownloader, Localization("de", "DE"), ContentCountry("DE"))
+            NewPipe.init(OkHttpDownloader, Localization(AppLanguage.code(), AppLanguage.country()), ContentCountry(AppLanguage.country()))
             initialized = true
         }
     }
 
-    suspend fun find(title: String, trailerRef: String?): Trailer = withContext(Dispatchers.IO) {
+    /**
+     * Tries candidates in order until one plays: official TMDB trailers (app
+     * language first, then English), the provider's trailer, then YouTube
+     * search in the app language and in English. Private, removed or blocked
+     * videos are skipped.
+     */
+    suspend fun find(
+        title: String,
+        trailerRef: String?,
+        tmdbId: String? = null,
+        year: String? = null,
+        series: Boolean = false
+    ): Trailer = withContext(Dispatchers.IO) {
         init()
-        val url = watchUrl(trailerRef) ?: search("$title Trailer Deutsch") ?: search("$title Trailer")
-            ?: throw IllegalStateException("Kein Trailer gefunden.")
+        val clean = LibraryTitles.clean(title).ifBlank { title }
+        val tried = HashSet<String>()
+        var lastError: Throwable? = null
+        val official = runCatching { TmdbClient.trailerKeys(tmdbId, title, year, series) }.getOrDefault(emptyList())
+        // Searches only run when the earlier candidates did not play.
+        val candidates = sequence {
+            yieldAll(official.take(4).map { "https://www.youtube.com/watch?v=$it" })
+            watchUrl(trailerRef)?.let { yield(it) }
+            yieldAll(search("$clean ${year?.take(4).orEmpty()} ${AppLanguage.trailerQuery()}".replace(Regex("\\s+"), " ")).take(3))
+            if (AppLanguage.code() != "en") yieldAll(search("$clean ${year?.take(4).orEmpty()} official trailer".replace(Regex("\\s+"), " ")).take(3))
+        }
+        for (url in candidates) {
+            if (!tried.add(url)) continue
+            if (tried.size > 8) break
+            try {
+                return@withContext resolve(url)
+            } catch (e: Exception) {
+                lastError = e
+                AppLog.w("Trailer", "Überspringe $url: ${e.javaClass.simpleName} ${e.message.orEmpty().take(80)}")
+            }
+        }
+        throw IllegalStateException(if (tried.isEmpty()) "Kein Trailer gefunden." else "Kein abspielbarer Trailer gefunden.", lastError)
+    }
+
+    private fun resolve(url: String): Trailer {
         val info = StreamInfo.getInfo(ServiceList.YouTube, url)
         val sources = ArrayList<TrailerSource>()
 
@@ -78,7 +113,8 @@ object TrailerRepository {
             ?.let { sources += TrailerSource.Progressive(it.content, headersFor(it.content)) }
 
         if (sources.isEmpty()) throw IllegalStateException("Trailer lässt sich nicht abspielen.")
-        Trailer(info.name, url, sources)
+        AppLog.i("Trailer", "Gefunden: ${info.name}")
+        return Trailer(info.name, url, sources)
     }
 
     /** Accepts a bare video id or any YouTube link. */
@@ -91,18 +127,21 @@ object TrailerRepository {
         return null
     }
 
-    private fun search(query: String): String? = runCatching {
+    private fun search(query: String): List<String> = runCatching {
         val extractor = ServiceList.YouTube.getSearchExtractor(query)
         extractor.fetchPage()
-        extractor.initialPage.items.filterIsInstance<StreamInfoItem>().firstOrNull()?.url
-    }.getOrNull()
+        extractor.initialPage.items.filterIsInstance<StreamInfoItem>()
+            // Skip live streams and very long videos (full movies, compilations).
+            .filter { it.duration in 1..600 }
+            .map { it.url }
+    }.getOrDefault(emptyList())
 
     private fun headersFor(url: String): Map<String, String> = when {
         YoutubeParsingHelper.isVisionOsStreamingUrl(url) ->
-            mapOf("User-Agent" to YoutubeParsingHelper.getVisionOsUserAgent(Localization("de", "DE")))
+            mapOf("User-Agent" to YoutubeParsingHelper.getVisionOsUserAgent(Localization(AppLanguage.code(), AppLanguage.country())))
         YoutubeParsingHelper.isWebStreamingUrl(url) ->
             mapOf("User-Agent" to DESKTOP_UA, "Origin" to "https://www.youtube.com", "Referer" to "https://www.youtube.com/")
-        else -> mapOf("User-Agent" to YoutubeParsingHelper.getVisionOsUserAgent(Localization("de", "DE")))
+        else -> mapOf("User-Agent" to YoutubeParsingHelper.getVisionOsUserAgent(Localization(AppLanguage.code(), AppLanguage.country())))
     }
 
     private object OkHttpDownloader : Downloader() {

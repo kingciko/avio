@@ -69,7 +69,14 @@ import kotlinx.coroutines.delay
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-fun TrailerPlayerScreen(title: String, trailerRef: String?, onClose: () -> Unit) {
+fun TrailerPlayerScreen(
+    title: String,
+    trailerRef: String?,
+    tmdbId: String? = null,
+    year: String? = null,
+    series: Boolean = false,
+    onClose: () -> Unit
+) {
     val context = LocalContext.current
     val player = remember { ExoPlayer.Builder(context.applicationContext).build() }
     var trailer by remember { mutableStateOf<Trailer?>(null) }
@@ -119,7 +126,7 @@ fun TrailerPlayerScreen(title: String, trailerRef: String?, onClose: () -> Unit)
     }
 
     LaunchedEffect(Unit) {
-        runCatching { TrailerRepository.find(title, trailerRef) }
+        runCatching { TrailerRepository.find(title, trailerRef, tmdbId, year, series) }
             .onSuccess { trailer = it }
             .onFailure {
                 com.azeyn.player.data.AppLog.w("Trailer", "Nicht gefunden: $title", it)

@@ -63,6 +63,31 @@ object TmdbClient {
         return ActorTitles(movies, series)
     }
 
+    /**
+     * YouTube keys of trailers, best first: in the app/system language, then
+     * English, then others; trailers before teasers, official ones first.
+     */
+    suspend fun trailerKeys(tmdbId: String?, title: String, year: String?, series: Boolean): List<String> {
+        val id = tmdbId?.takeIf { it.isNotBlank() } ?: findId(title, year, series) ?: return emptyList()
+        val lang = AppLanguage.code()
+        val root = get(
+            (if (series) "tv/" else "movie/") + id + "/videos",
+            "language" to AppLanguage.tag(),
+            "include_video_language" to listOf(lang, "en", "null").distinct().joinToString(",")
+        ) ?: return emptyList()
+        val results = root.optJSONArray("results") ?: return emptyList()
+        return (0 until results.length()).mapNotNull { results.optJSONObject(it) }
+            .filter { it.optString("site").equals("YouTube", true) && it.optString("key").isNotBlank() }
+            .sortedWith(compareBy(
+                { when (it.optString("iso_639_1")) { lang -> 0; "en" -> 1; else -> 2 } },
+                { when (it.optString("type")) { "Trailer" -> 0; "Teaser" -> 1; else -> 2 } },
+                { if (it.optBoolean("official")) 0 else 1 },
+                { -it.optInt("size") }
+            ))
+            .map { it.optString("key") }
+            .distinct()
+    }
+
     private suspend fun findId(title: String, year: String?, series: Boolean): String? {
         val clean = LibraryTitles.clean(title)
         if (clean.isBlank()) return null
@@ -81,8 +106,8 @@ object TmdbClient {
             runCatching {
                 val url = HttpUrl.Builder().scheme("https").host("api.themoviedb.org")
                     .addPathSegments("3/$path")
-                    .addQueryParameter("language", "de-DE")
                     .apply {
+                        if (params.none { it.first == "language" }) addQueryParameter("language", AppLanguage.tag())
                         params.forEach { (k, v) -> if (v != null) addQueryParameter(k, v) }
                         if (key.length <= 40) addQueryParameter("api_key", key)
                     }

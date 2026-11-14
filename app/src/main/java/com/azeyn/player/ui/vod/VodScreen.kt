@@ -376,7 +376,7 @@ private fun MovieDetail(
                     ActionButton("🎬  Trailer") {
                         val trailer = meta?.trailer
                         openFullscreen {
-                            com.azeyn.player.ui.player.TrailerPlayerScreen(item.name, trailer) { openFullscreen(null) }
+                            com.azeyn.player.ui.player.TrailerPlayerScreen(item.name, trailer, meta?.tmdbId, meta?.year, series = false) { openFullscreen(null) }
                         }
                     }
                 }
@@ -422,7 +422,7 @@ private fun SeriesDetail(
         ActionButton("🎬  Trailer", Modifier.focusRequester(trailerFocus)) {
             val trailer = meta?.trailer
             openFullscreen {
-                com.azeyn.player.ui.player.TrailerPlayerScreen(item.name, trailer) { openFullscreen(null) }
+                com.azeyn.player.ui.player.TrailerPlayerScreen(item.name, trailer, meta?.tmdbId, meta?.year, series = true) { openFullscreen(null) }
             }
         }
         Spacer(Modifier.height(10.dp))
