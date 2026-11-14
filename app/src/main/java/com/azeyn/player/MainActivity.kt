@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
         )
         com.azeyn.player.data.UiSizeSetting.load(this)
         com.azeyn.player.data.AccentSetting.load(this)
+        com.azeyn.player.ui.BackgroundVideoSetting.load(this)
         com.azeyn.player.ui.ImageSetup.install(applicationContext)
         com.azeyn.player.data.AppLog.init(applicationContext)
         com.azeyn.player.data.AppLog.i("App", "Start · Version " + com.azeyn.player.BuildConfig.VERSION_NAME)
@@ -212,6 +213,10 @@ private fun AzeynApp() {
         val screenW = maxWidth
         val screenH = maxHeight
         Box(Modifier.fillMaxSize().background(com.azeyn.player.ui.Az.Bg)) {
+            // Animated wave loop behind the pages (paused while a channel plays in the preview).
+            if (com.azeyn.player.ui.BackgroundVideoSetting.enabled && liveState.player == null) {
+                com.azeyn.player.ui.BackgroundVideo(Modifier.fillMaxSize())
+            }
             if (wide) {
                 val railShape = androidx.compose.ui.graphics.RectangleShape
                 val railWidth by androidx.compose.animation.core.animateDpAsState(
@@ -357,17 +362,8 @@ private val MainSections = listOf("Home", "Live TV", "Filme", "Serien")
 
 @Composable private fun Brand(compact: Boolean = false) {
     Row(Modifier.padding(start = 2.dp).height(44.dp), verticalAlignment=Alignment.CenterVertically) {
-        if (compact) {
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(R.drawable.brand_symbol), "AZEYN Player",
-                modifier = Modifier.size(44.dp)
-            )
-        } else {
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(R.drawable.brand_logo), "AZEYN Player",
-                modifier = Modifier.height(44.dp)
-            )
-        }
+        if (compact) com.azeyn.player.ui.AzeynMonogram()
+        else com.azeyn.player.ui.AzeynLogo(size = 22.sp)
     }
 }
 

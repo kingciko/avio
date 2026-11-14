@@ -232,10 +232,7 @@ fun HomeScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.Start
         ) {
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(com.azeyn.player.R.drawable.brand_logo_stacked), "AZEYN Player",
-                modifier = Modifier.height(190.dp)
-            )
+            com.azeyn.player.ui.AzeynLogo(size = 64.sp)
             Spacer(Modifier.height(18.dp))
             Text("ONE PLAYER. ALL ENTERTAINMENT.", color = Az.Cyan, fontSize = 13.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))

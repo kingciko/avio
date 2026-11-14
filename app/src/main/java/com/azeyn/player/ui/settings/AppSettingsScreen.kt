@@ -196,11 +196,8 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         UpdateSection { message = it }
 
         Section("Über AZEYN Player")
-        androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(com.azeyn.player.R.drawable.brand_header), "AZEYN Player – One Player. All Entertainment.",
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)),
-            contentScale = androidx.compose.ui.layout.ContentScale.FillWidth
-        )
+        com.azeyn.player.ui.AzeynLogo(size = 34.sp)
+        Text("ONE PLAYER. ALL ENTERTAINMENT.", color = Az.Muted, fontSize = 11.sp, letterSpacing = 2.sp)
         Text("Version " + com.azeyn.player.BuildConfig.VERSION_NAME + " (" + com.azeyn.player.BuildConfig.VERSION_CODE + ")" +
             " · Signatur " + com.azeyn.player.data.AppLog.signature(context),
             color = Az.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
@@ -485,6 +482,14 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
 private fun AccentSection() {
     val context = LocalContext.current
     val current = com.azeyn.player.data.AccentSetting.color
+    Section("Hintergrund")
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ChoiceTile("Animiert", "Wellen in Endlosschleife", selected = com.azeyn.player.ui.BackgroundVideoSetting.enabled,
+            modifier = Modifier.width(200.dp)) { com.azeyn.player.ui.BackgroundVideoSetting.set(context, true) }
+        ChoiceTile("Schwarz", "Ruhig und sparsam", selected = !com.azeyn.player.ui.BackgroundVideoSetting.enabled,
+            modifier = Modifier.width(200.dp)) { com.azeyn.player.ui.BackgroundVideoSetting.set(context, false) }
+    }
+
     Section("Neonfarbe")
     Text("Farbe der Leuchtlinie am Menü, der Auswahl und des Leuchtens hinter den Postern.", color = Az.Muted, fontSize = 13.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
