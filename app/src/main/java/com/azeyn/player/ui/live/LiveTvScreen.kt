@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -76,6 +77,8 @@ class LiveTvState {
     var player by mutableStateOf<androidx.media3.exoplayer.ExoPlayer?>(null)
         private set
     var previewChannel by mutableStateOf<LiveChannel?>(null)
+    /** Channel the remote is on in the list: its programme is shown on the right. */
+    var focusedChannel by mutableStateOf<LiveChannel?>(null)
     /** The full-screen player just closed: the preview has to pick the picture up again. */
     var needsReattach = false
     /** Stream address in use (the HLS variant after a .ts read error). */
@@ -229,9 +232,8 @@ fun LiveTvScreen(
                 initialChannels = list,
                 initialIndex = index,
                 initialGroupId = groupId,
-                sharedPlayer = state.player,
                 onChannelChange = { state.previewChannel = it },
-                onClose = { state.needsReattach = true; openFullscreen(null) }
+                onClose = { openFullscreen(null) }
             )
         }
     }
@@ -300,11 +302,13 @@ fun LiveTvScreen(
                 itemsIndexed(channels, key = { _, c -> c.key }) { index, channel ->
                     val isPlaying = channel.key == state.previewChannel?.key
                     FocusRow(
-                        // First OK: plays in the preview window; OK on the playing channel: full screen.
+                        // OK starts the channel right away in full screen.
                         onClick = {
-                            if (isPlaying && state.player != null) openFull(channels, index)
-                            else state.play(context, source.id, channel)
+                            state.previewChannel = channel
+                            runCatching { com.azeyn.player.data.RecentChannels.add(context.applicationContext, source.id, channel) }
+                            openFull(channels, index)
                         },
+                        onFocused = { state.focusedChannel = channel },
                         selected = isPlaying,
                         modifier = (if (index == 0) Modifier.focusRequester(firstChannelFocus) else Modifier)
                             .then(if (isPlaying) Modifier.focusRequester(previewFocus) else Modifier)
@@ -322,66 +326,73 @@ fun LiveTvScreen(
                 }
             }
         }
-        PreviewPanel(state, catalog)
+        EpgPanel(state.focusedChannel ?: channels.firstOrNull(), catalog)
     }
 }
 
-/** Top right: the running channel in a small window, its programme below. */
+/** Right side: the programme of the channel the remote is on (now with details, then what follows). */
 @Composable
-private fun PreviewPanel(state: LiveTvState, catalog: LiveCatalog) {
-    Column(Modifier.width(380.dp).fillMaxHeight().padding(start = 6.dp, top = 12.dp, end = 12.dp)) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                .neonGlow(androidx.compose.foundation.shape.RoundedCornerShape(4.dp), false)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-                .background(Color.Black),
-            contentAlignment = Alignment.Center
-        ) {
-            val player = state.player
-            if (player != null) {
-                androidx.compose.ui.viewinterop.AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        androidx.media3.ui.PlayerView(ctx).apply {
-                            useController = false
-                            isFocusable = false
-                            descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                        }
-                    },
-                    update = { view -> view.player = player },
-                    onRelease = { view -> view.player = null }
-                )
-                // Back from full screen: restart on the preview surface (black picture otherwise).
-                LaunchedEffect(player) {
-                    if (state.needsReattach) {
-                        state.needsReattach = false
-                        kotlinx.coroutines.delay(150)
-                        com.azeyn.player.playback.PlayerFactory.reattach(player)
-                    }
-                }
-            } else {
-                Text("Sender mit OK starten", color = Az.Muted, fontSize = 14.sp)
+private fun EpgPanel(channel: LiveChannel?, catalog: LiveCatalog) {
+    Column(
+        Modifier.width(380.dp).fillMaxHeight().padding(start = 6.dp, top = 12.dp, end = 12.dp)
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
+    ) {
+        if (channel == null) {
+            Text("Keine Infos", color = Az.Muted, fontSize = 14.sp)
+            return@Column
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            NetImage(channel.logoUrl, Modifier.size(54.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(channel.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("OK: im Vollbild starten", color = Az.Muted, fontSize = 12.sp)
             }
         }
-        val channel = state.previewChannel
-        if (channel != null) {
-            Spacer(Modifier.height(12.dp))
-            Text(channel.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("OK auf den Sender: Vollbild", color = Az.Muted, fontSize = 12.sp)
-            if (catalog.hasEpg) {
-                val info by produceState<NowNext?>(initialValue = null, channel.key) { value = catalog.nowNext(channel) }
-                val programs = listOfNotNull(info?.now, info?.next) + (info?.later ?: emptyList())
-                val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-                programs.take(5).forEachIndexed { i, p ->
-                    Spacer(Modifier.height(if (i == 0) 12.dp else 6.dp))
-                    Row {
-                        Text(clock.format(java.util.Date(p.startMs)), color = if (i == 0) Az.Cyan else Az.Muted,
-                            fontSize = 13.sp, modifier = Modifier.width(52.dp))
-                        Text(p.title, color = if (i == 0) Color.White else Color.White.copy(alpha = 0.75f),
-                            fontSize = 14.sp, fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+        com.azeyn.player.ui.NeonLineHorizontal(Modifier.fillMaxWidth().padding(vertical = 10.dp))
+        val info by produceState<NowNext?>(initialValue = null, channel.key) {
+            value = null
+            // Scrolling quickly through the list loads only where the remote stops.
+            kotlinx.coroutines.delay(250)
+            value = if (catalog.hasEpg) catalog.nowNext(channel) else null
+        }
+        val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+        val now = info?.now
+        val upcoming = listOfNotNull(info?.next) + (info?.later ?: emptyList())
+        if (now == null && upcoming.isEmpty()) {
+            Text("Keine Infos", color = Az.Muted, fontSize = 14.sp)
+            return@Column
+        }
+        if (now != null) {
+            Text("JETZT", color = Az.Cyan, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+            Text(now.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(clock.format(java.util.Date(now.startMs)) + " – " + clock.format(java.util.Date(now.endMs)),
+                color = Az.Muted, fontSize = 12.sp)
+            val total = (now.endMs - now.startMs).coerceAtLeast(1L)
+            val fraction = ((System.currentTimeMillis() - now.startMs).toFloat() / total.toFloat()).coerceIn(0f, 1f)
+            Spacer(Modifier.height(4.dp))
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth().height(3.dp),
+                color = Az.Cyan,
+                trackColor = Az.Elevated
+            )
+            now.description?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (upcoming.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            Text("DANACH", color = Az.Cyan, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+            upcoming.forEach { p ->
+                Spacer(Modifier.height(6.dp))
+                Row {
+                    Text(clock.format(java.util.Date(p.startMs)), color = Az.Muted, fontSize = 13.sp, modifier = Modifier.width(52.dp))
+                    Text(p.title, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

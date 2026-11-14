@@ -28,7 +28,7 @@ data class LiveChannel(
     val xtreamStreamId: Long?
 )
 
-data class EpgProgram(val title: String, val startMs: Long, val endMs: Long)
+data class EpgProgram(val title: String, val startMs: Long, val endMs: Long, val description: String? = null)
 
 /** What is on now, what comes next, and the programmes after that. */
 data class NowNext(val now: EpgProgram?, val next: EpgProgram?, val later: List<EpgProgram> = emptyList())
@@ -258,7 +258,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
         val result = NowNext(
             now = programs.firstOrNull { it.startMs <= nowMs && nowMs < it.endMs },
             next = upcoming.firstOrNull(),
-            later = upcoming.drop(1).take(3)
+            later = upcoming.drop(1).take(8)
         )
         epgCache[channel.key] = nowMs to result
         return result
@@ -271,7 +271,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
             .addQueryParameter("password", playlist.secret)
             .addQueryParameter("action", "get_short_epg")
             .addQueryParameter("stream_id", streamId.toString())
-            .addQueryParameter("limit", "6")
+            .addQueryParameter("limit", "12")
             .build()
         val request = Request.Builder().url(url).get().build()
         http.newCall(request).execute().use { response ->
@@ -283,7 +283,8 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
                 val item = listings.optJSONObject(i) ?: continue
                 val start = item.optString("start_timestamp").toLongOrNull() ?: continue
                 val stop = item.optString("stop_timestamp").toLongOrNull() ?: continue
-                result.add(EpgProgram(decodeTitle(item.optString("title")), start * 1000L, stop * 1000L))
+                val description = item.optString("description").takeIf { it.isNotBlank() }?.let(::decodeTitle)?.trim()?.ifBlank { null }
+                result.add(EpgProgram(decodeTitle(item.optString("title")), start * 1000L, stop * 1000L, description))
             }
             return result.sortedBy { it.startMs }
         }
