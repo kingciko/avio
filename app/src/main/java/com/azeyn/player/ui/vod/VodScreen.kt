@@ -305,8 +305,9 @@ fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () ->
             }
         }
         Text(
-            title, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(8.dp)
+            // Always two lines, so every tile in a row has the same height.
+            title, color = Color.White, fontSize = 12.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            lineHeight = 15.sp, modifier = Modifier.padding(8.dp)
         )
     }
 }
@@ -330,6 +331,7 @@ private fun MovieDetail(
     }
     LaunchedEffect(streamUrl) { if (streamUrl != null) runCatching { playFocus.requestFocus() } }
 
+    val guarded = rememberParentalGuard(catalog, item, meta, openFullscreen)
     DetailFrame(item, meta, onBack, below = { DetailExtras(catalog, item, meta, onOpen) }) {
         val url = streamUrl
         if (url == null) {
@@ -337,7 +339,7 @@ private fun MovieDetail(
         } else {
             fun play(playUrl: String) {
                 val playlist = catalog.playlist
-                openFullscreen {
+                guarded {
                     val info = listOfNotNull(meta?.year, meta?.genre, meta?.duration)
                         .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }
                     VodPlayerScreen(
@@ -417,6 +419,7 @@ private fun SeriesDetail(
         if (!seasons.isNullOrEmpty()) focusSoon(episodeFocus)
     }
 
+    val guarded = rememberParentalGuard(catalog, item, meta, openFullscreen)
     DetailFrame(item, meta, onBack, below = { DetailExtras(catalog, item, meta, onOpen) }) {
         val list = seasons
         ActionButton("🎬  Trailer", Modifier.focusRequester(trailerFocus)) {
@@ -459,7 +462,7 @@ private fun SeriesDetail(
                             )
                         }
                         val start = all.indexOfFirst { it.key == episode.key }.coerceAtLeast(0)
-                        openFullscreen {
+                        guarded {
                             VodPlayerScreen(
                                 queue = queue,
                                 startIndex = start,
@@ -554,4 +557,24 @@ private fun Centered(content: @Composable () -> Unit) {
 /** Last opened episode per series, so returning from the player lands on it. */
 private object SeriesMemory {
     val lastEpisode = HashMap<String, String>()
+}
+
+/**
+ * Opens the player only after the parental PIN when the title is in a locked
+ * group or rated at/above the age limit (Settings → Jugendschutz).
+ */
+@Composable
+private fun rememberParentalGuard(
+    catalog: com.azeyn.player.data.VodCatalog,
+    item: VodItem,
+    meta: VodMeta?,
+    openFullscreen: ((@Composable () -> Unit)?) -> Unit
+): (@Composable () -> Unit) -> Unit {
+    val scope = rememberCoroutineScope()
+    return { content ->
+        scope.launch {
+            val reason = com.azeyn.player.data.ParentalControl.reason(catalog, item, meta)
+            com.azeyn.player.data.PinPrompt.ask(reason) { openFullscreen(content) }
+        }
+    }
 }

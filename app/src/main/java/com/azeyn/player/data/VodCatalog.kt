@@ -87,15 +87,30 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
         .callTimeout(60, TimeUnit.SECONDS)
         .build()
 
+    private val section get() = if (kind == VodKind.SERIES) ContentFilter.SERIES else ContentFilter.MOVIES
+    private fun hiddenGroups() = ContentFilter.hidden(playlist.id, section)
+    private fun List<VodItem>.visible(): List<VodItem> {
+        val hidden = hiddenGroups()
+        return if (hidden.isEmpty()) this else filter { it.groupId !in hidden }
+    }
+
     suspend fun groups(): List<VodGroup> {
+        ensureLoaded()
+        val hidden = hiddenGroups()
+        return groups.filter { it.id !in hidden }
+    }
+
+    /** Every group, including hidden ones (for Settings → Jugendschutz). */
+    suspend fun allGroups(): List<VodGroup> {
         ensureLoaded()
         return groups
     }
 
     suspend fun items(groupId: String?): List<VodItem> {
         ensureLoaded()
+        if (groupId != null && groupId in hiddenGroups()) return emptyList()
         val all = items ?: emptyList()
-        return if (groupId == null) all else byGroup[groupId] ?: emptyList()
+        return if (groupId == null) all.visible() else byGroup[groupId] ?: emptyList()
     }
 
     private fun setData(newGroups: List<VodGroup>, newItems: List<VodItem>) {
@@ -107,15 +122,17 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
     }
 
     @Volatile private var titleIndex: Map<String, VodItem>? = null
+    @Volatile private var titleIndexVersion = -1
 
     /** Library titles by comparable name (provider prefixes and years removed). */
     suspend fun titleIndex(): Map<String, VodItem> {
         ensureLoaded()
-        titleIndex?.let { return it }
+        if (titleIndexVersion == ContentFilter.version) titleIndex?.let { return it }
         val built = withContext(Dispatchers.Default) {
-            (items ?: emptyList()).associateBy { LibraryTitles.key(it.name) }
+            (items ?: emptyList()).visible().associateBy { LibraryTitles.key(it.name) }
         }
         titleIndex = built
+        titleIndexVersion = ContentFilter.version
         return built
     }
 
@@ -123,7 +140,7 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
     suspend fun newest(limit: Int): List<VodItem> {
         ensureLoaded()
         if (newestFirst.isEmpty()) newestFirst = (items ?: emptyList()).sortedByDescending { it.added }
-        return newestFirst.take(limit)
+        return newestFirst.visible().take(limit)
     }
 
     private suspend fun ensureLoaded() {

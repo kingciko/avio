@@ -59,13 +59,22 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     /** Starred channels come first as their own group. */
     suspend fun groups(): List<LiveGroup> {
         ensureLoaded()
-        return listOf(LiveGroup(FAVORITES_GROUP, "★ Favoriten")) + groups
+        val hidden = ContentFilter.hidden(playlist.id, ContentFilter.LIVE)
+        return listOf(LiveGroup(FAVORITES_GROUP, "★ Favoriten")) + groups.filter { it.id !in hidden }
+    }
+
+    /** Every group, including hidden ones (for Settings → Jugendschutz). */
+    suspend fun allGroups(): List<LiveGroup> {
+        ensureLoaded()
+        return groups
     }
 
     /** Channels of a group, or all channels when [groupId] is null. */
     suspend fun channels(groupId: String?): List<LiveChannel> {
         ensureLoaded()
-        val all = channels ?: emptyList()
+        val hidden = ContentFilter.hidden(playlist.id, ContentFilter.LIVE)
+        val all = (channels ?: emptyList()).let { list -> if (hidden.isEmpty()) list else list.filter { it.groupId !in hidden } }
+        if (groupId != null && groupId in hidden) return emptyList()
         if (groupId == FAVORITES_GROUP) {
             val keys = runCatching { FavoritesRepository(appContext).all() }.getOrDefault(emptyList())
                 .filter { it.playlistId == playlist.id }.map { it.key }.toSet()

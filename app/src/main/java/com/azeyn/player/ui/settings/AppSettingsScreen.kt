@@ -88,7 +88,11 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         ) {
             items(SettingsCategory.entries.size) { i ->
                 val c = SettingsCategory.entries[i]
-                com.azeyn.player.ui.TvPill(c.label, selected = c == category) { category = c; message = null }
+                com.azeyn.player.ui.TvPill(c.label, selected = c == category) {
+                    // Jugendschutz itself is protected by the PIN.
+                    val reason = if (c == SettingsCategory.PARENTAL && com.azeyn.player.data.ParentalControl.hasPin) "PIN für den Jugendschutz" else null
+                    com.azeyn.player.data.PinPrompt.ask(reason) { category = c; message = null }
+                }
             }
         }
         when (category) {
@@ -243,6 +247,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
 
         AccentSection()
             }
+            SettingsCategory.PARENTAL -> ParentalSettings { message = it }
             SettingsCategory.MEDIA -> {
         Section("Mediaserver")
         // Only one media library: once one is connected, the others are hidden until it is removed.
@@ -312,7 +317,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
 }
 
 private enum class SettingsCategory(val label: String) {
-    GENERAL("Allgemein"), PLAYBACK("Wiedergabe"), LOOK("Darstellung"), MEDIA("Mediathek"), SYSTEM("System & Info")
+    GENERAL("Allgemein"), PLAYBACK("Wiedergabe"), LOOK("Darstellung"), PARENTAL("Jugendschutz"), MEDIA("Mediathek"), SYSTEM("System & Info")
 }
 
 @Composable
@@ -578,10 +583,44 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
 private fun AccentSection() {
     val context = LocalContext.current
     val current = com.azeyn.player.data.AccentSetting.color
+    val bg = com.azeyn.player.ui.BackgroundVideoSetting
+    var wallpapers by remember { mutableStateOf(bg.wallpapers(context)) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null && bg.addWallpaper(context, uri)) wallpapers = bg.wallpapers(context)
+    }
     Section("Hintergrund")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ChoiceTile("Animiert", "Wellen in Endlosschleife", selected = com.azeyn.player.ui.BackgroundVideoSetting.enabled) { com.azeyn.player.ui.BackgroundVideoSetting.set(context, true) }
-        ChoiceTile("Schwarz", "Ruhig und sparsam", selected = !com.azeyn.player.ui.BackgroundVideoSetting.enabled) { com.azeyn.player.ui.BackgroundVideoSetting.set(context, false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChoiceTile("Animiert", "Wellen in Endlosschleife", selected = bg.image == null && bg.enabled) { bg.set(context, true) }
+        ChoiceTile("Schwarz", "Ruhig und sparsam", selected = bg.image == null && !bg.enabled) { bg.set(context, false) }
+        ChoiceTile("+ Wallpaper hinzufügen", "Bild aus dem Dateimanager") {
+            runCatching { picker.launch(arrayOf("image/*")) }
+        }
+    }
+    if (wallpapers.isNotEmpty()) {
+        Text("Eigene Wallpaper – OK wählt aus, „Entfernen“ löscht das gewählte.", color = Az.Muted, fontSize = 12.sp)
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(wallpapers.size) { i ->
+                val file = wallpapers[i]
+                val chosen = bg.image == file.absolutePath
+                var focused by remember { mutableStateOf(false) }
+                coil3.compose.AsyncImage(
+                    model = file, contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.width(160.dp).height(90.dp)
+                        .border(if (focused || chosen) 2.dp else 0.dp, if (focused) Color.White else Az.Cyan, RoundedCornerShape(3.dp))
+                        .clip(RoundedCornerShape(3.dp))
+                        .onFocusChanged { focused = it.isFocused }
+                        .clickable { bg.setImage(context, file.absolutePath) }
+                )
+            }
+        }
+        bg.image?.let { path ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChoiceTile("Entfernen", "Gewähltes Wallpaper löschen") {
+                    bg.removeWallpaper(context, java.io.File(path)); wallpapers = bg.wallpapers(context)
+                }
+            }
+        }
     }
 
     Section("Neonfarbe")

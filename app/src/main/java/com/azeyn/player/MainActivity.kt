@@ -87,6 +87,8 @@ class MainActivity : ComponentActivity() {
         com.azeyn.player.data.AccentSetting.load(this)
         com.azeyn.player.ui.BackgroundVideoSetting.load(this)
         com.azeyn.player.data.MediaServers.load(this)
+        com.azeyn.player.data.ContentFilter.load(this)
+        com.azeyn.player.data.ParentalControl.load(this)
         com.azeyn.player.ui.ImageSetup.install(applicationContext)
         com.azeyn.player.data.AppLog.init(applicationContext)
         com.azeyn.player.data.AppLog.i("App", "Start · Version " + com.azeyn.player.BuildConfig.VERSION_NAME)
@@ -214,6 +216,8 @@ private fun AzeynApp() {
                 }
             )
         }
+        // Parental PIN question (shown above everything, also over players).
+        com.azeyn.player.ui.PinPromptHost()
         val fullscreenContent = fullscreen
         if (fullscreenContent != null) {
             Box(Modifier.fillMaxSize().background(Color.Black)) { fullscreenContent() }
@@ -224,7 +228,16 @@ private fun AzeynApp() {
         val screenH = maxHeight
         Box(Modifier.fillMaxSize().background(com.azeyn.player.ui.Az.Bg)) {
             // Animated wave loop behind the pages (paused while a channel plays in the preview).
-            if (com.azeyn.player.ui.BackgroundVideoSetting.enabled && liveState.player == null) {
+            val wallpaper = com.azeyn.player.ui.BackgroundVideoSetting.image
+            if (wallpaper != null) {
+                // Own wallpaper, slightly darkened so text stays readable.
+                coil3.compose.AsyncImage(
+                    model = java.io.File(wallpaper), contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+            } else if (com.azeyn.player.ui.BackgroundVideoSetting.enabled && liveState.player == null) {
                 com.azeyn.player.ui.BackgroundVideo(Modifier.fillMaxSize())
             }
             if (wide) {
@@ -312,7 +325,7 @@ private fun AzeynApp() {
                             }
                         }
                     )
-                    selected == "Home" -> key(refreshPlaylists) {
+                    selected == "Home" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version) {
                         com.azeyn.player.ui.home.HomeScreen(
                             repository = repository,
                             onAddPlaylist = { editingPlaylist = null; showAdd = true },
@@ -352,9 +365,9 @@ private fun AzeynApp() {
                         onOpenSeries = { seriesState.detail = it; selected = "Serien" },
                         openFullscreen = { fullscreen = it }
                     )
-                    selected == "Live TV" -> key(refreshPlaylists) { LiveTvScreen(repository, liveState) { fullscreen = it } }
-                    selected == "Filme" -> key(refreshPlaylists) { VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it } }
-                    selected == "Serien" -> key(refreshPlaylists) { VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it } }
+                    selected == "Live TV" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version) { LiveTvScreen(repository, liveState) { fullscreen = it } }
+                    selected == "Filme" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version) { VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it } }
+                    selected == "Serien" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version) { VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it } }
                     com.azeyn.player.data.MediaServerType.ofLabel(selected) != null -> {
                         val type = com.azeyn.player.data.MediaServerType.ofLabel(selected)!!
                         com.azeyn.player.data.MediaServers.config(type)?.let { server ->

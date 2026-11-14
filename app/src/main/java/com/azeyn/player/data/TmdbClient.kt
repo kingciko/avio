@@ -88,6 +88,38 @@ object TmdbClient {
             .distinct()
     }
 
+    /**
+     * Age rating in years (German FSK first, else the US rating translated
+     * cautiously), or null when unknown.
+     */
+    suspend fun ageRating(tmdbId: String?, title: String, year: String?, series: Boolean): Int? {
+        val id = tmdbId?.takeIf { it.isNotBlank() } ?: findId(title, year, series) ?: return null
+        val root = get(if (series) "tv/$id/content_ratings" else "movie/$id/release_dates") ?: return null
+        val results = root.optJSONArray("results") ?: return null
+        val byCountry = HashMap<String, List<String>>()
+        for (i in 0 until results.length()) {
+            val r = results.optJSONObject(i) ?: continue
+            val country = r.optString("iso_3166_1")
+            val ratings = if (series) listOf(r.optString("rating")) else {
+                val dates = r.optJSONArray("release_dates")
+                (0 until (dates?.length() ?: 0)).mapNotNull { dates?.optJSONObject(it)?.optString("certification") }
+            }
+            byCountry[country] = ratings.filter { it.isNotBlank() }
+        }
+        fun german(list: List<String>?) = list?.mapNotNull { it.filter(Char::isDigit).toIntOrNull() }?.maxOrNull()
+        fun us(list: List<String>?) = list?.mapNotNull {
+            when (it.uppercase().replace(" ", "")) {
+                "G", "TV-Y", "TV-G" -> 0
+                "PG", "TV-Y7", "TV-PG" -> 6
+                "PG-13" -> 12
+                "TV-14", "R" -> 16
+                "NC-17", "TV-MA" -> 18
+                else -> null
+            }
+        }?.maxOrNull()
+        return german(byCountry["DE"]) ?: german(byCountry["AT"]) ?: us(byCountry["US"])
+    }
+
     private suspend fun findId(title: String, year: String?, series: Boolean): String? {
         val clean = LibraryTitles.clean(title)
         if (clean.isBlank()) return null

@@ -304,6 +304,11 @@ fun LivePlayerScreen(
     }
     LaunchedEffect(current?.streamUrl) {
         val channel = current ?: return@LaunchedEffect
+        // Zapping into a locked group asks for the parental PIN; without it the player closes.
+        com.azeyn.player.data.ParentalControl.channelReason(catalog.playlist.id, channel.groupId)?.let { reason ->
+            player.pause()
+            if (!com.azeyn.player.data.PinPrompt.askSuspend(reason)) { onClose(); return@LaunchedEffect }
+        }
         errorText = null
         retries = 0
         nowNext = null

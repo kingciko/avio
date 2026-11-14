@@ -127,6 +127,7 @@ fun TvPill(label: String, selected: Boolean = false, modifier: Modifier = Modifi
         color = Color.White,
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         modifier = modifier
             .then(
                 when {

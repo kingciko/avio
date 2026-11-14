@@ -304,9 +304,14 @@ fun LiveTvScreen(
                     FocusRow(
                         // OK starts the channel right away in full screen.
                         onClick = {
-                            state.previewChannel = channel
-                            runCatching { com.azeyn.player.data.RecentChannels.add(context.applicationContext, source.id, channel) }
-                            openFull(channels, index)
+                            // Locked groups need the parental PIN first.
+                            com.azeyn.player.data.PinPrompt.ask(
+                                com.azeyn.player.data.ParentalControl.channelReason(source.id, channel.groupId)
+                            ) {
+                                state.previewChannel = channel
+                                runCatching { com.azeyn.player.data.RecentChannels.add(context.applicationContext, source.id, channel) }
+                                openFull(channels, index)
+                            }
                         },
                         onFocused = { state.focusedChannel = channel },
                         selected = isPlaying,

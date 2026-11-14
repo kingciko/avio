@@ -29,13 +29,43 @@ object BackgroundVideoSetting {
     var enabled by mutableStateOf(true)
         private set
 
+    /** Own wallpaper (file in the app's storage) shown instead of the waves, or null. */
+    var image by mutableStateOf<String?>(null)
+        private set
+
     fun load(context: Context) {
-        enabled = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("bg_video", true)
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        enabled = p.getBoolean("bg_video", true)
+        image = p.getString("bg_image", null)?.takeIf { java.io.File(it).exists() }
     }
 
     fun set(context: Context, on: Boolean) {
         enabled = on
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("bg_video", on).apply()
+        image = null
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("bg_video", on).remove("bg_image").apply()
+    }
+
+    fun setImage(context: Context, path: String?) {
+        image = path
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("bg_image", path).apply()
+    }
+
+    private fun dir(context: Context) = java.io.File(context.filesDir, "wallpapers").apply { mkdirs() }
+
+    /** Own wallpapers, newest first. */
+    fun wallpapers(context: Context): List<java.io.File> =
+        dir(context).listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: emptyList()
+
+    /** Copies a picture chosen in the file manager into the app and uses it. */
+    fun addWallpaper(context: Context, uri: android.net.Uri): Boolean = runCatching {
+        val target = java.io.File(dir(context), "wallpaper_" + System.currentTimeMillis() + ".img")
+        context.contentResolver.openInputStream(uri)!!.use { input -> target.outputStream().use { input.copyTo(it) } }
+        setImage(context, target.absolutePath)
+    }.isSuccess
+
+    fun removeWallpaper(context: Context, file: java.io.File) {
+        file.delete()
+        if (image == file.absolutePath) set(context, true)
     }
 }
 
