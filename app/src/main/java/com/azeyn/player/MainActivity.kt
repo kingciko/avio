@@ -130,9 +130,9 @@ private fun AzeynApp() {
     var fullscreen by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     val liveState = remember { LiveTvState() }
     val movieState = remember { VodState() }
-    val jellyfinMovies = remember { VodState() }
-    val jellyfinSeries = remember { VodState() }
-    var jellyfinTab by remember { mutableStateOf(VodKind.MOVIES) }
+    // Jellyfin: chosen library and the browsing state of each library.
+    var jellyfinView by remember { mutableStateOf<String?>(null) }
+    val jellyfinStates = remember { HashMap<String, VodState>() }
     val seriesState = remember { VodState() }
     val context = LocalContext.current
     val activity = context as? android.app.Activity
@@ -354,7 +354,7 @@ private fun AzeynApp() {
                     selected == "Filme" -> key(refreshPlaylists) { VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it } }
                     selected == "Serien" -> key(refreshPlaylists) { VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it } }
                     selected == "Jellyfin" -> com.azeyn.player.data.JellyfinSettings.config?.let { server ->
-                        JellyfinScreen(repository, server, jellyfinTab, { jellyfinTab = it }, jellyfinMovies, jellyfinSeries) { fullscreen = it }
+                        JellyfinScreen(repository, server, jellyfinView, { jellyfinView = it }, jellyfinStates) { fullscreen = it }
                     }
                     else -> PlaceholderScreen(selected)
                 }
@@ -1122,25 +1122,59 @@ private fun PlaybackHistoryScreen() {
     }
 }
 
-/** Jellyfin in its own menu entry: movies and series of the server, switched with two tabs. */
+/**
+ * Jellyfin in its own menu entry: the server's libraries (categories) as tabs,
+ * each shown like the movie/series pages (genres as groups on the left).
+ */
 @Composable
 private fun JellyfinScreen(
     repository: PlaylistRepository,
     server: PlaylistConfig,
-    tab: VodKind,
-    onTab: (VodKind) -> Unit,
-    movies: VodState,
-    series: VodState,
+    viewId: String?,
+    onView: (String) -> Unit,
+    states: HashMap<String, VodState>,
     openFullscreen: ((@Composable () -> Unit)?) -> Unit
 ) {
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(start = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            com.azeyn.player.ui.TvPill("Filme", selected = tab == VodKind.MOVIES) { onTab(VodKind.MOVIES) }
-            com.azeyn.player.ui.TvPill("Serien", selected = tab == VodKind.SERIES) { onTab(VodKind.SERIES) }
+    var views by remember(server) { mutableStateOf<List<Triple<String, String, String>>?>(null) }
+    var error by remember(server) { mutableStateOf<String?>(null) }
+    LaunchedEffect(server) {
+        runCatching { com.azeyn.player.data.JellyfinClient(server).views() }
+            .onSuccess { views = it }
+            .onFailure {
+                com.azeyn.player.data.AppLog.e("Jellyfin", "Bibliotheken nicht lesbar", it)
+                error = it.message ?: "Jellyfin ist nicht erreichbar."
+            }
+    }
+    val list = views
+    when {
+        error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(error!!, color = com.azeyn.player.ui.Az.Error) }
+        list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Cyan) }
+        list.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("Auf dem Server gibt es keine Film- oder Serienbibliothek.", color = Muted)
         }
-        Box(Modifier.weight(1f)) {
-            key(tab) {
-                VodScreen(repository, tab, if (tab == VodKind.MOVIES) movies else series, fixedSource = server, openFullscreen = openFullscreen)
+        else -> {
+            val current = list.firstOrNull { it.first == viewId } ?: list.first()
+            Column(Modifier.fillMaxSize()) {
+                LazyRow(
+                    contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(list.size) { i ->
+                        val view = list[i]
+                        com.azeyn.player.ui.TvPill(view.second, selected = view.first == current.first) { onView(view.first) }
+                    }
+                }
+                Box(Modifier.weight(1f)) {
+                    key(current.first) {
+                        val kind = if (current.third == "tvshows") VodKind.SERIES else VodKind.MOVIES
+                        val state = states.getOrPut(current.first) { VodState() }
+                        VodScreen(
+                            repository, kind, state,
+                            fixedSource = server.copy(id = com.azeyn.player.data.JellyfinSettings.ID + "/" + current.first),
+                            openFullscreen = openFullscreen
+                        )
+                    }
+                }
             }
         }
     }

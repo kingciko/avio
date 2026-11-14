@@ -328,8 +328,8 @@ private fun MovieDetail(
         val url = streamUrl
         if (url == null) {
             if (error != null) Text(error!!, color = Az.Error) else CircularProgressIndicator(color = Az.Cyan)
-        } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ActionButton("▶  Abspielen", Modifier.focusRequester(playFocus), primary = true) {
+        } else {
+            fun play(playUrl: String) {
                 val playlist = catalog.playlist
                 openFullscreen {
                     val info = listOfNotNull(meta?.year, meta?.genre, meta?.duration)
@@ -339,7 +339,7 @@ private fun MovieDetail(
                             com.azeyn.player.ui.player.PlayerEntry(
                                 title = item.name,
                                 subtitle = info,
-                                streamUrl = url,
+                                streamUrl = playUrl,
                                 favoriteKey = FavoritesRepository.key(playlist.id, "movie:" + item.key),
                                 meta = info
                             )
@@ -350,10 +350,29 @@ private fun MovieDetail(
                     )
                 }
             }
-            ActionButton("🎬  Trailer") {
-                val trailer = meta?.trailer
-                openFullscreen {
-                    com.azeyn.player.ui.player.TrailerPlayerScreen(item.name, trailer) { openFullscreen(null) }
+            val sources = meta?.sources.orEmpty()
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (sources.size > 1) {
+                    // The server offers several versions: all are listed, the viewer chooses.
+                    Text("${sources.size} Quellen – bitte auswählen", color = Az.Muted, fontSize = 13.sp)
+                    sources.forEachIndexed { i, source ->
+                        ActionButton(
+                            "▶  " + source.label,
+                            if (i == 0) Modifier.focusRequester(playFocus) else Modifier,
+                            primary = i == 0
+                        ) { play(source.url) }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (sources.size <= 1) {
+                        ActionButton("▶  Abspielen", Modifier.focusRequester(playFocus), primary = true) { play(url) }
+                    }
+                    ActionButton("🎬  Trailer") {
+                        val trailer = meta?.trailer
+                        openFullscreen {
+                            com.azeyn.player.ui.player.TrailerPlayerScreen(item.name, trailer) { openFullscreen(null) }
+                        }
+                    }
                 }
             }
         }

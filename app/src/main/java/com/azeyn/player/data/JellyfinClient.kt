@@ -21,6 +21,8 @@ import java.util.concurrent.TimeUnit
  */
 class JellyfinClient(private val playlist: PlaylistConfig) {
     private val base = playlist.endpoint.trim().trimEnd('/')
+    /** One sign-in per server and user, shared by all libraries. */
+    private val sessionKey = base + "|" + playlist.username.orEmpty()
 
     data class Session(val token: String, val userId: String)
 
@@ -29,7 +31,7 @@ class JellyfinClient(private val playlist: PlaylistConfig) {
             "Version=\"${BuildConfig.VERSION_NAME}\"" + (token?.let { ", Token=\"$it\"" } ?: "")
 
     suspend fun session(): Session = mutex.withLock {
-        sessions[playlist.id]?.let { return@withLock it }
+        sessions[sessionKey]?.let { return@withLock it }
         val body = JSONObject().put("Username", playlist.username.orEmpty()).put("Pw", playlist.secret.orEmpty())
         val json = withContext(Dispatchers.IO) {
             val request = Request.Builder().url("$base/Users/AuthenticateByName")
@@ -45,7 +47,7 @@ class JellyfinClient(private val playlist: PlaylistConfig) {
         }
         val session = Session(json.getString("AccessToken"), json.getJSONObject("User").getString("Id"))
         AppLog.i("Jellyfin", "Angemeldet")
-        sessions[playlist.id] = session
+        sessions[sessionKey] = session
         session
     }
 
@@ -59,7 +61,7 @@ class JellyfinClient(private val playlist: PlaylistConfig) {
                 .get().build()
             http.newCall(request).execute().use { response ->
                 if (response.code == 401) {
-                    sessions.remove(playlist.id)
+                    sessions.remove(sessionKey)
                     throw IllegalStateException("Jellyfin-Anmeldung abgelaufen – bitte erneut öffnen.")
                 }
                 if (!response.isSuccessful) throw IllegalStateException("Jellyfin antwortet mit HTTP ${response.code}.")
@@ -68,11 +70,24 @@ class JellyfinClient(private val playlist: PlaylistConfig) {
         }
     }
 
-    /** All movies ("Movie") or series ("Series"), newest first. */
-    suspend fun items(type: String): JSONArray {
+    /** The server's libraries / categories as it offers them: id, name, collection type. */
+    suspend fun views(): List<Triple<String, String, String>> {
+        val s = session()
+        val items = get("Users/${s.userId}/Views").optJSONArray("Items") ?: JSONArray()
+        return (0 until items.length()).mapNotNull { i ->
+            val o = items.optJSONObject(i) ?: return@mapNotNull null
+            val type = o.optString("CollectionType")
+            if (type in setOf("music", "musicvideos", "photos", "books", "livetv", "playlists")) return@mapNotNull null
+            Triple(o.optString("Id"), o.optString("Name"), type)
+        }
+    }
+
+    /** All movies ("Movie") or series ("Series") of a library (or the whole server), newest first. */
+    suspend fun items(type: String, parentId: String? = null): JSONArray {
         val s = session()
         return get(
             "Users/${s.userId}/Items",
+            *(if (parentId != null) arrayOf("ParentId" to parentId) else emptyArray()),
             "IncludeItemTypes" to type,
             "Recursive" to "true",
             "Fields" to "Genres,DateCreated,ProductionYear,ProviderIds",
@@ -99,6 +114,32 @@ class JellyfinClient(private val playlist: PlaylistConfig) {
 
     fun stream(id: String, token: String): String = "$base/Videos/$id/stream?static=true&api_key=$token"
 
+    /**
+     * Every playable version of an item as the server lists it (PlaybackInfo),
+     * labelled with name, resolution, format and size.
+     */
+    suspend fun sources(id: String): List<StreamChoice> {
+        val s = session()
+        val info = get("Items/$id/PlaybackInfo", "UserId" to s.userId)
+        val list = info.optJSONArray("MediaSources") ?: JSONArray()
+        return (0 until list.length()).mapNotNull { i ->
+            val src = list.optJSONObject(i) ?: return@mapNotNull null
+            val sourceId = src.optString("Id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val streams = src.optJSONArray("MediaStreams") ?: JSONArray()
+            val video = (0 until streams.length()).mapNotNull { streams.optJSONObject(it) }.firstOrNull { it.optString("Type") == "Video" }
+            val parts = listOfNotNull(
+                src.optString("Name").takeIf { it.isNotBlank() },
+                video?.optString("DisplayTitle")?.takeIf { it.isNotBlank() },
+                src.optString("Container").takeIf { it.isNotBlank() }?.uppercase(),
+                src.optLong("Size").takeIf { it > 0 }?.let { "%.1f GB".format(java.util.Locale.ROOT, it / 1_073_741_824.0) }
+            ).distinct()
+            StreamChoice(
+                label = parts.joinToString(" · ").ifBlank { "Quelle ${i + 1}" },
+                url = "$base/Videos/$id/stream?static=true&mediaSourceId=${java.net.URLEncoder.encode(sourceId, "UTF-8")}&api_key=${s.token}"
+            )
+        }
+    }
+
     companion object {
         private val sessions = HashMap<String, Session>()
         private val mutex = Mutex()
@@ -107,8 +148,11 @@ class JellyfinClient(private val playlist: PlaylistConfig) {
             .readTimeout(60, TimeUnit.SECONDS)
             .build()
 
-        fun forget(playlistId: String) {
-            sessions.remove(playlistId)
+        fun forget(@Suppress("UNUSED_PARAMETER") playlistId: String) {
+            sessions.clear()
         }
+
+        /** Library of a per-library source ("jellyfin/<libraryId>"), null for the whole server. */
+        fun viewOf(playlist: PlaylistConfig): String? = playlist.id.substringAfter("/", "").ifBlank { null }
     }
 }

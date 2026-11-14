@@ -50,8 +50,12 @@ data class VodMeta(
     /** YouTube video id or link from the provider. */
     val trailer: String? = null,
     /** TMDB id of the movie or series, if the provider sends it. */
-    val tmdbId: String? = null
+    val tmdbId: String? = null,
+    /** All playable versions the server offers (Jellyfin); the viewer picks one. */
+    val sources: List<StreamChoice> = emptyList()
 )
+
+data class StreamChoice(val label: String, val url: String)
 
 data class VodEpisode(val title: String, val season: Int, val number: Int, val streamUrl: String, val key: String)
 
@@ -314,7 +318,7 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
     private suspend fun loadJellyfin() {
         val jf = JellyfinClient(playlist)
         val token = jf.session().token
-        val list = jf.items(if (kind == VodKind.MOVIES) "Movie" else "Series")
+        val list = jf.items(if (kind == VodKind.MOVIES) "Movie" else "Series", JellyfinClient.viewOf(playlist))
         val loaded = withContext(Dispatchers.Default) {
             (0 until list.length()).mapNotNull { i ->
                 val o = list.optJSONObject(i) ?: return@mapNotNull null
@@ -362,7 +366,12 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
         val jf = JellyfinClient(playlist)
         val id = item.key.removePrefix("jf:")
         val meta = runCatching { jellyfinMeta(jf, jf.item(id)) }.getOrDefault(VodMeta())
-        return meta to (item.streamUrl ?: jf.stream(id, jf.session().token))
+        // Every version the server offers, exactly as it lists them.
+        val sources = runCatching { jf.sources(id) }
+            .onFailure { AppLog.w("Jellyfin", "Quellen nicht lesbar", it) }
+            .getOrDefault(emptyList())
+        AppLog.i("Jellyfin", "${sources.size} Quelle(n) für ${item.name}")
+        return meta.copy(sources = sources) to (sources.firstOrNull()?.url ?: item.streamUrl ?: jf.stream(id, jf.session().token))
     }
 
     private suspend fun jellyfinSeries(item: VodItem): Pair<VodMeta, List<VodSeason>> {
