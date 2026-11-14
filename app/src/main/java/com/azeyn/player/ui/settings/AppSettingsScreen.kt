@@ -3,6 +3,7 @@ package com.azeyn.player.ui.settings
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -187,6 +188,8 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         }
         if (logPanel) com.azeyn.player.ui.LogDownloadPanel(onDismiss = { logPanel = false })
 
+        UpdateSection { message = it }
+
         Section("Über AZEYN Player")
         androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(com.azeyn.player.R.drawable.brand_header), "AZEYN Player – One Player. All Entertainment.",
@@ -368,5 +371,67 @@ private fun WeatherSection(onMessage: (String) -> Unit) {
             Text(found.name, color = Color.White, modifier = Modifier.weight(1f))
             Text("Übernehmen", color = Az.Cyan, fontSize = 13.sp)
         }
+    }
+}
+
+/**
+ * Update from an APK file: compares version and signature with the installed
+ * app first and names the exact reason if Android would refuse it.
+ */
+@Composable
+private fun UpdateSection(onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    var check by remember { mutableStateOf<com.azeyn.player.data.ApkCheck?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching { com.azeyn.player.data.UpdateInstaller.check(context, uri) }
+            .onSuccess { result ->
+                check = result
+                com.azeyn.player.data.AppLog.i("Update", "Geprüft: ${result.versionName} (${result.versionCode}), Signatur ${result.signature}, installiert ${result.installedVersionCode}/${result.installedSignature}")
+            }
+            .onFailure { onMessage(it.message ?: "Datei konnte nicht gelesen werden.") }
+    }
+
+    Section("Update installieren")
+    Text(
+        "APK-Datei auswählen – die App prüft Version und Signatur und installiert das Update ohne Deinstallieren.",
+        color = Az.Muted, fontSize = 13.sp
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ChoiceTile("APK auswählen", "Aus Downloads", modifier = Modifier.width(200.dp)) {
+            try {
+                picker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*"))
+            } catch (e: ActivityNotFoundException) {
+                onMessage("Auf diesem Gerät gibt es keine Dateiauswahl.")
+            }
+        }
+        val current = check
+        if (current != null && current.problem == null) {
+            ChoiceTile("Installieren", "Version ${current.versionName}", selected = true, modifier = Modifier.width(200.dp)) {
+                if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+                    onMessage("Bitte erlauben: AZEYN Player darf Apps installieren.")
+                    runCatching {
+                        context.startActivity(
+                            Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                } else {
+                    runCatching { com.azeyn.player.data.UpdateInstaller.install(context, current) }
+                        .onFailure {
+                            com.azeyn.player.data.AppLog.e("Update", "Installation konnte nicht starten", it)
+                            onMessage("Installation konnte nicht starten: ${it.message}")
+                        }
+                }
+            }
+        }
+    }
+    check?.let { c ->
+        Text(
+            "Datei: Version ${c.versionName} (Nr. ${c.versionCode}) · Signatur ${c.signature}\n" +
+                "Installiert: Nr. ${c.installedVersionCode} · Signatur ${c.installedSignature}",
+            color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)
+        )
+        c.problem?.let { Text(it, color = Az.Error, fontSize = 13.sp) }
     }
 }
