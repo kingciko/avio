@@ -31,8 +31,15 @@ object UpdateChecker {
 
     val hasBuiltIn: Boolean get() = BuildConfig.UPDATE_JSON_LINK.isNotEmpty()
 
-    /** Google Drive share links ("…/file/d/<id>/view") become direct download links. */
+    /**
+     * Google links become direct downloads: Drive files ("…/file/d/<id>/view")
+     * and Google Sheets ("…/spreadsheets/d/<id>/edit" → CSV export).
+     */
     fun direct(link: String): String {
+        Regex("docs\\.google\\.com/spreadsheets/d/([A-Za-z0-9_-]+)").find(link)?.let { m ->
+            if ("/d/e/" in link) return link.substringBefore("/pub") + "/pub?output=csv"
+            return "https://docs.google.com/spreadsheets/d/${m.groupValues[1]}/export?format=csv"
+        }
         val id = Regex("/file/d/([A-Za-z0-9_-]+)").find(link)?.groupValues?.get(1)
             ?: Regex("[?&]id=([A-Za-z0-9_-]+)").find(link)?.groupValues?.get(1)?.takeIf { "drive.google" in link }
         return if (id != null) "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t" else link
@@ -78,19 +85,37 @@ object UpdateChecker {
                     AppLog.w("Update", "Prüfung: HTTP ${response.code}")
                     return@runCatching null
                 }
-                val json = JSONObject(response.body.string())
+                val values = parse(response.body.string())
                 val info = UpdateInfo(
-                    versionCode = json.getLong("versionCode"),
-                    versionName = json.optString("versionName", "?"),
-                    // latest.json may name the APK link; otherwise the built-in one is used.
-                    apkUrl = json.optString("apk").takeIf { it.isNotBlank() } ?: builtIn(BuildConfig.UPDATE_APK_LINK),
-                    notes = json.optString("notes").takeIf { it.isNotBlank() }
+                    versionCode = values["versioncode"]?.toLongOrNull()
+                        ?: throw IllegalStateException("versionCode fehlt in der Update-Datei"),
+                    versionName = values["versionname"] ?: "?",
+                    // The file may name the APK link; otherwise the built-in one is used.
+                    apkUrl = values["apk"]?.takeIf { it.isNotBlank() } ?: builtIn(BuildConfig.UPDATE_APK_LINK),
+                    notes = values["notes"]?.takeIf { it.isNotBlank() }
                 )
                 val installed = installedCode(context)
                 AppLog.i("Update", "Prüfung: verfügbar ${info.versionName} (${info.versionCode}), installiert $installed")
                 info.takeIf { it.versionCode > installed }
             }
         }.onFailure { AppLog.w("Update", "Prüfung fehlgeschlagen", it) }.getOrNull()
+    }
+
+    /**
+     * Reads latest.json ({"versionCode": …}) or a Google Sheet exported as CSV
+     * with rows "versionCode,105" / "versionName,0.0.23" / "apk,<link>" / "notes,…".
+     */
+    private fun parse(text: String): Map<String, String> {
+        val body = text.trim().removePrefix("\uFEFF")
+        if (body.startsWith("{")) {
+            val json = JSONObject(body)
+            return json.keys().asSequence().associate { it.lowercase() to json.optString(it) }
+        }
+        return body.lines().mapNotNull { line ->
+            val cells = line.split(',', ';', '\t').map { it.trim().trim('"') }
+            if (cells.size < 2 || cells[0].isBlank()) null
+            else cells[0].lowercase().replace(" ", "") to cells.drop(1).joinToString(",").trim().trim('"', ',')
+        }.toMap()
     }
 
     /** Downloads the APK; [progress] gets 0..1 (or -1 when the size is unknown). */
