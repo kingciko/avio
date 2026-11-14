@@ -2,6 +2,8 @@ package com.azeyn.player.data
 
 import com.azeyn.player.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -16,13 +18,30 @@ import java.util.concurrent.TimeUnit
  * version (Media/Part) of a title, played directly from the server.
  * [playlist].endpoint is the server address, [playlist].secret the token.
  */
-class PlexClient(private val playlist: PlaylistConfig, private val clientId: String) {
-    private val base = playlist.endpoint.trim().trimEnd('/')
-    private val token = playlist.secret.orEmpty()
+class PlexClient(playlist: PlaylistConfig, private val clientId: String) {
+    // Always the address that last worked (it can change when the network changes).
+    private val current get() = MediaServers.configs[MediaServerType.PLEX]
+    private var base = (current?.endpoint ?: playlist.endpoint).trim().trimEnd('/')
+    private var token = current?.secret ?: playlist.secret.orEmpty()
 
     suspend fun get(path: String, vararg params: Pair<String, String>): JSONObject = withContext(Dispatchers.IO) {
+        try {
+            fetch(path, params)
+        } catch (e: java.io.IOException) {
+            // Address not reachable from here (e.g. home IP while on mobile data):
+            // ask plex.tv for the server's addresses again and use one that answers.
+            AppLog.w("Plex", "Adresse nicht erreichbar, suche neu: ${e.javaClass.simpleName}")
+            val fresh = MediaServers.refreshPlex() ?: throw IllegalStateException(
+                "Der Plex-Server ist von diesem Gerät aus nicht erreichbar. Ist er eingeschaltet und im gleichen Netz (oder Fernzugriff aktiv)? " +
+                    "Sonst in den Settings bei Plex „Neu verbinden“.", e)
+            base = fresh.endpoint.trimEnd('/'); token = fresh.secret.orEmpty()
+            fetch(path, params)
+        }
+    }
+
+    private fun fetch(path: String, params: Array<out Pair<String, String>>): JSONObject {
         val url = "$base/$path".toHttpUrl().newBuilder().apply { params.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
-        http.newCall(request(url.toString(), clientId).header("X-Plex-Token", token).get().build()).execute().use { response ->
+        return http.newCall(request(url.toString(), clientId).header("X-Plex-Token", token).get().build()).execute().use { response ->
             if (response.code == 401) throw IllegalStateException("Plex: Zugriff abgelehnt – bitte in den Settings neu verbinden.")
             if (!response.isSuccessful) throw IllegalStateException("Plex antwortet mit HTTP ${response.code}.")
             JSONObject(response.body.string()).optJSONObject("MediaContainer") ?: JSONObject()
@@ -40,8 +59,23 @@ class PlexClient(private val playlist: PlaylistConfig, private val clientId: Str
         }
     }
 
-    suspend fun items(sectionKey: String): JSONArray =
-        get("library/sections/$sectionKey/all", "sort" to "addedAt:desc").optJSONArray("Metadata") ?: JSONArray()
+    /** Every title of a library, newest first, fetched in pages. */
+    suspend fun items(sectionKey: String): JSONArray {
+        val all = JSONArray()
+        var start = 0
+        while (true) {
+            val page = get(
+                "library/sections/$sectionKey/all", "sort" to "addedAt:desc",
+                "X-Plex-Container-Start" to start.toString(), "X-Plex-Container-Size" to PAGE.toString()
+            )
+            val items = page.optJSONArray("Metadata") ?: JSONArray()
+            for (i in 0 until items.length()) all.put(items.get(i))
+            start += items.length()
+            val total = page.optInt("totalSize", -1)
+            if (items.length() < PAGE || (total in 0..start)) break
+        }
+        return all
+    }
 
     suspend fun metadata(ratingKey: String): JSONObject =
         get("library/metadata/$ratingKey").optJSONArray("Metadata")?.optJSONObject(0) ?: JSONObject()
@@ -76,9 +110,13 @@ class PlexClient(private val playlist: PlaylistConfig, private val clientId: Str
         return list
     }
 
+    /** A Plex server of the account with its addresses, best first (local, remote, relay). */
+    data class Server(val name: String, val id: String, val token: String, val owned: Boolean, val uris: List<String>)
+
     companion object {
+        private const val PAGE = 500
         private val http = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
+            .connectTimeout(6, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .build()
 
@@ -100,16 +138,43 @@ class PlexClient(private val playlist: PlaylistConfig, private val clientId: Str
                 }
         }
 
-        /** The account token once the code was entered on plex.tv/link, otherwise null. */
+        /**
+         * The account token once the code was entered on plex.tv/link, otherwise null.
+         * Network hiccups count as "not yet" so linking keeps waiting.
+         */
         suspend fun pollPin(clientId: String, pinId: Long): String? = withContext(Dispatchers.IO) {
-            http.newCall(request("https://plex.tv/api/v2/pins/$pinId", clientId).get().build()).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                JSONObject(response.body.string()).optString("authToken").takeIf { it.isNotBlank() && it != "null" }
-            }
+            runCatching {
+                http.newCall(request("https://plex.tv/api/v2/pins/$pinId", clientId).get().build()).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    JSONObject(response.body.string()).optString("authToken").takeIf { it.isNotBlank() && it != "null" }
+                }
+            }.getOrNull()
         }
 
-        /** Plex servers of the account: name and best address (local first, relay last). */
-        suspend fun servers(clientId: String, token: String): List<Pair<String, String>> = withContext(Dispatchers.IO) {
+        private val probe = OkHttpClient.Builder()
+            .connectTimeout(4, TimeUnit.SECONDS)
+            .readTimeout(4, TimeUnit.SECONDS)
+            .callTimeout(6, TimeUnit.SECONDS)
+            .build()
+
+        /**
+         * Tries all addresses of [server] at once and returns the best one that
+         * answers from this device (local before remote before relay), or null.
+         */
+        suspend fun reachable(clientId: String, server: Server): String? = kotlinx.coroutines.coroutineScope {
+            val checks = server.uris.map { uri ->
+                async(Dispatchers.IO) {
+                    runCatching {
+                        probe.newCall(request("${uri.trimEnd('/')}/identity", clientId).header("X-Plex-Token", server.token).get().build())
+                            .execute().use { it.isSuccessful }
+                    }.getOrDefault(false)
+                }
+            }
+            server.uris.zip(checks.awaitAll()).firstOrNull { it.second }?.first?.trimEnd('/')
+        }
+
+        /** Plex servers of the account (own servers first), each with its own access token and addresses. */
+        suspend fun servers(clientId: String, token: String): List<Server> = withContext(Dispatchers.IO) {
             val url = "https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1"
             http.newCall(request(url, clientId).header("X-Plex-Token", token).get().build()).execute().use { response ->
                 if (!response.isSuccessful) throw IllegalStateException("plex.tv antwortet mit HTTP ${response.code}.")
@@ -119,10 +184,18 @@ class PlexClient(private val playlist: PlaylistConfig, private val clientId: Str
                     if (!r.optString("provides").contains("server")) return@mapNotNull null
                     val conns = r.optJSONArray("connections") ?: return@mapNotNull null
                     val list = (0 until conns.length()).mapNotNull { conns.optJSONObject(it) }
-                    val best = list.sortedWith(compareBy({ it.optBoolean("relay") }, { !it.optBoolean("local") })).firstOrNull()
-                        ?: return@mapNotNull null
-                    r.optString("name") to best.optString("uri")
-                }
+                    val uris = list.sortedWith(compareBy({ it.optBoolean("relay") }, { !it.optBoolean("local") }))
+                        .map { it.optString("uri") }.filter { it.startsWith("http") }.distinct()
+                    if (uris.isEmpty()) return@mapNotNull null
+                    Server(
+                        name = r.optString("name"),
+                        id = r.optString("clientIdentifier"),
+                        // Shared servers need their own token, the account token only works for own servers.
+                        token = r.optString("accessToken").takeIf { it.isNotBlank() && it != "null" } ?: token,
+                        owned = r.optBoolean("owned"),
+                        uris = uris
+                    )
+                }.sortedBy { !it.owned }
             }
         }
     }

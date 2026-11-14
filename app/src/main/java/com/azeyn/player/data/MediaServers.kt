@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.mutableStateMapOf
 import com.azeyn.player.security.SecretStore
 import java.util.UUID
+import kotlinx.coroutines.sync.withLock
 
 /** Media servers that can be added in the settings; each gets its own menu entry. */
 enum class MediaServerType(val label: String, val kind: String, val id: String) {
@@ -40,7 +41,10 @@ object MediaServers {
         }
     }
 
+    private var appContext: Context? = null
+
     fun load(context: Context) {
+        appContext = context.applicationContext
         MediaServerType.entries.forEach { type ->
             val p = prefs(context, type)
             val server = p.getString("server", null) ?: return@forEach
@@ -58,9 +62,43 @@ object MediaServers {
         save(context, candidate)
     }
 
-    /** Plex: stores the chosen server and the account token. */
-    fun savePlex(context: Context, serverUrl: String, serverName: String, token: String) {
-        save(context, PlaylistConfig(MediaServerType.PLEX.id, "Plex", "PLEX", serverUrl.trimEnd('/'), serverName, token))
+    /**
+     * Plex: stores the server address that answered, the server's access token
+     * and (encrypted) the account token, so the address can be looked up again
+     * later when the network changes.
+     */
+    fun savePlex(context: Context, serverUrl: String, server: PlexClient.Server, accountToken: String) {
+        save(context, PlaylistConfig(MediaServerType.PLEX.id, "Plex", "PLEX", serverUrl.trimEnd('/'), server.name, server.token))
+        prefs(context, MediaServerType.PLEX).edit()
+            .putString("account", SecretStore().encrypt(accountToken))
+            .putString("server_id", server.id)
+            .apply()
+    }
+
+    private val plexRefresh = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Looks up the Plex server's addresses on plex.tv again and keeps the first
+     * one that answers from this device. Returns the updated config or null.
+     */
+    suspend fun refreshPlex(): PlaylistConfig? = plexRefresh.withLock {
+        val context = appContext ?: return@withLock null
+        val p = prefs(context, MediaServerType.PLEX)
+        val account = p.getString("account", null)?.let { runCatching { SecretStore().decrypt(it) }.getOrNull() }
+            ?: return@withLock null
+        val clientId = plexClientId(context)
+        val old = configs[MediaServerType.PLEX] ?: return@withLock null
+        val servers = runCatching { PlexClient.servers(clientId, account) }.getOrElse {
+            AppLog.e("Plex", "Server-Liste nicht abrufbar", it); return@withLock null
+        }
+        val server = servers.firstOrNull { it.id == p.getString("server_id", null) }
+            ?: servers.firstOrNull { it.name == old.username } ?: return@withLock null
+        val url = PlexClient.reachable(clientId, server) ?: return@withLock null
+        AppLog.i("Plex", "Neue Adresse gefunden (${server.uris.indexOf(url).coerceAtLeast(0) + 1}. von ${server.uris.size})")
+        val updated = old.copy(endpoint = url, secret = server.token)
+        p.edit().putString("server", url).putString("password", SecretStore().encrypt(server.token)).apply()
+        configs[MediaServerType.PLEX] = updated
+        updated
     }
 
     private fun save(context: Context, config: PlaylistConfig) {

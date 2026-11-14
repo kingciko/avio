@@ -1140,9 +1140,11 @@ private fun MediaServerScreen(
     openFullscreen: ((@Composable () -> Unit)?) -> Unit
 ) {
     val context = LocalContext.current
-    var views by remember(server) { mutableStateOf<List<Triple<String, String, String>>?>(null) }
-    var error by remember(server) { mutableStateOf<String?>(null) }
-    LaunchedEffect(server) {
+    // Keyed on the server, not its address: Plex may switch to another address on its own.
+    var attempt by remember { mutableStateOf(0) }
+    var views by remember(server.id, server.username, attempt) { mutableStateOf<List<Triple<String, String, String>>?>(null) }
+    var error by remember(server.id, server.username, attempt) { mutableStateOf<String?>(null) }
+    LaunchedEffect(server.id, server.username, attempt) {
         runCatching {
             if (type == com.azeyn.player.data.MediaServerType.PLEX)
                 com.azeyn.player.data.PlexClient(server, com.azeyn.player.data.MediaServers.plexClientId(context)).views()
@@ -1156,7 +1158,12 @@ private fun MediaServerScreen(
     }
     val list = views
     when {
-        error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(error!!, color = com.azeyn.player.ui.Az.Error) }
+        error != null -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(error!!, color = com.azeyn.player.ui.Az.Error, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                com.azeyn.player.ui.TvPill("Erneut versuchen", selected = true) { attempt++ }
+            }
+        }
         list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Cyan) }
         list.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("Auf dem Server gibt es keine Film- oder Serienbibliothek.", color = Muted)

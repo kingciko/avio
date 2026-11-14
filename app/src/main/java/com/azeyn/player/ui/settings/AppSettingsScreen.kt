@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -601,15 +602,16 @@ private fun ServerLoginSection(type: com.azeyn.player.data.MediaServerType, onMe
 
 /**
  * Plex: shows a code to enter on plex.tv/link (phone or computer); once
- * confirmed, the account's server is linked automatically.
+ * confirmed, the account's server is linked automatically. Linking keeps
+ * running when you switch to the browser.
  */
 @Composable
 private fun PlexSection(onMessage: (String) -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val link = com.azeyn.player.data.PlexLink
     val connected = com.azeyn.player.data.MediaServers.configs[com.azeyn.player.data.MediaServerType.PLEX]
-    var code by remember { mutableStateOf<String?>(null) }
-    var linking by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { link.resume(context) }
+    LaunchedEffect(link.message) { link.message?.let { onMessage(it); link.message = null } }
 
     Text("Plex", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
     Text(
@@ -617,43 +619,29 @@ private fun PlexSection(onMessage: (String) -> Unit) {
         else "Mit deinem Plex-Konto verknüpfen: du bekommst einen Code für plex.tv/link.",
         color = Az.Muted, fontSize = 12.sp
     )
-    code?.let {
+    link.code?.let {
         Text("Auf plex.tv/link eingeben:", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         Text(it, color = Az.Cyan, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp)
-        Text("Warte auf Bestätigung …", color = Az.Muted, fontSize = 12.sp)
+        Text("Warte auf Bestätigung … du kannst dafür ruhig in den Browser wechseln.", color = Az.Muted, fontSize = 12.sp)
     }
+    if (link.busy && link.code == null) Text("Suche deinen Plex-Server …", color = Az.Muted, fontSize = 12.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
-        com.azeyn.player.ui.TvPill(if (linking) "Verknüpfe …" else "Mit Plex verbinden", selected = true) {
-            if (linking) return@TvPill
-            linking = true
-            scope.launch {
-                val clientId = com.azeyn.player.data.MediaServers.plexClientId(context)
-                runCatching {
-                    val (pinId, pinCode) = com.azeyn.player.data.PlexClient.requestPin(clientId)
-                    code = pinCode
-                    var token: String? = null
-                    // Up to 5 minutes for entering the code.
-                    repeat(100) {
-                        if (token == null) {
-                            kotlinx.coroutines.delay(3_000)
-                            token = com.azeyn.player.data.PlexClient.pollPin(clientId, pinId)
-                        }
-                    }
-                    val account = token ?: throw IllegalStateException("Der Code wurde nicht rechtzeitig bestätigt.")
-                    val servers = com.azeyn.player.data.PlexClient.servers(clientId, account)
-                    val (name, url) = servers.firstOrNull() ?: throw IllegalStateException("In deinem Plex-Konto wurde kein Server gefunden.")
-                    com.azeyn.player.data.MediaServers.savePlex(context, url, name, account)
-                    name
-                }.onSuccess { onMessage("Plex verbunden: $it – jetzt im Menü.") }
-                    .onFailure {
-                        com.azeyn.player.data.AppLog.e("Plex", "Verknüpfen fehlgeschlagen", it)
-                        onMessage(it.message ?: "Plex-Verbindung fehlgeschlagen.")
-                    }
-                code = null
-                linking = false
+        if (!link.busy) {
+            com.azeyn.player.ui.TvPill(if (connected != null) "Neu verbinden" else "Mit Plex verbinden", selected = true) {
+                link.start(context)
             }
+        } else {
+            if (link.code != null && !com.azeyn.player.ui.isTvDevice(context)) {
+                com.azeyn.player.ui.TvPill("plex.tv/link öffnen", selected = true) {
+                    runCatching {
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://plex.tv/link")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
+            }
+            com.azeyn.player.ui.TvPill("Abbrechen") { link.cancel(context) }
         }
-        if (connected != null) {
+        if (connected != null && !link.busy) {
             com.azeyn.player.ui.TvPill("Entfernen") {
                 com.azeyn.player.data.MediaServers.disconnect(context, com.azeyn.player.data.MediaServerType.PLEX)
                 onMessage("Plex entfernt.")

@@ -89,17 +89,31 @@ class JellyfinClient(private val playlist: PlaylistConfig) {
     /** All movies ("Movie") or series ("Series") of a library (or the whole server), newest first. */
     suspend fun items(type: String, parentId: String? = null): JSONArray {
         val s = session()
-        return get(
-            "Users/${s.userId}/Items",
-            *(if (parentId != null) arrayOf("ParentId" to parentId) else emptyArray()),
-            "IncludeItemTypes" to type,
-            "Recursive" to "true",
-            "Fields" to "Genres,DateCreated,ProductionYear,ProviderIds",
-            "SortBy" to "DateCreated",
-            "SortOrder" to "Descending",
-            "EnableImageTypes" to "Primary",
-            "ImageTypeLimit" to "1"
-        ).optJSONArray("Items") ?: JSONArray()
+        // Fetched in pages: some servers answer with only the first 100 otherwise.
+        val all = JSONArray()
+        var start = 0
+        while (true) {
+            val page = get(
+                "Users/${s.userId}/Items",
+                *(if (parentId != null) arrayOf("ParentId" to parentId) else emptyArray()),
+                "IncludeItemTypes" to type,
+                "Recursive" to "true",
+                "Fields" to "Genres,DateCreated,ProductionYear,ProviderIds",
+                "SortBy" to "DateCreated",
+                "SortOrder" to "Descending",
+                "EnableImageTypes" to "Primary",
+                "ImageTypeLimit" to "1",
+                "StartIndex" to start.toString(),
+                "Limit" to "500",
+                "EnableTotalRecordCount" to "true"
+            )
+            val items = page.optJSONArray("Items") ?: JSONArray()
+            for (i in 0 until items.length()) all.put(items.get(i))
+            start += items.length()
+            val total = page.optInt("TotalRecordCount", -1)
+            if (items.length() == 0 || (total in 0..start) || (total < 0 && items.length() < 500)) break
+        }
+        return all
     }
 
     suspend fun item(id: String): JSONObject {
