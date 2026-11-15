@@ -284,7 +284,10 @@ fun VodScreen(
             Spacer(Modifier.height(10.dp))
             if (gridItems.isEmpty()) {
                 Centered { Text(if (searching) "Keine Treffer." else "Nichts in dieser Kategorie.", color = Az.Muted) }
-            } else {
+            } else androidx.compose.runtime.CompositionLocalProvider(
+                // Steady scrolling: the focused row always lands at the same height.
+                androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides PosterPivot
+            ) {
                 LazyVerticalGrid(
                     state = gridState,
                     // Five small posters side by side, two to three rows visible on a TV.
@@ -647,5 +650,19 @@ private fun rememberParentalGuard(
             val reason = com.azeyn.player.data.ParentalControl.reason(catalog, item, meta)
             com.azeyn.player.data.PinPrompt.ask(reason) { openFullscreen(content) }
         }
+    }
+}
+
+/**
+ * Moving between posters scrolls the grid so the focused row always sits at
+ * the same height (a little below the top), instead of jumping by whatever
+ * was missing to show it completely.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private val PosterPivot = object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        if (size > containerSize) return offset
+        val target = containerSize * 0.12f
+        return offset - target
     }
 }
