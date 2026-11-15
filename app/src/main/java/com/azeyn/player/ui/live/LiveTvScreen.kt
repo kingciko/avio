@@ -5,6 +5,9 @@ import com.azeyn.player.ui.neonGlow
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
+import com.azeyn.player.ui.neonFocus
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -312,68 +315,23 @@ fun LiveTvScreen(
                 }
             }
         }
-        // Back from the channel list (or search) steps to the groups; from there the menu takes over.
+        // Back from the guide (or search) steps to the groups; from there the menu takes over.
         var channelsFocused by remember { mutableStateOf(false) }
         androidx.activity.compose.BackHandler(enabled = channelsFocused) { focusSelectedGroup() }
-        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp, vertical = 8.dp)
-            .onFocusChanged { channelsFocused = it.hasFocus }) {
-            SectionSearchField(
-                query = state.query,
-                onQueryChange = { state.query = it },
-                placeholder = "Sender suchen"
-            )
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(
-                state = channelListState,
-                // Left from any channel returns to the group it belongs to.
-                modifier = Modifier.fillMaxSize().stopAtBottom().onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && !searching) {
-                        focusSelectedGroup(); true
-                    } else false
-                },
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+
+        fun playLive(index: Int) {
+            val channel = channels.getOrNull(index) ?: return
+            // Locked groups need the parental PIN first.
+            com.azeyn.player.data.PinPrompt.ask(
+                com.azeyn.player.data.ParentalControl.channelReason(source.id, channel.groupId)
             ) {
-                if (channels.isEmpty()) {
-                    item {
-                        Text(
-                            if (searching) "Keine Sender gefunden." else "Keine Sender in dieser Gruppe.",
-                            color = Az.Muted, modifier = Modifier.padding(16.dp)
-                        )
-                    }
-                }
-                itemsIndexed(channels, key = { _, c -> c.key }) { index, channel ->
-                    val isPlaying = channel.key == state.previewChannel?.key
-                    FocusRow(
-                        // OK starts the channel right away in full screen.
-                        onClick = {
-                            // Locked groups need the parental PIN first.
-                            com.azeyn.player.data.PinPrompt.ask(
-                                com.azeyn.player.data.ParentalControl.channelReason(source.id, channel.groupId)
-                            ) {
-                                state.previewChannel = channel
-                                runCatching { com.azeyn.player.data.RecentChannels.add(context.applicationContext, source.id, channel) }
-                                openFull(channels, index)
-                            }
-                        },
-                        onFocused = { state.focusedChannel = channel },
-                        selected = isPlaying,
-                        modifier = (if (index == 0) Modifier.focusRequester(firstChannelFocus) else Modifier)
-                            .then(if (isPlaying) Modifier.focusRequester(previewFocus) else Modifier)
-                    ) {
-                        Text("${index + 1}", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.width(44.dp))
-                        NetImage(channel.logoUrl, Modifier.size(46.dp))
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (catalog.hasEpg) NowLine(catalog, channel)
-                        }
-                        if (isPlaying) Text("▶", color = Az.Cyan, modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
+                state.previewChannel = channel
+                runCatching { com.azeyn.player.data.RecentChannels.add(context.applicationContext, source.id, channel) }
+                openFull(channels, index)
             }
         }
-        EpgPanel(state.focusedChannel ?: channels.firstOrNull(), catalog) { channel, program ->
+
+        fun playCatchup(channel: LiveChannel, program: EpgProgram) {
             // Catch-up plays like a recording (pause, seek) and is not kept in "Weiterschauen".
             scope.launch {
                 val url = catalog.catchupUrl(channel, program) ?: return@launch
@@ -402,121 +360,260 @@ fun LiveTvScreen(
                 }
             }
         }
+
+        // What the remote is on: channel and (optionally) one programme, shown above the guide.
+        var focusedInfo by remember { mutableStateOf<Pair<LiveChannel, EpgProgram?>?>(null) }
+        val nowMs by produceState(System.currentTimeMillis()) {
+            while (true) { kotlinx.coroutines.delay(30_000); value = System.currentTimeMillis() }
+        }
+
+        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp, vertical = 8.dp)
+            .onFocusChanged { channelsFocused = it.hasFocus }) {
+            SectionSearchField(
+                query = state.query,
+                onQueryChange = { state.query = it },
+                placeholder = "Sender suchen"
+            )
+            Spacer(Modifier.height(6.dp))
+            GuideInfo(focusedInfo, nowMs)
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                // Timeline: from the last half hour, 3 hours wide (2 hours on small screens).
+                val stripWidth = maxWidth - GUIDE_CELL - 4.dp
+                val windowMinutes = if (stripWidth < 420.dp) 120 else 180
+                val windowStart = nowMs - nowMs % (30 * 60_000L)
+                val windowEnd = windowStart + windowMinutes * 60_000L
+                val dpPerMin = stripWidth.value / windowMinutes
+                Column(Modifier.fillMaxSize()) {
+                    TimeHeader(windowStart, windowMinutes, dpPerMin)
+                    Box(Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            state = channelListState,
+                            modifier = Modifier.fillMaxSize().stopAtBottom(),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            if (channels.isEmpty()) {
+                                item {
+                                    Text(
+                                        if (searching) "Keine Sender gefunden." else "Keine Sender in dieser Gruppe.",
+                                        color = Az.Muted, modifier = Modifier.padding(16.dp)
+                                    )
+                                }
+                            }
+                            itemsIndexed(channels, key = { _, c -> c.key }) { index, channel ->
+                                val isPlaying = channel.key == state.previewChannel?.key
+                                GuideRow(
+                                    channel = channel,
+                                    number = index + 1,
+                                    catalog = catalog,
+                                    playing = isPlaying,
+                                    windowStart = windowStart,
+                                    windowEnd = windowEnd,
+                                    nowMs = nowMs,
+                                    dpPerMin = dpPerMin,
+                                    cellModifier = (if (index == 0) Modifier.focusRequester(firstChannelFocus) else Modifier)
+                                        .then(if (isPlaying) Modifier.focusRequester(previewFocus) else Modifier),
+                                    onLeft = { if (!searching) focusSelectedGroup() },
+                                    onFocusChannel = { state.focusedChannel = channel; focusedInfo = channel to null },
+                                    onFocusProgram = { p -> focusedInfo = channel to p },
+                                    onPlay = { playLive(index) },
+                                    onProgram = { p ->
+                                        val now = System.currentTimeMillis()
+                                        when {
+                                            p.startMs <= now && now < p.endMs -> playLive(index)
+                                            p.startMs > now -> {
+                                                val set = com.azeyn.player.data.Reminders.toggle(
+                                                    com.azeyn.player.data.Reminder(source.id, channel.key, channel.name, p.title, p.startMs)
+                                                )
+                                                android.widget.Toast.makeText(
+                                                    context, if (set) "Erinnerung gesetzt: ${p.title}" else "Erinnerung entfernt",
+                                                    android.widget.Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                            channel.archiveDays > 0 -> playCatchup(channel, p)
+                                            else -> android.widget.Toast.makeText(
+                                                context, "Für diesen Sender gibt es keine Aufzeichnungen.", android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                        // Accent line at the current time across all rows.
+                        val nowX = GUIDE_CELL + 4.dp + ((nowMs - windowStart) / 60_000f * dpPerMin).dp
+                        Box(Modifier.offset(x = nowX).width(2.dp).fillMaxHeight().background(Az.Cyan.copy(alpha = 0.8f)))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val GUIDE_CELL = 190.dp
+private val GUIDE_ROW = 56.dp
+
+/** Above the guide: the programme (or channel) the remote is on, with what OK does. */
+@Composable
+private fun GuideInfo(info: Pair<LiveChannel, EpgProgram?>?, nowMs: Long) {
+    val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+    Column(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp)) {
+        val (channel, program) = info ?: return@Column
+        if (program == null) {
+            Text(channel.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "OK: Live ansehen" + if (channel.archiveDays > 0) " · Catch-up ${channel.archiveDays} Tag(e)" else "",
+                color = Az.Muted, fontSize = 12.sp
+            )
+            return@Column
+        }
+        val hint = when {
+            program.startMs <= nowMs && nowMs < program.endMs -> "OK: Live ansehen"
+            program.startMs > nowMs -> "OK: Erinnerung an/aus"
+            channel.archiveDays > 0 -> "OK: Aufzeichnung ansehen"
+            else -> "Vorbei"
+        }
+        Text(program.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            channel.name + " · " + clock.format(java.util.Date(program.startMs)) + " – " + clock.format(java.util.Date(program.endMs)) + " · " + hint,
+            color = Az.Cyan, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+        program.description?.let { Text(it, color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+/** Time marks every half hour above the programme rows. */
+@Composable
+private fun TimeHeader(windowStart: Long, windowMinutes: Int, dpPerMin: Float) {
+    val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+    Box(Modifier.fillMaxWidth().height(22.dp)) {
+        for (m in 0 until windowMinutes step 30) {
+            Text(
+                clock.format(java.util.Date(windowStart + m * 60_000L)),
+                color = Az.Muted, fontSize = 12.sp,
+                modifier = Modifier.offset(x = GUIDE_CELL + 4.dp + (m * dpPerMin).dp)
+            )
+        }
     }
 }
 
 /**
- * Right side: the programme of the channel the remote is on. Right from the
- * channel list moves in here: OK on the running programme starts it from the
- * beginning (catch-up), OK on an upcoming one sets a reminder, OK on a past
- * one plays it from the provider's TV archive.
+ * One channel of the guide: number, logo and name, then its programmes as
+ * blocks on the timeline. OK on the channel plays it live; Left goes back to
+ * the groups.
  */
 @Composable
-private fun EpgPanel(channel: LiveChannel?, catalog: LiveCatalog, onPlayCatchup: (LiveChannel, EpgProgram) -> Unit) {
-    val context = LocalContext.current
-    Column(
-        Modifier.width(380.dp).fillMaxHeight().padding(start = 6.dp, top = 12.dp, end = 12.dp)
-            .verticalScroll(androidx.compose.foundation.rememberScrollState())
-    ) {
-        if (channel == null) {
-            Text("Keine Infos", color = Az.Muted, fontSize = 14.sp)
-            return@Column
+private fun GuideRow(
+    channel: LiveChannel,
+    number: Int,
+    catalog: LiveCatalog,
+    playing: Boolean,
+    windowStart: Long,
+    windowEnd: Long,
+    nowMs: Long,
+    dpPerMin: Float,
+    cellModifier: Modifier,
+    onLeft: () -> Unit,
+    onFocusChannel: () -> Unit,
+    onFocusProgram: (EpgProgram) -> Unit,
+    onPlay: () -> Unit,
+    onProgram: (EpgProgram) -> Unit
+) {
+    val info by produceState<NowNext?>(initialValue = null, channel.key) {
+        // Fast scrolling passes rows by without loading anything.
+        kotlinx.coroutines.delay(250)
+        value = if (catalog.hasEpg) catalog.nowNext(channel) else null
+    }
+    // Past programmes (catch-up) only once the row is used.
+    var wantArchive by remember(channel.key) { mutableStateOf(false) }
+    val past by produceState<List<EpgProgram>>(initialValue = emptyList(), channel.key, wantArchive) {
+        if (wantArchive && channel.archiveDays > 0) value = catalog.archive(channel).filter { it.endMs > windowStart }
+    }
+    Row(Modifier.fillMaxWidth().height(GUIDE_ROW), verticalAlignment = Alignment.CenterVertically) {
+        var cellFocused by remember { mutableStateOf(false) }
+        Row(
+            cellModifier.width(GUIDE_CELL).fillMaxHeight()
+                .neonFocus(cellFocused, playing)
+                .onFocusChanged {
+                    cellFocused = it.isFocused
+                    if (it.isFocused) { onFocusChannel(); wantArchive = true }
+                }
+                .onPreviewKeyEvent { e ->
+                    if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft) { onLeft(); true } else false
+                }
+                .clickable(onClick = onPlay)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("$number", color = Az.Muted, fontSize = 12.sp, modifier = Modifier.width(28.dp))
+            NetImage(channel.logoUrl, Modifier.size(34.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(channel.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp, modifier = Modifier.weight(1f))
         }
-        val catchup = channel.archiveDays > 0
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            NetImage(channel.logoUrl, Modifier.size(54.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(channel.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (catchup) "Catch-up: ${channel.archiveDays} Tag(e) · → Programm" else "OK: im Vollbild starten · → Programm",
-                    color = Az.Muted, fontSize = 12.sp
+        Box(Modifier.weight(1f).fillMaxHeight().padding(start = 4.dp)) {
+            val programs = (past + listOfNotNull(info?.now, info?.next) + (info?.later ?: emptyList()))
+                .filter { it.endMs > windowStart && it.startMs < windowEnd }
+                .distinctBy { it.startMs }
+                .sortedBy { it.startMs }
+            if (programs.isEmpty()) {
+                Box(
+                    Modifier.fillMaxSize().background(Az.Elevated.copy(alpha = 0.45f), androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) { Text("Keine Infos", color = Az.Muted, fontSize = 12.sp) }
+            }
+            programs.forEach { p ->
+                val start = maxOf(p.startMs, windowStart)
+                val end = minOf(p.endMs, windowEnd)
+                val x = ((start - windowStart) / 60_000f * dpPerMin).dp
+                val w = (((end - start) / 60_000f * dpPerMin) - 3f).coerceAtLeast(6f).dp
+                ProgramBlock(
+                    program = p,
+                    nowMs = nowMs,
+                    reminded = com.azeyn.player.data.Reminders.items.any {
+                        it.playlistId == catalog.playlist.id && it.channelKey == channel.key && it.startMs == p.startMs
+                    },
+                    modifier = Modifier.offset(x = x).width(w).fillMaxHeight(),
+                    onFocus = { onFocusProgram(p); wantArchive = true },
+                    onClick = { onProgram(p) }
                 )
             }
         }
-        com.azeyn.player.ui.NeonLineHorizontal(Modifier.fillMaxWidth().padding(vertical = 10.dp))
-        val info by produceState<NowNext?>(initialValue = null, channel.key) {
-            value = null
-            // Scrolling quickly through the list loads only where the remote stops.
-            kotlinx.coroutines.delay(250)
-            value = if (catalog.hasEpg) catalog.nowNext(channel) else null
-        }
-        val past by produceState<List<EpgProgram>>(initialValue = emptyList(), channel.key) {
-            value = emptyList()
-            if (!catchup) return@produceState
-            kotlinx.coroutines.delay(400)
-            value = catalog.archive(channel).take(30)
-        }
-        val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-        val day = java.text.SimpleDateFormat("EE dd.MM.", java.util.Locale.getDefault())
-        val now = info?.now
-        val upcoming = listOfNotNull(info?.next) + (info?.later ?: emptyList())
-        if (now == null && upcoming.isEmpty() && past.isEmpty()) {
-            Text("Keine Infos", color = Az.Muted, fontSize = 14.sp)
-            return@Column
-        }
-        if (now != null) {
-            Text("JETZT", color = Az.Cyan, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
-            FocusRow(onClick = { if (catchup) onPlayCatchup(channel, now) }) {
-                Column(Modifier.weight(1f)) {
-                    Text(now.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        clock.format(java.util.Date(now.startMs)) + " – " + clock.format(java.util.Date(now.endMs)) +
-                            if (catchup) "   ⏮ OK: von vorne" else "",
-                        color = Az.Muted, fontSize = 12.sp
-                    )
-                    val total = (now.endMs - now.startMs).coerceAtLeast(1L)
-                    val fraction = ((System.currentTimeMillis() - now.startMs).toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                    Spacer(Modifier.height(4.dp))
-                    LinearProgressIndicator(
-                        progress = { fraction },
-                        modifier = Modifier.fillMaxWidth().height(3.dp),
-                        color = Az.Cyan,
-                        trackColor = Az.Elevated
-                    )
-                }
-            }
-            now.description?.let {
-                Spacer(Modifier.height(6.dp))
-                Text(it, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        if (upcoming.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Text("DANACH · OK: erinnern", color = Az.Cyan, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
-            upcoming.forEach { p ->
-                val reminded = com.azeyn.player.data.Reminders.items.any {
-                    it.playlistId == catalog.playlist.id && it.channelKey == channel.key && it.startMs == p.startMs
-                }
-                FocusRow(onClick = {
-                    val set = com.azeyn.player.data.Reminders.toggle(
-                        com.azeyn.player.data.Reminder(catalog.playlist.id, channel.key, channel.name, p.title, p.startMs)
-                    )
-                    android.widget.Toast.makeText(
-                        context, if (set) "Erinnerung gesetzt: ${p.title}" else "Erinnerung entfernt", android.widget.Toast.LENGTH_SHORT
-                    ).show()
-                }) {
-                    Text(clock.format(java.util.Date(p.startMs)), color = Az.Muted, fontSize = 13.sp, modifier = Modifier.width(52.dp))
-                    Text(p.title, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (reminded) Text("🔔", fontSize = 13.sp)
-                }
-            }
-        }
-        if (past.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Text("VERPASST? · OK: ansehen", color = Az.Cyan, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
-            past.forEach { p ->
-                FocusRow(onClick = { onPlayCatchup(channel, p) }) {
-                    Text(day.format(java.util.Date(p.startMs)) + " " + clock.format(java.util.Date(p.startMs)),
-                        color = Az.Muted, fontSize = 12.sp, modifier = Modifier.width(110.dp))
-                    Text(p.title, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text("⏪", fontSize = 12.sp, color = Az.Muted)
-                }
-            }
+    }
+}
+
+/** A programme on the timeline: running ones tinted with the accent, past ones dimmed. */
+@Composable
+private fun ProgramBlock(program: EpgProgram, nowMs: Long, reminded: Boolean, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val running = program.startMs <= nowMs && nowMs < program.endMs
+    val past = program.endMs <= nowMs
+    val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+    Box(
+        modifier
+            .then(
+                if (focused) Modifier.neonFocus(true)
+                else Modifier.background(
+                    when {
+                        running -> Az.Cyan.copy(alpha = 0.16f)
+                        past -> Color.White.copy(alpha = 0.04f)
+                        else -> Az.Elevated.copy(alpha = 0.7f)
+                    },
+                    androidx.compose.foundation.shape.RoundedCornerShape(3.dp)
+                )
+            )
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocus() }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Column {
+            Text(
+                (if (reminded) "🔔 " else "") + program.title,
+                color = if (past) Color.White.copy(alpha = 0.55f) else Color.White,
+                fontSize = 13.sp, fontWeight = if (running) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            Text(clock.format(java.util.Date(program.startMs)), color = Az.Muted, fontSize = 11.sp, maxLines = 1)
         }
     }
 }
