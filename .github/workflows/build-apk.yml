@@ -93,7 +93,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "AVIO-$VERSION.apk"
           # For Google Drive: upload both as new versions of the two fixed files.
           cp app/build/outputs/apk/release/app-release.apk AVIO.apk
-          jq -n --argjson code "$GITHUB_RUN_NUMBER" --arg name "$VERSION" --arg apk "AVIO-$VERSION.apk" --arg notes "$(git log -1 --pretty=%s)" \
+          jq -n --argjson code "$GITHUB_RUN_NUMBER" --arg name "$VERSION" --arg apk "https://avio.cko.pp.ua/AVIO-$VERSION.apk" --arg notes "$(git log -1 --pretty=%s)" \
             '{versionCode: $code, versionName: $name, apk: $apk, notes: $notes}' > latest.json
           cat latest.json
 
