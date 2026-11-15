@@ -41,7 +41,7 @@ val Manrope = FontFamily(
 )
 
 /** The five stripes of the AVIO play mark, outside to inside (viewBox 420 x 420). */
-private val SYMBOL_PATHS = listOf(
+internal val SYMBOL_PATHS = listOf(
     "M 115,64 C 132,48 158,48 178,60 L 316,140 C 340,154 354,179 354,207 C 354,235 340,260 316,274 L 178,354 C 158,366 132,366 115,350 C 96,336 86,315 86,292 L 86,122 C 86,99 96,78 115,64 Z",
     "M 128,88 C 143,78 160,78 176,88 L 298,158 C 317,169 328,187 328,207 C 328,227 317,245 298,256 L 176,326 C 160,336 143,336 128,326 C 113,315 104,298 104,280 L 104,134 C 104,116 113,99 128,88 Z",
     "M 141,111 C 153,103 167,103 180,111 L 280,169 C 295,178 304,192 304,207 C 304,222 295,236 280,245 L 180,303 C 167,311 153,311 141,303 C 129,295 122,282 122,267 L 122,147 C 122,132 129,119 141,111 Z",
@@ -50,11 +50,11 @@ private val SYMBOL_PATHS = listOf(
 )
 
 /** Box of the mark inside its 420 x 420 view box, with room for the stroke. */
-private const val MARK_LEFT = 80f
-private const val MARK_TOP = 42f
-private const val MARK_SIZE = 330f
+internal const val MARK_LEFT = 80f
+internal const val MARK_TOP = 42f
+internal const val MARK_SIZE = 330f
 
-private val MetalBrush = Brush.linearGradient(
+internal val MetalBrush = Brush.linearGradient(
     0f to Color(0xFFF5F7FA), 0.45f to Color(0xFFAEB6C0), 0.75f to Color(0xFF737C87), 1f to Color(0xFFE5E9EE),
     start = Offset(MARK_LEFT, MARK_TOP), end = Offset(MARK_LEFT + MARK_SIZE, MARK_TOP + MARK_SIZE)
 )
