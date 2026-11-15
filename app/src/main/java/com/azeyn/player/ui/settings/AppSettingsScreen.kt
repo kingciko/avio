@@ -267,6 +267,24 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         }
             }
             SettingsCategory.LOOK -> {
+        Section("Bildrand (Overscan)")
+        Text("Schneidet dein Fernseher die Ränder ab, rückt AVIO Menüs und Listen etwas nach innen.", color = Az.Muted, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.azeyn.player.ui.ScreenFit.overscanLabels.forEachIndexed { i, label ->
+                ChoiceTile(label, selected = i == com.azeyn.player.ui.ScreenFit.overscan) {
+                    com.azeyn.player.ui.ScreenFit.setOverscan(context, i)
+                }
+            }
+        }
+        Section("Senderliste im Player")
+        Text("Breite von Gruppen- und Senderliste beim Live-TV-Schauen.", color = Az.Muted, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.azeyn.player.ui.ScreenFit.listLabels.forEachIndexed { i, label ->
+                ChoiceTile(label, selected = i == com.azeyn.player.ui.ScreenFit.listWidth) {
+                    com.azeyn.player.ui.ScreenFit.setListWidth(context, i)
+                }
+            }
+        }
         Section("Darstellung")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             com.azeyn.player.data.UiSize.entries.forEach { option ->

@@ -117,6 +117,7 @@ class MainActivity : ComponentActivity() {
         com.azeyn.player.data.ParentalControl.load(this)
         com.azeyn.player.data.Reminders.load(this)
         com.azeyn.player.data.Downloads.load(this)
+        com.azeyn.player.ui.ScreenFit.load(this)
         com.azeyn.player.ui.ImageSetup.install(applicationContext)
         com.azeyn.player.data.AppLog.init(applicationContext)
         com.azeyn.player.data.AppLog.i("App", "Start · Version " + com.azeyn.player.BuildConfig.VERSION_NAME)
@@ -330,7 +331,8 @@ private fun AzeynApp() {
             Box(Modifier.fillMaxSize().background(Color.Black)) { fullscreenContent() }
         } else
         androidx.compose.runtime.CompositionLocalProvider(com.azeyn.player.ui.LocalContentEntry provides contentEntry) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Margin against overscan (Settings → Darstellung → Bildrand).
+        BoxWithConstraints(Modifier.fillMaxSize().background(com.azeyn.player.ui.Az.Bg).padding(com.azeyn.player.ui.ScreenFit.insets())) {
         val screenW = maxWidth
         val screenH = maxHeight
         Box(Modifier.fillMaxSize().background(com.azeyn.player.ui.Az.Bg)) {

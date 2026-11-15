@@ -473,7 +473,7 @@ fun LivePlayerScreen(
                 nowNext = nowNext,
                 hasEpg = catalog.hasEpg,
                 quality = videoSize?.let(::qualityLabel),
-                modifier = Modifier.align(Alignment.BottomCenter)
+                modifier = Modifier.align(Alignment.BottomCenter).padding(com.azeyn.player.ui.ScreenFit.insets())
             ) {
                 // Same icons as the movie player; left/right reaches them.
                 Row(
@@ -551,13 +551,15 @@ fun LivePlayerScreen(
 
         if (listOpen) BoxWithConstraints(Modifier.fillMaxSize()) {
             val listFocusIndex = if (listGroupId == playGroupId) index else 0
-            // Same look as the main menu: 50 % black panels, a neon tube between groups and channels.
-            val groupWidth = maxWidth * 0.17f
-            val channelWidth = if (groupsOpen) maxWidth * 0.27f else maxWidth * 0.32f
+            // 50 % black panels side by side; widths and edge margin from Settings → Darstellung.
+            val fit = com.azeyn.player.ui.ScreenFit
+            val groupWidth = maxWidth * fit.groupFraction
+            val channelWidth = maxWidth * fit.channelFraction
             Row(
                 Modifier
                     .align(Alignment.CenterStart)
                     .fillMaxHeight()
+                    .padding(com.azeyn.player.ui.ScreenFit.insets())
             ) {
                 if (groupsOpen) {
                     LazyColumn(
@@ -583,7 +585,7 @@ fun LivePlayerScreen(
                     }
                 }
                 Column(
-                    Modifier.offset(x = if (groupsOpen) (-22).dp else 0.dp)
+                    Modifier
                         .width(channelWidth).fillMaxHeight()
                         .background(Color.Black.copy(alpha = 0.5f)).padding(6.dp)
                 ) {
