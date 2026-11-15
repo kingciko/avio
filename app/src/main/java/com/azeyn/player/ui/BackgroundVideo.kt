@@ -88,6 +88,16 @@ fun BackgroundVideo(modifier: Modifier = Modifier) {
         }
     }
     DisposableEffect(player) { onDispose { player.release() } }
+    // The waves pause while the app is in the background.
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner, player) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) player.pause()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) player.play()
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
     Box(modifier.background(Color.Black)) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),

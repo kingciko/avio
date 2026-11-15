@@ -72,6 +72,30 @@ private val Violet: Color get() = com.azeyn.player.ui.Az.Violet
 private val Muted: Color get() = com.azeyn.player.ui.Az.Muted
 
 class MainActivity : ComponentActivity() {
+    /**
+     * Home while a player is open: phones continue in a small picture-in-picture
+     * window; on TVs the app goes to the background and playback stops.
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (android.os.Build.VERSION.SDK_INT >= 26 &&
+            com.azeyn.player.playback.PlaybackLifecycle.playerActive &&
+            !com.azeyn.player.ui.isTvDevice(this) &&
+            packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        ) {
+            runCatching {
+                enterPictureInPictureMode(
+                    android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9)).build()
+                )
+            }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        com.azeyn.player.playback.PlaybackLifecycle.inPip = isInPictureInPictureMode
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         super.onCreate(savedInstanceState)

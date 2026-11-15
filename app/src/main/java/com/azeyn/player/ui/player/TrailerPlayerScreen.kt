@@ -125,6 +125,15 @@ fun TrailerPlayerScreen(
         }
     }
     DisposableEffect(Unit) { onDispose { view.release() } }
+    // Trailer stops when the app goes to the background.
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) ytPlayer?.pause()
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(Unit) {
         candidates = TrailerRepository.candidates(title, trailerRef, tmdbId, year, series)

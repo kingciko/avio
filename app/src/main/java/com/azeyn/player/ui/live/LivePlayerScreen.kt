@@ -119,6 +119,7 @@ fun LivePlayerScreen(
     var statsOpen by remember { mutableStateOf(false) }
     var sleepOpen by remember { mutableStateOf(false) }
     com.azeyn.player.playback.AutoFrameRate(player, live = true)
+    com.azeyn.player.playback.StopInBackground(player, live = true)
     val resizeModes = remember {
         listOf(
             AspectRatioFrameLayout.RESIZE_MODE_FIT,
@@ -462,7 +463,7 @@ fun LivePlayerScreen(
             )
         }
 
-        if (infoVisible && !listOpen && current != null) {
+        if (infoVisible && !listOpen && current != null && !com.azeyn.player.playback.PlaybackLifecycle.inPip) {
             val favoriteKey = FavoritesRepository.key(catalog.playlist.id, current.key)
             val isFavorite = favoriteKey in favoriteKeys
             InfoBar(

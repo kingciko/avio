@@ -161,6 +161,7 @@ fun VodPlayerScreen(
     var sleepOpen by remember { mutableStateOf(false) }
     if (sleepOpen) SleepTimerDialog { sleepOpen = false }
     com.azeyn.player.playback.AutoFrameRate(player, live = false)
+    com.azeyn.player.playback.StopInBackground(player, live = false)
     val history = remember { PlaybackHistoryRepository(context.applicationContext) }
     val favorites = remember { FavoritesRepository(context.applicationContext) }
     val resizeModes = remember {
@@ -449,7 +450,7 @@ fun VodPlayerScreen(
         }
     }
     LaunchedEffect(controlsTick, controls, sheet, playing) {
-        if (controls && sheet == null && playing) {
+        if (controls && sheet == null && playing && !com.azeyn.player.playback.PlaybackLifecycle.inPip) {
             delay(5000)
             controls = false
         }
@@ -555,7 +556,7 @@ fun VodPlayerScreen(
             PauseScreen(entry)
         }
 
-        if (controls && !pauseScreen) {
+        if (controls && !pauseScreen && !com.azeyn.player.playback.PlaybackLifecycle.inPip) {
             // Top: back, title, clock.
             Row(
                 Modifier

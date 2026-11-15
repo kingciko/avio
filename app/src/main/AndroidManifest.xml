@@ -8,7 +8,9 @@
         <!-- Icon and TV banner also on the activity: some TV launchers only look here. -->
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape"
             android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
-            android:banner="@drawable/tv_banner" android:label="AVIO">
+            android:banner="@drawable/tv_banner" android:label="AVIO"
+            android:supportsPictureInPicture="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
