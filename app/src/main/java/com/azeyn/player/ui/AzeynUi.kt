@@ -1,5 +1,6 @@
 package com.azeyn.player.ui
 
+import com.azeyn.player.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
@@ -134,10 +135,10 @@ fun SectionSearchField(
                 .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
-            androidx.compose.material3.Icon(AzIcons.Search, contentDescription = "Suchen", tint = Color.White,
+            androidx.compose.material3.Icon(AzIcons.Search, contentDescription = tr("Suchen"), tint = Color.White,
                 modifier = Modifier.size(18.dp))
             androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
-            Text(query.ifBlank { "Suchen" }, color = if (query.isBlank()) Az.Muted else Color.White, fontSize = 14.sp, maxLines = 1)
+            Text(query.ifBlank { tr("Suchen") }, color = if (query.isBlank()) Az.Muted else Color.White, fontSize = 14.sp, maxLines = 1)
         }
         return
     }
@@ -147,7 +148,7 @@ fun SectionSearchField(
     androidx.compose.material3.OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        placeholder = { Text(placeholder, color = Az.Muted, fontSize = 14.sp) },
+        placeholder = { Text(tr(placeholder), color = Az.Muted, fontSize = 14.sp) },
         singleLine = true,
         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp),
         shape = RoundedCornerShape(4.dp),
@@ -262,13 +263,13 @@ fun ChoiceTile(
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
         Text(
-            (if (selected) "✓ " else "") + title, color = Color.White, fontSize = 14.sp,
+            (if (selected) "✓ " else "") + tr(title), color = Color.White, fontSize = 14.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
         subtitle?.let {
             Text(
-                "  $it", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp,
+                "  " + tr(it), color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }

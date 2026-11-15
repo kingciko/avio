@@ -1,5 +1,6 @@
 package com.azeyn.player.ui
 
+import com.azeyn.player.ui.tr
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.Image
@@ -66,20 +67,20 @@ fun LogDownloadPanel(onDismiss: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 if (qr != null) Image(qr.asImageBitmap(), "QR-Code", Modifier.size(200.dp))
-                else Text(if (failed) "Kein Netzwerk" else "…", color = Color.Black)
+                else Text(if (failed) tr("Kein Netzwerk") else "…", color = Color.Black)
             }
             Column(Modifier.width(320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Protokoll aufs Handy", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Protokoll aufs Handy"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Handy ins gleiche WLAN, QR-Code scannen – die Datei „avio-protokoll.txt“ wird heruntergeladen. " +
+                    tr("Handy ins gleiche WLAN, QR-Code scannen – die Datei „avio-protokoll.txt“ wird heruntergeladen. ") +
                         "Zugangsdaten und Serveradressen sind darin unkenntlich gemacht.",
                     color = Az.Muted, fontSize = 14.sp
                 )
                 address?.let {
-                    Text("Oder im Browser öffnen:", color = Az.Muted, fontSize = 12.sp)
+                    Text(tr("Oder im Browser öffnen:"), color = Az.Muted, fontSize = 12.sp)
                     Text(it, color = Az.Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
-                if (failed) Text("Der Fernseher ist mit keinem Netzwerk verbunden.", color = Az.Error, fontSize = 13.sp)
+                if (failed) Text(tr("Der Fernseher ist mit keinem Netzwerk verbunden."), color = Az.Error, fontSize = 13.sp)
                 Spacer(Modifier.height(6.dp))
                 TvPill("Schließen", modifier = Modifier.focusRequester(closeFocus), onClick = onDismiss)
             }

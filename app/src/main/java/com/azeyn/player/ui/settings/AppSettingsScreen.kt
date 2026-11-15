@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.settings
 
+import com.azeyn.player.ui.tr
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -80,7 +81,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text("Einstellungen", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(tr("Einstellungen"), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
 
         // Categories: only the chosen one is shown below.
         var category by remember { mutableStateOf(SettingsCategory.GENERAL) }
@@ -113,37 +114,37 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             ) {
                 CatalogSettings.clearCatalog(context)
                 lastUpdated = 0L
-                message = "Playlist wird beim nächsten Öffnen neu geladen."
+                message = tr("Playlist wird beim nächsten Öffnen neu geladen.")
                 onDataRefreshed()
             }
         }
 
         Section("Inhalte")
         FocusRow(onClick = onOpenPlaylists) {
-            Text("Playlists verwalten", color = Color.White, modifier = Modifier.weight(1f))
+            Text(tr("Playlists verwalten"), color = Color.White, modifier = Modifier.weight(1f))
             Text("›", color = Az.Muted, fontSize = 20.sp)
         }
         FocusRow(onClick = {
             scope.launch {
                 runCatching { PlaybackHistoryRepository(context.applicationContext).clear() }
-                    .onSuccess { message = "Verlauf und Weiterschauen wurden gelöscht." }
-                    .onFailure { message = it.message ?: "Verlauf konnte nicht gelöscht werden." }
+                    .onSuccess { message = tr("Verlauf und Weiterschauen wurden gelöscht.") }
+                    .onFailure { message = it.message ?: tr("Verlauf konnte nicht gelöscht werden.") }
             }
         }) {
-            Text("Verlauf löschen", color = Color.White, modifier = Modifier.weight(1f))
+            Text(tr("Verlauf löschen"), color = Color.White, modifier = Modifier.weight(1f))
         }
         FocusRow(onClick = {
             val loader = SingletonImageLoader.get(context)
             loader.memoryCache?.clear()
             loader.diskCache?.clear()
-            message = "Bildcache geleert."
+            message = tr("Bildcache geleert.")
         }) {
-            Text("Bildcache leeren", color = Color.White, modifier = Modifier.weight(1f))
+            Text(tr("Bildcache leeren"), color = Color.White, modifier = Modifier.weight(1f))
         }
 
         Section("Zusatz-EPG")
         Text(
-            "Freie Programmdaten (epgshare01) für Sender, zu denen dein Anbieter kein Programm liefert. " +
+            tr("Freie Programmdaten (epgshare01) für Sender, zu denen dein Anbieter kein Programm liefert. ") +
                 "AVIO erkennt die Länder deiner Playlists selbst (z. B. „DE:“, „TR |“) und lädt nur diese. Aktualisierung alle 12 Stunden.",
             color = Az.Muted, fontSize = 13.sp
         )
@@ -154,7 +155,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             }
             if (extraOn) ChoiceTile("Jetzt aktualisieren", "Programmdaten neu laden") {
                 scope.launch {
-                    message = "Zusatz-EPG wird geladen …"
+                    message = tr("Zusatz-EPG wird geladen …")
                     runCatching {
                         val playlists = com.azeyn.player.data.PlaylistRepository(context.applicationContext).all()
                             .filter { it.kind == "XTREAM" || it.kind == "M3U" }
@@ -169,7 +170,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         }
         if (extraOn && com.azeyn.player.data.ExtraEpg.detected.isNotEmpty()) {
             Text(
-                "Erkannte Länder: " + com.azeyn.player.data.ExtraEpg.detected.joinToString { com.azeyn.player.data.ExtraEpg.countryName(it) },
+                tr("Erkannte Länder: ") + com.azeyn.player.data.ExtraEpg.detected.joinToString { com.azeyn.player.data.ExtraEpg.countryName(it) },
                 color = Az.Muted, fontSize = 12.sp
             )
         }
@@ -189,7 +190,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             SettingsCategory.PLAYBACK -> {
         Section("Bild-Ton-Sync")
         Text(
-            "Bild-Ton-Sync über die TV-Hardware hilft, wenn der Ton bei 4K hinterherläuft. Greift ab dem nächsten Sender/Film.",
+            tr("Bild-Ton-Sync über die TV-Hardware hilft, wenn der Ton bei 4K hinterherläuft. Greift ab dem nächsten Sender/Film."),
             color = Az.Muted, fontSize = 13.sp
         )
         var tunneling by remember { mutableStateOf(com.azeyn.player.playback.PlaybackSettings.tunneling(context)) }
@@ -203,7 +204,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         }
 
         Section("Puffer")
-        Text("Wie viel vorgeladen wird: kleiner schaltet schneller um, größer hat weniger Aussetzer.", color = Az.Muted, fontSize = 13.sp)
+        Text(tr("Wie viel vorgeladen wird: kleiner schaltet schneller um, größer hat weniger Aussetzer."), color = Az.Muted, fontSize = 13.sp)
         var buffer by remember { mutableStateOf(com.azeyn.player.playback.PlaybackSettings.buffer(context)) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             com.azeyn.player.playback.BufferSize.entries.forEach { option ->
@@ -215,7 +216,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
 
         Section("Audio-Decoder")
         Text(
-            "FFmpeg (Software) dekodiert Dolby Digital (AC3/E-AC3), DTS, TrueHD und MP2 in der App. Hilft, wenn der Ton fehlt, hakt oder nicht synchron ist." +
+            tr("FFmpeg (Software) dekodiert Dolby Digital (AC3/E-AC3), DTS, TrueHD und MP2 in der App. Hilft, wenn der Ton fehlt, hakt oder nicht synchron ist.") +
                 if (!com.azeyn.player.playback.PlayerFactory.ffmpegAvailable()) " (FFmpeg ist auf diesem Gerät nicht verfügbar.)" else "",
             color = Az.Muted, fontSize = 13.sp
         )
@@ -229,7 +230,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         }
 
         Section("User-Agent")
-        Text("Mit welcher Kennung AVIO Streams abruft. Manche Anbieter liefern nur an bestimmte Player – dann hier wechseln. Gilt ab dem nächsten Sender/Film.",
+        Text(tr("Mit welcher Kennung AVIO Streams abruft. Manche Anbieter liefern nur an bestimmte Player – dann hier wechseln. Gilt ab dem nächsten Sender/Film."),
             color = Az.Muted, fontSize = 13.sp)
         var agent by remember { mutableStateOf(com.azeyn.player.playback.PlaybackSettings.userAgent(context)) }
         var customAgent by remember { mutableStateOf(com.azeyn.player.playback.PlaybackSettings.customUserAgent(context)) }
@@ -246,14 +247,14 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
                     keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
                 com.azeyn.player.ui.TvPill("Speichern", selected = true) {
                     com.azeyn.player.playback.PlaybackSettings.setUserAgent(context, agent, customAgent)
-                    message = "User-Agent gespeichert."
+                    message = tr("User-Agent gespeichert.")
                 }
             }
         }
 
         Section("Bildrate anpassen (AFR)")
         Text(
-            "Stellt den Fernseher auf die Bildrate des Senders/Films um (z. B. 50 Hz). Das Bild läuft gleichmäßiger; " +
+            tr("Stellt den Fernseher auf die Bildrate des Senders/Films um (z. B. 50 Hz). Das Bild läuft gleichmäßiger; ") +
                 "beim Start ist der Bildschirm kurz schwarz. Nicht jedes Gerät unterstützt das.",
             color = Az.Muted, fontSize = 13.sp
         )
@@ -269,8 +270,23 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         }
             }
             SettingsCategory.LOOK -> {
+        Section("Sprache")
+        Text(tr("Sprache der App – unabhängig von der Sprache des Fernsehers."), color = Az.Muted, fontSize = 13.sp)
+        val chosenLanguage = remember { com.azeyn.player.data.AppLanguage.chosen(context) }
+        com.azeyn.player.data.AppLanguage.choices.chunked(4).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (code, name) ->
+                    ChoiceTile(name, selected = code == chosenLanguage) {
+                        if (code != chosenLanguage) {
+                            com.azeyn.player.data.AppLanguage.setChosen(context, code)
+                            (context as? android.app.Activity)?.recreate()
+                        }
+                    }
+                }
+            }
+        }
         Section("Bildrand (Overscan)")
-        Text("Schneidet dein Fernseher die Ränder ab, rückt AVIO Menüs und Listen etwas nach innen.", color = Az.Muted, fontSize = 13.sp)
+        Text(tr("Schneidet dein Fernseher die Ränder ab, rückt AVIO Menüs und Listen etwas nach innen."), color = Az.Muted, fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             com.azeyn.player.ui.ScreenFit.overscanLabels.forEachIndexed { i, label ->
                 ChoiceTile(label, selected = i == com.azeyn.player.ui.ScreenFit.overscan) {
@@ -279,7 +295,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             }
         }
         Section("Senderliste im Player")
-        Text("Breite von Gruppen- und Senderliste beim Live-TV-Schauen.", color = Az.Muted, fontSize = 13.sp)
+        Text(tr("Breite von Gruppen- und Senderliste beim Live-TV-Schauen."), color = Az.Muted, fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             com.azeyn.player.ui.ScreenFit.listLabels.forEachIndexed { i, label ->
                 ChoiceTile(label, selected = i == com.azeyn.player.ui.ScreenFit.listWidth) {
@@ -303,7 +319,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             SettingsCategory.MEDIA -> {
         Section("Mediaserver")
         Text(
-            "Eigene Mediatheken verbinden – Jellyfin, Emby und Plex, jeweils ein Server. Jeder verbundene Server bekommt einen eigenen Eintrag im Menü.",
+            tr("Eigene Mediatheken verbinden – Jellyfin, Emby und Plex, jeweils ein Server. Jeder verbundene Server bekommt einen eigenen Eintrag im Menü."),
             color = Az.Muted, fontSize = 13.sp
         )
         ServerLoginSection(com.azeyn.player.data.MediaServerType.JELLYFIN) { message = it }
@@ -317,7 +333,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         UpdateSection { message = it }
         Section("Fehlerprotokoll")
         Text(
-            "Zeichnet auf, was die App lädt und welche Fehler auftreten. Zugangsdaten und Serveradressen werden unkenntlich gemacht.",
+            tr("Zeichnet auf, was die App lädt und welche Fehler auftreten. Zugangsdaten und Serveradressen werden unkenntlich gemacht."),
             color = Az.Muted, fontSize = 13.sp
         )
         var logPanel by remember { mutableStateOf(false) }
@@ -327,25 +343,25 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             if (!tv) {
                 ChoiceTile("Teilen", "Mail, Messenger …") {
                     runCatching { com.azeyn.player.ui.shareLog(context) }
-                        .onFailure { message = "Teilen ist auf diesem Gerät nicht möglich." }
+                        .onFailure { message = tr("Teilen ist auf diesem Gerät nicht möglich.") }
                 }
             }
             ChoiceTile("Löschen", "Neu beginnen") {
                 com.azeyn.player.data.AppLog.clear()
-                message = "Protokoll gelöscht."
+                message = tr("Protokoll gelöscht.")
             }
         }
         if (logPanel) com.azeyn.player.ui.LogDownloadPanel(onDismiss = { logPanel = false })
 
         Section("Über AVIO")
         com.azeyn.player.ui.AvioLogo(size = 34.sp, showClaim = true)
-        Text("Version " + com.azeyn.player.BuildConfig.VERSION_NAME + " (" + com.azeyn.player.BuildConfig.VERSION_CODE + ")" +
+        Text(tr("Version ") + com.azeyn.player.BuildConfig.VERSION_NAME + " (" + com.azeyn.player.BuildConfig.VERSION_CODE + ")" +
             " · Signatur " + com.azeyn.player.data.AppLog.signature(context),
             color = Az.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
 
         Section("Lizenz")
         Text(
-            "Lizenzen (monatlich, jährlich, Lifetime) werden ausschließlich auf der AVIO-Website gekauft und verwaltet. " +
+            tr("Lizenzen (monatlich, jährlich, Lifetime) werden ausschließlich auf der AVIO-Website gekauft und verwaltet. ") +
                 "Es gibt keine In-App-Käufe.",
             color = Az.Muted, fontSize = 13.sp
         )
@@ -369,8 +385,7 @@ private enum class SettingsCategory(val label: String) {
 
 @Composable
 private fun Section(title: String) {
-    Text(
-        title.uppercase(Locale.getDefault()), color = Az.Cyan, fontSize = 12.sp, letterSpacing = 2.sp,
+    Text(tr(title).uppercase(Locale.getDefault()), color = Az.Cyan, fontSize = 12.sp, letterSpacing = 2.sp,
         modifier = Modifier.padding(top = 18.dp, bottom = 4.dp)
     )
 }
@@ -409,7 +424,7 @@ private fun BackdropSection(onChanged: () -> Unit, onMessage: (String) -> Unit) 
         }
     }
     if (mode == BackdropMode.AURORA || mode == BackdropMode.POSTERS || mode == BackdropMode.CUSTOM) {
-        Text("Bild wechselt alle", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+        Text(tr("Bild wechselt alle"), color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BackdropInterval.entries.forEach { option ->
                 ChoiceTile(option.label, selected = option == interval) {
@@ -421,22 +436,22 @@ private fun BackdropSection(onChanged: () -> Unit, onMessage: (String) -> Unit) 
         }
     }
     if (mode == BackdropMode.CUSTOM) {
-        Text("Eigene Bilder", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+        Text(tr("Eigene Bilder"), color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
         FocusRow(onClick = {
             try {
                 picker.launch(arrayOf("image/*"))
             } catch (e: ActivityNotFoundException) {
-                onMessage("Auf diesem Gerät gibt es keine Bildauswahl – füge die Bilder per Link hinzu.")
+                onMessage(tr("Auf diesem Gerät gibt es keine Bildauswahl – füge die Bilder per Link hinzu."))
             }
         }) {
-            Text("Bilder vom Gerät hinzufügen", color = Color.White, modifier = Modifier.weight(1f))
+            Text(tr("Bilder vom Gerät hinzufügen"), color = Color.White, modifier = Modifier.weight(1f))
             Text("+", color = Az.Cyan, fontSize = 20.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionSearchField(
                 query = link,
                 onQueryChange = { link = it },
-                placeholder = "Bild-Link (https://…)",
+                placeholder = tr("Bild-Link (https://…)"),
                 modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(8.dp))
@@ -448,14 +463,14 @@ private fun BackdropSection(onChanged: () -> Unit, onMessage: (String) -> Unit) 
                     link = ""
                     onChanged()
                 } else {
-                    onMessage("Bitte einen Link beginnend mit https:// eingeben.")
+                    onMessage(tr("Bitte einen Link beginnend mit https:// eingeben."))
                 }
             }) {
-                Text("Hinzufügen", color = Color.White)
+                Text(tr("Hinzufügen"), color = Color.White)
             }
         }
         if (images.isEmpty()) {
-            Text("Noch keine eigenen Bilder – bis dahin läuft Aurora.", color = Az.Muted, fontSize = 12.sp)
+            Text(tr("Noch keine eigenen Bilder – bis dahin läuft Aurora."), color = Az.Muted, fontSize = 12.sp)
         }
         images.forEach { image ->
             FocusRow(onClick = {
@@ -470,7 +485,7 @@ private fun BackdropSection(onChanged: () -> Unit, onMessage: (String) -> Unit) 
                     color = Color.White, fontSize = 13.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
                 )
-                Text("Entfernen", color = Az.Muted, fontSize = 12.sp)
+                Text(tr("Entfernen"), color = Az.Muted, fontSize = 12.sp)
             }
         }
     }
@@ -487,7 +502,7 @@ private fun WeatherSection(onMessage: (String) -> Unit) {
 
     Section("Wetter")
     Text(
-        place?.let { "Standort: ${it.name} · Daten von Open-Meteo" } ?: "Kein Standort – das Wetter wird nicht angezeigt.",
+        place?.let { "Standort: ${it.name} · Daten von Open-Meteo" } ?: tr("Kein Standort – das Wetter wird nicht angezeigt."),
         color = Az.Muted, fontSize = 13.sp
     )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -499,7 +514,7 @@ private fun WeatherSection(onMessage: (String) -> Unit) {
             if (query.isBlank()) return@TvPill
             scope.launch {
                 results = runCatching { com.azeyn.player.data.WeatherRepository.search(query) }.getOrDefault(emptyList())
-                if (results.isEmpty()) onMessage("Kein Ort gefunden.")
+                if (results.isEmpty()) onMessage(tr("Kein Ort gefunden."))
             }
         }
         if (place != null) {
@@ -519,7 +534,7 @@ private fun WeatherSection(onMessage: (String) -> Unit) {
             onMessage("Wetter für ${found.name} eingestellt.")
         }) {
             Text(found.name, color = Color.White, modifier = Modifier.weight(1f))
-            Text("Übernehmen", color = Az.Cyan, fontSize = 13.sp)
+            Text(tr("Übernehmen"), color = Az.Cyan, fontSize = 13.sp)
         }
     }
 }
@@ -539,7 +554,7 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
                 check = result
                 com.azeyn.player.data.AppLog.i("Update", "Geprüft: ${result.versionName} (${result.versionCode}), Signatur ${result.signature}, installiert ${result.installedVersionCode}/${result.installedSignature}")
             }
-            .onFailure { onMessage(it.message ?: "Datei konnte nicht gelesen werden.") }
+            .onFailure { onMessage(it.message ?: tr("Datei konnte nicht gelesen werden.")) }
     }
 
     // In-app update from the update address.
@@ -556,7 +571,7 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
             scope.launch {
                 val found = com.azeyn.player.data.UpdateChecker.check(context)
                 checking = false
-                if (found != null) available = found else onMessage("AVIO ist aktuell (oder die Update-Adresse ist nicht erreichbar).")
+                if (found != null) available = found else onMessage(tr("AVIO ist aktuell (oder die Update-Adresse ist nicht erreichbar)."))
             }
         }
         ChoiceTile("Beim Start", "Automatisch prüfen", selected = auto) {
@@ -567,7 +582,7 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
         }
     }
     Text(
-        if (com.azeyn.player.data.UpdateChecker.customUrl(context).isBlank()) "Update-Quelle: AVIO-Updateserver (avio.cko.pp.ua)."
+        if (com.azeyn.player.data.UpdateChecker.customUrl(context).isBlank()) tr("Update-Quelle: AVIO-Updateserver (avio.cko.pp.ua).")
         else "Update-Quelle: eigene Adresse (unten). Leeren, um den AVIO-Updateserver zu nutzen.",
         color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)
     )
@@ -576,14 +591,14 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
         com.azeyn.player.ui.TvTextField(address, { address = it }, "Eigene Adresse (optional, latest.json)", Modifier.weight(1f))
         com.azeyn.player.ui.TvPill("Speichern") {
             com.azeyn.player.data.UpdateChecker.setUrl(context, address)
-            onMessage(if (address.isBlank()) "Hinterlegte Update-Quelle wird verwendet." else "Eigene Update-Adresse gespeichert.")
+            onMessage(if (address.isBlank()) tr("Hinterlegte Update-Quelle wird verwendet.") else tr("Eigene Update-Adresse gespeichert."))
         }
     }
     available?.let { com.azeyn.player.ui.UpdateDialog(it, onDismiss = { available = null }) }
 
     Section("Update aus Datei")
     Text(
-        "APK-Datei auswählen – die App prüft Version und Signatur und installiert das Update ohne Deinstallieren.",
+        tr("APK-Datei auswählen – die App prüft Version und Signatur und installiert das Update ohne Deinstallieren."),
         color = Az.Muted, fontSize = 13.sp
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -591,14 +606,14 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
             try {
                 picker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*"))
             } catch (e: ActivityNotFoundException) {
-                onMessage("Auf diesem Gerät gibt es keine Dateiauswahl.")
+                onMessage(tr("Auf diesem Gerät gibt es keine Dateiauswahl."))
             }
         }
         val current = check
         if (current != null && current.problem == null) {
             ChoiceTile("Installieren", "Version ${current.versionName}", selected = true) {
                 if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-                    onMessage("Bitte erlauben: AVIO darf Apps installieren.")
+                    onMessage(tr("Bitte erlauben: AVIO darf Apps installieren."))
                     runCatching {
                         context.startActivity(
                             Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName))
@@ -644,7 +659,7 @@ private fun AccentSection() {
         }
     }
     if (wallpapers.isNotEmpty()) {
-        Text("Eigene Wallpaper – OK wählt aus, „Entfernen“ löscht das gewählte.", color = Az.Muted, fontSize = 12.sp)
+        Text(tr("Eigene Wallpaper – OK wählt aus, „Entfernen“ löscht das gewählte."), color = Az.Muted, fontSize = 12.sp)
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(wallpapers.size) { i ->
                 val file = wallpapers[i]
@@ -671,7 +686,7 @@ private fun AccentSection() {
     }
 
     Section("Neonfarbe")
-    Text("Farbe der Leuchtlinie am Menü, der Auswahl und des Leuchtens hinter den Postern.", color = Az.Muted, fontSize = 13.sp)
+    Text(tr("Farbe der Leuchtlinie am Menü, der Auswahl und des Leuchtens hinter den Postern."), color = Az.Muted, fontSize = 13.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
         com.azeyn.player.data.AccentSetting.presets.forEach { (name, color) ->
             ColorSwatch(color, selected = color == current, label = name) {
@@ -679,7 +694,7 @@ private fun AccentSection() {
             }
         }
     }
-    Text("Eigene Farbe", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+    Text(tr("Eigene Farbe"), color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(com.azeyn.player.data.AccentSetting.palette.size) { i ->
             val color = com.azeyn.player.data.AccentSetting.palette[i]
@@ -743,7 +758,7 @@ private fun ServerLoginSection(type: com.azeyn.player.data.MediaServerType, onMe
         com.azeyn.player.ui.TvPill(if (busy) "Verbinde …" else "${type.label} verbinden", selected = true) {
             if (busy) return@TvPill
             if (!server.startsWith("http://") && !server.startsWith("https://")) {
-                onMessage("Die Server-Adresse muss mit http:// oder https:// beginnen."); return@TvPill
+                onMessage(tr("Die Server-Adresse muss mit http:// oder https:// beginnen.")); return@TvPill
             }
             busy = true
             scope.launch {
@@ -751,7 +766,7 @@ private fun ServerLoginSection(type: com.azeyn.player.data.MediaServerType, onMe
                     .onSuccess { onMessage("${type.label} verbunden – jetzt im Menü."); password = "" }
                     .onFailure {
                         com.azeyn.player.data.AppLog.e(type.label, "Verbinden fehlgeschlagen", it)
-                        onMessage(it.message ?: "Verbindung fehlgeschlagen.")
+                        onMessage(it.message ?: tr("Verbindung fehlgeschlagen."))
                     }
                 busy = false
             }
@@ -784,7 +799,7 @@ private fun PlexSection(onMessage: (String) -> Unit) {
         if (started) { kotlinx.coroutines.delay(80); runCatching { actionFocus.requestFocus() } }
     }
 
-    Text("Plex", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+    Text(tr("Plex"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
     Text(
         if (connected != null) "Verbunden mit dem Server „${connected.username}“."
         else "Mit deinem Plex-Konto verknüpfen: Code auf plex.tv/link eingeben oder den QR-Code mit dem Handy scannen.",
@@ -798,19 +813,19 @@ private fun PlexSection(onMessage: (String) -> Unit) {
             val qr = remember(qrText) { com.azeyn.player.ui.qrBitmap(qrText, 420) }
             qr?.let {
                 androidx.compose.foundation.Image(
-                    it.asImageBitmap(), contentDescription = "QR-Code für Plex",
+                    it.asImageBitmap(), contentDescription = tr("QR-Code für Plex"),
                     modifier = Modifier.size(150.dp).background(Color.White).padding(6.dp)
                 )
             }
             Column {
-                Text("Mit dem Handy scannen und anmelden – fertig.", color = Color.White, fontSize = 14.sp)
-                Text("Oder auf plex.tv/link eingeben:", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                Text(tr("Mit dem Handy scannen und anmelden – fertig."), color = Color.White, fontSize = 14.sp)
+                Text(tr("Oder auf plex.tv/link eingeben:"), color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
                 Text(code, color = Az.Cyan, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp)
-                Text("Warte auf Bestätigung …", color = Az.Muted, fontSize = 12.sp)
+                Text(tr("Warte auf Bestätigung …"), color = Az.Muted, fontSize = 12.sp)
             }
         }
     }
-    if (link.busy && link.code == null) Text("Suche deinen Plex-Server …", color = Az.Muted, fontSize = 12.sp)
+    if (link.busy && link.code == null) Text(tr("Suche deinen Plex-Server …"), color = Az.Muted, fontSize = 12.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
         if (!link.busy) {
             com.azeyn.player.ui.TvPill(if (connected != null) "Neu verbinden" else "Mit Plex verbinden", selected = true,
@@ -834,7 +849,7 @@ private fun PlexSection(onMessage: (String) -> Unit) {
         if (connected != null && !link.busy) {
             com.azeyn.player.ui.TvPill("Entfernen") {
                 com.azeyn.player.data.MediaServers.disconnect(context, com.azeyn.player.data.MediaServerType.PLEX)
-                onMessage("Plex entfernt.")
+                onMessage(tr("Plex entfernt."))
             }
         }
     }

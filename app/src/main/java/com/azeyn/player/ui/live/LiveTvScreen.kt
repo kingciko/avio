@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.live
 
+import com.azeyn.player.ui.tr
 import com.azeyn.player.data.displayLogo
 import androidx.compose.foundation.layout.Arrangement
 import com.azeyn.player.ui.neonGlow
@@ -159,7 +160,7 @@ fun LiveTvScreen(
     val source = playlists.firstOrNull { it.id == state.playlistId } ?: playlists.firstOrNull()
     if (source == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (playlistsLoaded) Text("Füge zuerst in den Einstellungen eine Playlist hinzu.", color = Az.Muted)
+            if (playlistsLoaded) Text(tr("Füge zuerst in den Einstellungen eine Playlist hinzu."), color = Az.Muted)
             else CircularProgressIndicator(color = Az.Cyan)
         }
         return
@@ -204,7 +205,7 @@ fun LiveTvScreen(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(color = Az.Cyan)
-                Text("Sender werden geladen …", color = Az.Muted)
+                Text(tr("Sender werden geladen …"), color = Az.Muted)
             }
         }
         return
@@ -308,7 +309,7 @@ fun LiveTvScreen(
                     onFocused = { if (!searching) { state.playlistId = row.playlist.id; state.groupId = id } }
                 ) {
                     Text(
-                        group?.name ?: "Alle Sender",
+                        group?.name ?: tr("Alle Sender"),
                         color = if (isSelected) Az.Cyan else Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -373,7 +374,7 @@ fun LiveTvScreen(
             SectionSearchField(
                 query = state.query,
                 onQueryChange = { state.query = it },
-                placeholder = "Sender suchen"
+                placeholder = tr("Sender suchen")
             )
             Spacer(Modifier.height(6.dp))
             GuideInfo(focusedInfo, nowMs)
@@ -395,7 +396,7 @@ fun LiveTvScreen(
                             if (channels.isEmpty()) {
                                 item {
                                     Text(
-                                        if (searching) "Keine Sender gefunden." else "Keine Sender in dieser Gruppe.",
+                                        if (searching) tr("Keine Sender gefunden.") else tr("Keine Sender in dieser Gruppe."),
                                         color = Az.Muted, modifier = Modifier.padding(16.dp)
                                     )
                                 }
@@ -426,13 +427,13 @@ fun LiveTvScreen(
                                                     com.azeyn.player.data.Reminder(source.id, channel.key, channel.name, p.title, p.startMs)
                                                 )
                                                 android.widget.Toast.makeText(
-                                                    context, if (set) "Erinnerung gesetzt: ${p.title}" else "Erinnerung entfernt",
+                                                    context, if (set) "Erinnerung gesetzt: ${p.title}" else tr("Erinnerung entfernt"),
                                                     android.widget.Toast.LENGTH_SHORT
                                                 ).show()
                                             }
                                             channel.archiveDays > 0 -> playCatchup(channel, p)
                                             else -> android.widget.Toast.makeText(
-                                                context, "Für diesen Sender gibt es keine Aufzeichnungen.", android.widget.Toast.LENGTH_SHORT
+                                                context, tr("Für diesen Sender gibt es keine Aufzeichnungen."), android.widget.Toast.LENGTH_SHORT
                                             ).show()
                                         }
                                     }
@@ -462,7 +463,7 @@ private fun GuideInfo(info: Pair<LiveChannel, EpgProgram?>?, nowMs: Long) {
         if (program == null) {
             Text(channel.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                "OK: Live ansehen" + if (channel.archiveDays > 0) " · Catch-up ${channel.archiveDays} Tag(e)" else "",
+                tr("OK: Live ansehen") + if (channel.archiveDays > 0) " · Catch-up ${channel.archiveDays} Tag(e)" else "",
                 color = Az.Muted, fontSize = 12.sp
             )
             return@Column
@@ -565,7 +566,7 @@ private fun GuideRow(
                     Modifier.fillMaxSize().background(Az.Elevated.copy(alpha = 0.45f), androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
                         .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.CenterStart
-                ) { Text("Keine Infos", color = Az.Muted, fontSize = 12.sp) }
+                ) { Text(tr("Keine Infos"), color = Az.Muted, fontSize = 12.sp) }
             }
             programs.forEach { p ->
                 val start = maxOf(p.startMs, windowStart)
@@ -634,7 +635,7 @@ private fun NowLine(catalog: LiveCatalog, channel: LiveChannel) {
     }
     val now = info?.now
     if (now == null) {
-        Text("Keine Programminfo", color = Az.Muted, fontSize = 12.sp, maxLines = 1)
+        Text(tr("Keine Programminfo"), color = Az.Muted, fontSize = 12.sp, maxLines = 1)
         return
     }
     val total = (now.endMs - now.startMs).coerceAtLeast(1L)

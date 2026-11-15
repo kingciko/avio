@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.settings
 
+import com.azeyn.player.ui.tr
 import android.content.ContentValues
 import android.net.Uri
 import android.os.Build
@@ -50,8 +51,8 @@ internal fun BackupSettings(onMessage: (String) -> Unit) {
         busy = true
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { BackupManager.restore(context, bytes, password) } }
-                .onSuccess { onMessage("Sicherung wiederhergestellt – AVIO startet neu."); restartApp() }
-                .onFailure { onMessage(it.message ?: "Wiederherstellen fehlgeschlagen.") }
+                .onSuccess { onMessage(tr("Sicherung wiederhergestellt – AVIO startet neu.")); restartApp() }
+                .onFailure { onMessage(it.message ?: tr("Wiederherstellen fehlgeschlagen.")) }
             busy = false
         }
     }
@@ -63,15 +64,15 @@ internal fun BackupSettings(onMessage: (String) -> Unit) {
             runCatching {
                 val bytes = withContext(Dispatchers.IO) { BackupManager.create(context, password) }
                 withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) } }
-            }.onSuccess { onMessage("Sicherung gespeichert.") }
-                .onFailure { AppLog.e("Backup", "Sichern fehlgeschlagen", it); onMessage(it.message ?: "Sichern fehlgeschlagen.") }
+            }.onSuccess { onMessage(tr("Sicherung gespeichert.")) }
+                .onFailure { AppLog.e("Backup", "Sichern fehlgeschlagen", it); onMessage(it.message ?: tr("Sichern fehlgeschlagen.")) }
             busy = false
         }
     }
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         val bytes = runCatching { context.contentResolver.openInputStream(uri)!!.use { it.readBytes() } }.getOrNull()
-        if (bytes == null) onMessage("Datei nicht lesbar.") else restoreBytes(bytes)
+        if (bytes == null) onMessage(tr("Datei nicht lesbar.")) else restoreBytes(bytes)
     }
 
     /** No file manager on the device: save into the Download folder directly. */
@@ -94,14 +95,14 @@ internal fun BackupSettings(onMessage: (String) -> Unit) {
                     }
                 }
             }.onSuccess { onMessage("Sicherung im Ordner „Download“ gespeichert: ${BackupManager.fileName()}") }
-                .onFailure { onMessage(it.message ?: "Sichern fehlgeschlagen.") }
+                .onFailure { onMessage(it.message ?: tr("Sichern fehlgeschlagen.")) }
             busy = false
         }
     }
 
     /** No file manager: take the newest AVIO backup this app saved in Download. */
     fun restoreFromDownloads() {
-        if (Build.VERSION.SDK_INT < 29) { onMessage("Kein Dateimanager auf diesem Gerät."); return }
+        if (Build.VERSION.SDK_INT < 29) { onMessage(tr("Kein Dateimanager auf diesem Gerät.")); return }
         val resolver = context.contentResolver
         val uri = resolver.query(
             MediaStore.Downloads.EXTERNAL_CONTENT_URI,
@@ -116,13 +117,13 @@ internal fun BackupSettings(onMessage: (String) -> Unit) {
             }
             found
         }
-        if (uri == null) { onMessage("Keine AVIO-Sicherung im Ordner „Download“ gefunden."); return }
+        if (uri == null) { onMessage(tr("Keine AVIO-Sicherung im Ordner „Download“ gefunden.")); return }
         val bytes = runCatching { resolver.openInputStream(uri)!!.use { it.readBytes() } }.getOrNull()
-        if (bytes == null) onMessage("Datei nicht lesbar.") else restoreBytes(bytes)
+        if (bytes == null) onMessage(tr("Datei nicht lesbar.")) else restoreBytes(bytes)
     }
 
     Text(
-        "Sichert Einstellungen, Playlists, Mediaserver, Favoriten, Jugendschutz und Erinnerungen in eine Datei – " +
+        tr("Sichert Einstellungen, Playlists, Mediaserver, Favoriten, Jugendschutz und Erinnerungen in eine Datei – ") +
             "geschützt mit deinem Passwort, auch auf einem anderen Gerät wiederherstellbar.",
         color = Az.Muted, fontSize = 13.sp
     )
@@ -131,12 +132,12 @@ internal fun BackupSettings(onMessage: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
         ChoiceTile(if (busy) "Bitte warten …" else "Sichern", "In eine Datei") {
             if (busy) return@ChoiceTile
-            if (password.length < 4) { onMessage("Bitte zuerst ein Passwort (mind. 4 Zeichen) eingeben."); return@ChoiceTile }
+            if (password.length < 4) { onMessage(tr("Bitte zuerst ein Passwort (mind. 4 Zeichen) eingeben.")); return@ChoiceTile }
             try { saveLauncher.launch(BackupManager.fileName()) } catch (_: android.content.ActivityNotFoundException) { saveToDownloads() }
         }
         ChoiceTile("Wiederherstellen", "Aus einer Datei") {
             if (busy) return@ChoiceTile
-            if (password.length < 4) { onMessage("Bitte das Passwort der Sicherung eingeben."); return@ChoiceTile }
+            if (password.length < 4) { onMessage(tr("Bitte das Passwort der Sicherung eingeben.")); return@ChoiceTile }
             try { openLauncher.launch(arrayOf("*/*")) } catch (_: android.content.ActivityNotFoundException) { restoreFromDownloads() }
         }
     }

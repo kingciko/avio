@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.live
 
+import com.azeyn.player.ui.tr
 import com.azeyn.player.data.displayLogo
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
@@ -290,7 +291,7 @@ fun LivePlayerScreen(
                     retries++
                     retryTick++
                 } else {
-                    errorText = "Dieser Sender lässt sich gerade nicht abspielen."
+                    errorText = tr("Dieser Sender lässt sich gerade nicht abspielen.")
                 }
             }
         }
@@ -448,7 +449,7 @@ fun LivePlayerScreen(
                     .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                Text("STREAM-INFO", color = Az.Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
+                Text(tr("STREAM-INFO"), color = Az.Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
                 lines.forEach { Text(it, color = Color.White, fontSize = 12.sp) }
             }
         }
@@ -522,11 +523,11 @@ fun LivePlayerScreen(
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text("Tonspur", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                Text(tr("Tonspur"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(8.dp))
                 if (audioOptions.isEmpty()) {
                     FocusRow(onClick = { audioOpen = false }, modifier = Modifier.focusRequester(audioTargetFocus)) {
-                        Text("Keine weiteren Tonspuren", color = Az.Muted)
+                        Text(tr("Keine weiteren Tonspuren"), color = Az.Muted)
                     }
                 }
                 val target = audioOptions.indexOfFirst { it.selected }.coerceAtLeast(0)
@@ -542,7 +543,7 @@ fun LivePlayerScreen(
                         modifier = if (i == target) Modifier.focusRequester(audioTargetFocus) else Modifier,
                         selected = option.selected
                     ) {
-                        Text(option.label, color = Color.White, modifier = Modifier.weight(1f))
+                        Text(tr(option.label), color = Color.White, modifier = Modifier.weight(1f))
                         if (option.selected) Text("✓", color = Az.Cyan)
                     }
                 }
@@ -578,7 +579,7 @@ fun LivePlayerScreen(
                                 selected = isSelected,
                                 onFocused = { browseGroup(id) }
                             ) {
-                                Text(group?.name ?: "Alle Sender", color = Color.White, maxLines = 1,
+                                Text(group?.name ?: tr("Alle Sender"), color = Color.White, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -590,7 +591,7 @@ fun LivePlayerScreen(
                         .background(Color.Black.copy(alpha = 0.5f)).padding(6.dp)
                 ) {
                     Text(
-                        allGroups.firstOrNull { it?.id == listGroupId }?.name ?: "Alle Sender",
+                        allGroups.firstOrNull { it?.id == listGroupId }?.name ?: tr("Alle Sender"),
                         color = Color.White,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
@@ -599,7 +600,7 @@ fun LivePlayerScreen(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                     if (!groupsOpen) {
-                        Text("◀ Gruppen", color = Az.Muted, fontSize = 12.sp,
+                        Text(tr("◀ Gruppen"), color = Az.Muted, fontSize = 12.sp,
                             modifier = Modifier.padding(horizontal = 12.dp).clickable { groupsOpen = true })
                     }
                     Spacer(Modifier.height(4.dp))
@@ -654,8 +655,7 @@ private fun clock(timeMs: Long): String = SimpleDateFormat("HH:mm", Locale.getDe
 @Composable
 private fun TopAction(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Text(
-        label,
+    Text(tr(label),
         color = Color.White,
         fontSize = 12.sp,
         modifier = modifier
@@ -710,7 +710,7 @@ private fun InfoBar(
                 val next = nowNext?.next
                 when {
                     !hasEpg || (now == null && next == null) ->
-                        Text("Keine Programminfo", color = Az.Muted, fontSize = 13.sp)
+                        Text(tr("Keine Programminfo"), color = Az.Muted, fontSize = 13.sp)
                     else -> {
                         if (now != null) {
                             val total = (now.endMs - now.startMs).coerceAtLeast(1L)

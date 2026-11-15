@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.player
 
+import com.azeyn.player.ui.tr
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -97,7 +98,7 @@ fun TrailerPlayerScreen(
         if (index + 1 < list.size) {
             index++
         } else {
-            error = "Für diesen Titel ist kein abspielbarer Trailer verfügbar."
+            error = tr("Für diesen Titel ist kein abspielbarer Trailer verfügbar.")
         }
     }
 
@@ -142,7 +143,7 @@ fun TrailerPlayerScreen(
 
     LaunchedEffect(Unit) {
         candidates = TrailerRepository.candidates(title, trailerRef, tmdbId, year, series)
-        if (candidates.isNullOrEmpty()) error = "Kein Trailer gefunden."
+        if (candidates.isNullOrEmpty()) error = tr("Kein Trailer gefunden.")
         runCatching { rootFocus.requestFocus() }
     }
     // Load the current candidate as soon as the player is ready; a candidate
@@ -197,7 +198,7 @@ fun TrailerPlayerScreen(
                     .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent)))
                     .padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 40.dp)
             ) {
-                Text("TRAILER", color = Az.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text(tr("TRAILER"), color = Az.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -222,7 +223,7 @@ fun TrailerPlayerScreen(
             ) {
                 Text(message, color = Color.White, fontSize = 16.sp)
                 Spacer(Modifier.height(4.dp))
-                FocusRow(onClick = onClose, modifier = Modifier.focusRequester(errorFocus)) { Text("Schließen", color = Color.White) }
+                FocusRow(onClick = onClose, modifier = Modifier.focusRequester(errorFocus)) { Text(tr("Schließen"), color = Color.White) }
             }
         }
     }

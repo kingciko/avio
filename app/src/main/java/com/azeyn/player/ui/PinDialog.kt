@@ -1,5 +1,6 @@
 package com.azeyn.player.ui
 
+import com.azeyn.player.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,7 +54,7 @@ fun PinDialog(title: String, message: String?, onDismiss: () -> Unit, onPin: (St
         pin += digit
         if (pin.length == PIN_LENGTH) {
             if (!onPin(pin)) {
-                error = "Falsche PIN"
+                error = tr("Falsche PIN")
                 pin = ""
             }
         }
@@ -75,8 +76,8 @@ fun PinDialog(title: String, message: String?, onDismiss: () -> Unit, onPin: (St
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            message?.let { Text(it, color = Az.Muted, fontSize = 13.sp) }
+            Text(tr(title), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            message?.let { Text(tr(it), color = Az.Muted, fontSize = 13.sp) }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 6.dp)) {
                 repeat(PIN_LENGTH) { i ->
                     Box(

@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.vod
 
+import com.azeyn.player.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -126,7 +127,7 @@ fun VodScreen(
     val source = playlists.firstOrNull { it.id == state.playlistId } ?: playlists.firstOrNull()
     if (source == null) {
         Centered {
-            if (playlistsLoaded) Text("Füge zuerst unter Playlists eine Quelle hinzu.", color = Az.Muted)
+            if (playlistsLoaded) Text(tr("Füge zuerst unter Playlists eine Quelle hinzu."), color = Az.Muted)
             else CircularProgressIndicator(color = Az.Cyan)
         }
         return
@@ -183,7 +184,7 @@ fun VodScreen(
         Centered {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(color = Az.Cyan)
-                Text(if (kind == VodKind.MOVIES) "Filme werden geladen …" else "Serien werden geladen …", color = Az.Muted)
+                Text(if (kind == VodKind.MOVIES) tr("Filme werden geladen …") else tr("Serien werden geladen …"), color = Az.Muted)
             }
         }
         return
@@ -265,7 +266,7 @@ fun VodScreen(
                         .padding(start = if (multi) 10.dp else 0.dp)
                 ) {
                     Text(
-                        group?.name ?: "Alle",
+                        group?.name ?: tr("Alle"),
                         color = if (isSelected) Az.Cyan else Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -280,11 +281,11 @@ fun VodScreen(
             SectionSearchField(
                 query = state.query,
                 onQueryChange = { state.query = it },
-                placeholder = if (kind == VodKind.MOVIES) "Filme suchen" else "Serien suchen"
+                placeholder = if (kind == VodKind.MOVIES) tr("Filme suchen") else tr("Serien suchen")
             )
             Spacer(Modifier.height(10.dp))
             if (gridItems.isEmpty()) {
-                Centered { Text(if (searching) "Keine Treffer." else "Nichts in dieser Kategorie.", color = Az.Muted) }
+                Centered { Text(if (searching) tr("Keine Treffer.") else tr("Nichts in dieser Kategorie."), color = Az.Muted) }
             } else androidx.compose.runtime.CompositionLocalProvider(
                 // Steady scrolling: the focused row always lands at the same height.
                 androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides PosterPivot
@@ -371,7 +372,7 @@ private fun MovieDetail(
     LaunchedEffect(item.key) {
         runCatching { catalog.movieDetails(item) }
             .onSuccess { (m, url) -> meta = m; streamUrl = url }
-            .onFailure { error = it.message ?: "Details konnten nicht geladen werden." }
+            .onFailure { error = it.message ?: tr("Details konnten nicht geladen werden.") }
     }
     LaunchedEffect(streamUrl) { if (streamUrl != null) runCatching { playFocus.requestFocus() } }
 
@@ -427,7 +428,7 @@ private fun MovieDetail(
                                 context, item.name, meta?.year, sources.firstOrNull()?.url ?: url, item.posterUrl
                             )
                             android.widget.Toast.makeText(
-                                context, if (started) "Download gestartet – unter „Downloads“ im Menü" else "Schon heruntergeladen",
+                                context, if (started) tr("Download gestartet – unter „Downloads“ im Menü") else tr("Schon heruntergeladen"),
                                 android.widget.Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -470,7 +471,7 @@ private fun SeriesDetail(
                 if (restored >= 0) seasonIndex = restored
                 seasons = s
             }
-            .onFailure { error = it.message ?: "Folgen konnten nicht geladen werden." }
+            .onFailure { error = it.message ?: tr("Folgen konnten nicht geladen werden.") }
     }
     LaunchedEffect(seasons) {
         if (!seasons.isNullOrEmpty()) focusSoon(episodeFocus)
@@ -489,7 +490,7 @@ private fun SeriesDetail(
         when {
             list == null && error != null -> Text(error!!, color = Az.Error)
             list == null -> CircularProgressIndicator(color = Az.Cyan)
-            list.isEmpty() -> Text("Keine Folgen gefunden.", color = Az.Muted)
+            list.isEmpty() -> Text(tr("Keine Folgen gefunden."), color = Az.Muted)
             else -> {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(list) { i, season ->
@@ -510,7 +511,7 @@ private fun SeriesDetail(
                             )
                         }
                         android.widget.Toast.makeText(
-                            context, if (count > 0) "$count Folge(n) werden heruntergeladen – unter „Downloads“ im Menü" else "Schon heruntergeladen",
+                            context, if (count > 0) "$count Folge(n) werden heruntergeladen – unter „Downloads“ im Menü" else tr("Schon heruntergeladen"),
                             android.widget.Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -526,7 +527,7 @@ private fun SeriesDetail(
                         val queue = all.map { e ->
                             com.azeyn.player.ui.player.PlayerEntry(
                                 title = item.name,
-                                subtitle = String.format(java.util.Locale.ROOT, "S%02dE%02d", e.season, e.number) + " · " + e.title,
+                                subtitle = String.format(java.util.Locale.ROOT, tr("S%02dE%02d"), e.season, e.number) + " · " + e.title,
                                 streamUrl = e.streamUrl,
                                 favoriteKey = FavoritesRepository.key(playlist.id, "episode:" + e.key),
                                 meta = "Staffel ${e.season} · Folge ${e.number}",
@@ -608,8 +609,7 @@ private fun DetailFrame(
 @Composable
 private fun ActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Text(
-        label,
+    Text(tr(label),
         color = Color.White,
         fontWeight = FontWeight.SemiBold,
         modifier = modifier

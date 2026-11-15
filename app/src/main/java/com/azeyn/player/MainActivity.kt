@@ -1,5 +1,6 @@
 package com.azeyn.player
 
+import com.azeyn.player.ui.tr
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -94,6 +95,10 @@ class MainActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         com.azeyn.player.playback.PlaybackLifecycle.inPip = isInPictureInPictureMode
+    }
+
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.azeyn.player.data.AppLanguage.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -247,7 +252,7 @@ private fun AzeynApp() {
                     // energy saving (and HDMI-CEC) can put box and TV into standby.
                     fullscreen = null
                     com.azeyn.player.data.AppLog.i("SleepTimer", "Abgelaufen – AVIO wird geschlossen")
-                    android.widget.Toast.makeText(context, "Schlaf-Timer: AVIO wird beendet", android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(context, tr("Schlaf-Timer: AVIO wird beendet"), android.widget.Toast.LENGTH_LONG).show()
                     kotlinx.coroutines.delay(1500)
                     activity?.finishAndRemoveTask()
                 }
@@ -265,7 +270,7 @@ private fun AzeynApp() {
             AlertDialog(
                 onDismissRequest = { dueReminder = null },
                 containerColor = com.azeyn.player.ui.Az.ElevatedSolid,
-                title = { Text("Gleich beginnt", color = Color.White) },
+                title = { Text(tr("Gleich beginnt"), color = Color.White) },
                 text = {
                     Text(
                         reminder.title + "\n" + reminder.channelName + " · " +
@@ -301,25 +306,25 @@ private fun AzeynApp() {
                             }
                         }
                     }, modifier = Modifier.focusRequester(focus),
-                        colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("Umschalten") }
+                        colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(tr("Umschalten")) }
                 },
-                dismissButton = { TextButton(onClick = { dueReminder = null }) { Text("Später", color = Muted) } }
+                dismissButton = { TextButton(onClick = { dueReminder = null }) { Text(tr("Später"), color = Muted) } }
             )
         }
         if (confirmExit) {
             AlertDialog(
                 onDismissRequest = { confirmExit = false },
                 containerColor = com.azeyn.player.ui.Az.ElevatedSolid,
-                title = { Text("App beenden?", color = Color.White) },
-                text = { Text("Möchtest du AVIO wirklich verlassen?", color = Muted) },
+                title = { Text(tr("App beenden?"), color = Color.White) },
+                text = { Text(tr("Möchtest du AVIO wirklich verlassen?"), color = Muted) },
                 confirmButton = {
                     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
                     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
                     Button(onClick = { confirmExit = false }, modifier = Modifier.focusRequester(focus),
-                        colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("Abbrechen") }
+                        colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(tr("Abbrechen")) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { confirmExit = false; activity?.finish() }) { Text("Beenden", color = Muted) }
+                    TextButton(onClick = { confirmExit = false; activity?.finish() }) { Text(tr("Beenden"), color = Muted) }
                 }
             )
         }
@@ -440,12 +445,12 @@ private fun AzeynApp() {
                                     .onSuccess {
                                         com.azeyn.player.data.AppLog.i("Playlist", "Gespeichert: Typ ${config.kind}")
                                         refreshPlaylists++
-                                        statusMessage = "Playlist wurde lokal gespeichert."
+                                        statusMessage = tr("Playlist wurde lokal gespeichert.")
                                         showAdd = false
                                         editingPlaylist = null
                                         selected = "Home"
                                     }
-                                    .onFailure { statusMessage = it.message ?: "Playlist konnte nicht gespeichert werden." }
+                                    .onFailure { statusMessage = it.message ?: tr("Playlist konnte nicht gespeichert werden.") }
                             }
                         }
                     )
@@ -478,8 +483,8 @@ private fun AzeynApp() {
                         onDelete = { id ->
                             scope.launch {
                                 runCatching { repository.remove(id) }
-                                    .onSuccess { refreshPlaylists++; statusMessage = "Playlist gelöscht." }
-                                    .onFailure { statusMessage = it.message ?: "Löschen fehlgeschlagen." }
+                                    .onSuccess { refreshPlaylists++; statusMessage = tr("Playlist gelöscht.") }
+                                    .onFailure { statusMessage = it.message ?: tr("Löschen fehlgeschlagen.") }
                             }
                         }
                     )
@@ -511,7 +516,7 @@ private fun AzeynApp() {
                             NavigationBarItem(selected==item, { selected = item }, icon={
                                 androidx.compose.material3.Icon(
                                     if (item == "Einstellungen") com.azeyn.player.ui.AzIcons.Settings else navIcon(item),
-                                    contentDescription = if (item == "Einstellungen") "Settings" else item
+                                    contentDescription = if (item == "Einstellungen") tr("Einstellungen") else tr(item)
                                 )
                             }, alwaysShowLabel = false)
                         }
@@ -558,7 +563,7 @@ private fun navIcon(section: String) = when (section) {
             modifier = Modifier.size(22.dp))
         if (expanded) {
             Spacer(Modifier.width(14.dp))
-            Text(label, color = if (focused || active) Color.White else Color(0xCCDDE6F5),
+            Text(tr(label), color = if (focused || active) Color.White else Color(0xCCDDE6F5),
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
         }
     }
@@ -571,8 +576,8 @@ private fun navIcon(section: String) = when (section) {
     var showPassword by remember(initial?.id){mutableStateOf(false)}
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 820.dp)
         .glass(RoundedCornerShape(4.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text(if(initial==null) "PLAYLIST VERBINDEN" else "PLAYLIST BEARBEITEN",color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
-        Text(if(initial==null) "Deine Inhalte. Deine Wahl." else "Quelle aktualisieren",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
+        Text(if(initial==null) tr("PLAYLIST VERBINDEN") else tr("PLAYLIST BEARBEITEN"),color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
+        Text(if(initial==null) tr("Deine Inhalte. Deine Wahl.") else tr("Quelle aktualisieren"),color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
         var phoneOpen by remember { mutableStateOf(false) }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             listOf("Xtream Codes","M3U URL").forEach { option ->
@@ -613,17 +618,17 @@ private fun navIcon(section: String) = when (section) {
             }
         } else com.azeyn.player.ui.TvTextField(m3u, { m3u = it }, "M3U-Playlist-URL")
         if (type != "Jellyfin") com.azeyn.player.ui.TvTextField(epgUrl, { epgUrl = it }, "EPG-URL (optional, XMLTV)")
-        Text("AVIO liefert keine Sender oder Streams. Zugangsdaten und EPG-Adresse werden lokal geschützt gespeichert.",color=Muted,fontSize=12.sp)
+        Text(tr("AVIO liefert keine Sender oder Streams. Zugangsdaten und EPG-Adresse werden lokal geschützt gespeichert."),color=Muted,fontSize=12.sp)
         error?.let { Text(it,color=Color(0xFFFF7777)) }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
             com.azeyn.player.ui.TvPill("Zurück", onClick = onBack)
             com.azeyn.player.ui.TvPill("Speichern", selected = true, onClick = {
                 val endpoint=if(type!="M3U URL") server.trim().trimEnd('/') else m3u.trim()
                 when {
-                    endpoint.isBlank() -> error="Bitte eine Server- oder M3U-URL eingeben."
-                    !endpoint.startsWith("https://",true) && !endpoint.startsWith("http://",true) -> error="Die URL muss mit http:// oder https:// beginnen."
-                    type=="Xtream Codes" && (user.isBlank() || password.isBlank()) -> error="Benutzername und Passwort fehlen."
-                    type=="Jellyfin" && user.isBlank() -> error="Jellyfin-Benutzername fehlt."
+                    endpoint.isBlank() -> error=tr("Bitte eine Server- oder M3U-URL eingeben.")
+                    !endpoint.startsWith("https://",true) && !endpoint.startsWith("http://",true) -> error=tr("Die URL muss mit http:// oder https:// beginnen.")
+                    type=="Xtream Codes" && (user.isBlank() || password.isBlank()) -> error=tr("Benutzername und Passwort fehlen.")
+                    type=="Jellyfin" && user.isBlank() -> error=tr("Jellyfin-Benutzername fehlt.")
                     type=="Jellyfin" -> {
                         error=null
                         onSave(PlaylistConfig(
@@ -677,25 +682,25 @@ private fun navIcon(section: String) = when (section) {
     var playlists by remember { mutableStateOf<List<PlaylistConfig>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(refreshKey) {
-        runCatching { repository.all() }.onSuccess { playlists=it;error=null }.onFailure { error=it.message ?: "Playlists konnten nicht geladen werden." }
+        runCatching { repository.all() }.onSuccess { playlists=it;error=null }.onFailure { error=it.message ?: tr("Playlists konnten nicht geladen werden.") }
     }
     Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        Text("DEINE QUELLEN",color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
+        Text(tr("DEINE QUELLEN"),color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-            Text("Playlists",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
-            Button(onClick=onAdd,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Hinzufügen")}
+            Text(tr("Playlists"),color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
+            Button(onClick=onAdd,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(tr("Hinzufügen"))}
         }
         error?.let { Text(it,color=Color(0xFFFF7777)) }
-        if(playlists.isEmpty()) Text("Noch keine Playlists gespeichert.",color=Muted)
+        if(playlists.isEmpty()) Text(tr("Noch keine Playlists gespeichert."),color=Muted)
         LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)) {
             items(playlists,key={it.id}) { item ->
                 var focused by remember { mutableStateOf(false) }; Row(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz,RoundedCornerShape(4.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(4.dp)).onFocusChanged{focused=it.isFocused}.focusable().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text(item.name,color=Color.White,fontWeight=FontWeight.Bold)
-                        Text(when(item.kind){"XTREAM"->"Xtream Codes";"JELLYFIN"->"Jellyfin";else->"M3U-URL"},color=Muted,fontSize=12.sp)
+                        Text(when(item.kind){"XTREAM"->tr("Xtream Codes");"JELLYFIN"->tr("Jellyfin");else->tr("M3U-URL")},color=Muted,fontSize=12.sp)
                     }
-                    TextButton(onClick={onEdit(item)}) { Text("Bearbeiten",color=Cyan) }
-                    TextButton(onClick={onDelete(item.id)}) { Text("Löschen",color=Color(0xFFFF8585)) }
+                    TextButton(onClick={onEdit(item)}) { Text(tr("Bearbeiten"),color=Cyan) }
+                    TextButton(onClick={onDelete(item.id)}) { Text(tr("Löschen"),color=Color(0xFFFF8585)) }
                 }
             }
         }
@@ -731,21 +736,21 @@ private fun navIcon(section: String) = when (section) {
     LaunchedEffect(selectedId) {
         runCatching { favoritesRepository.all().map { it.key }.toSet() }
             .onSuccess { favoriteKeys = it }
-            .onFailure { error = it.message ?: "Favoriten konnten nicht geladen werden." }
+            .onFailure { error = it.message ?: tr("Favoriten konnten nicht geladen werden.") }
     }
     fun toggleFavorite(item: FavoriteItem) {
         scope.launch {
             val favorite = item.key !in favoriteKeys
             runCatching { favoritesRepository.setFavorite(item, favorite) }
                 .onSuccess { favoriteKeys = if (favorite) favoriteKeys + item.key else favoriteKeys - item.key }
-                .onFailure { error = it.message ?: "Favorit konnte nicht gespeichert werden." }
+                .onFailure { error = it.message ?: tr("Favorit konnte nicht gespeichert werden.") }
         }
     }
 
     LaunchedEffect(section) {
         runCatching { repository.all() }
             .onSuccess { playlists = it; selectedId = it.firstOrNull()?.id }
-            .onFailure { error = it.message ?: "Playlists konnten nicht geladen werden." }
+            .onFailure { error = it.message ?: tr("Playlists konnten nicht geladen werden.") }
     }
 
     fun load(forceRefresh: Boolean = false) {
@@ -796,9 +801,9 @@ private fun navIcon(section: String) = when (section) {
                 lastLoadedAt = System.currentTimeMillis()
             } catch (exception: Exception) {
                 error = when {
-                    exception.message?.contains("401") == true || exception.message?.contains("403") == true -> "Zugriff verweigert. Bitte Benutzername, Passwort oder Playlist-Berechtigung prüfen."
-                    exception.message?.contains("timeout", true) == true -> "Zeitüberschreitung. Bitte Internetverbindung prüfen und erneut aktualisieren."
-                    else -> exception.message ?: "Inhalte konnten nicht geladen werden. Bitte Verbindung und Playlist prüfen."
+                    exception.message?.contains("401") == true || exception.message?.contains("403") == true -> tr("Zugriff verweigert. Bitte Benutzername, Passwort oder Playlist-Berechtigung prüfen.")
+                    exception.message?.contains("timeout", true) == true -> tr("Zeitüberschreitung. Bitte Internetverbindung prüfen und erneut aktualisieren.")
+                    else -> exception.message ?: tr("Inhalte konnten nicht geladen werden. Bitte Verbindung und Playlist prüfen.")
                 }
             } finally {
                 loading = false
@@ -817,7 +822,7 @@ private fun navIcon(section: String) = when (section) {
     if (selectedSeries != null) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { selectedSeries = null; seasons = emptyList() }) { Text("Zurück") }
+                OutlinedButton(onClick = { selectedSeries = null; seasons = emptyList() }) { Text(tr("Zurück")) }
                 Spacer(Modifier.width(12.dp))
                 Text(selectedSeries!!.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
@@ -843,18 +848,18 @@ private fun navIcon(section: String) = when (section) {
                     }
                 }
             }
-            if (seasons.isEmpty() && !seriesLoading) Text("Keine Episodeninformationen gefunden.", color = Muted)
+            if (seasons.isEmpty() && !seriesLoading) Text(tr("Keine Episodeninformationen gefunden."), color = Muted)
         }
         return
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (playlists.isEmpty()) {
-            Text("Füge zuerst unter Playlists eine Quelle hinzu.", color = Muted)
+            Text(tr("Füge zuerst unter Playlists eine Quelle hinzu."), color = Muted)
         } else {
             if (playlists.size > 1) {
                 Box(Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(chosen?.name ?: "Quelle auswählen")
+                        Text(chosen?.name ?: tr("Quelle auswählen"))
                     }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         playlists.forEach { source ->
@@ -872,10 +877,10 @@ private fun navIcon(section: String) = when (section) {
                 var categoryExpanded by remember { mutableStateOf(false) }
                 Box(Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = { categoryExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(categories.firstOrNull { it.id == categoryId }?.name ?: "Alle Sender")
+                        Text(categories.firstOrNull { it.id == categoryId }?.name ?: tr("Alle Sender"))
                     }
                     DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
-                        DropdownMenuItem(text = { Text("Alle Sender") }, onClick = {
+                        DropdownMenuItem(text = { Text(tr("Alle Sender")) }, onClick = {
                             categoryId = null
                             categoryExpanded = false
                             load()
@@ -889,7 +894,7 @@ private fun navIcon(section: String) = when (section) {
                                     error = null
                                     runCatching { xtream.liveStreams(chosen, category.id) }
                                         .onSuccess { xtreamEntries = it; loaded = true }
-                                        .onFailure { error = it.message ?: "Sender konnten nicht geladen werden." }
+                                        .onFailure { error = it.message ?: tr("Sender konnten nicht geladen werden.") }
                                     loading = false
                                 }
                             })
@@ -899,7 +904,7 @@ private fun navIcon(section: String) = when (section) {
             }
             if (loading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
-                Text("Verbinde mit deiner Playlist …", color = Muted)
+                Text(tr("Verbinde mit deiner Playlist …"), color = Muted)
             }
             error?.let { Text(it, color = Color(0xFFFF8585)) }
             if (loaded) {
@@ -927,14 +932,14 @@ private fun navIcon(section: String) = when (section) {
                                     scope.launch {
                                         runCatching { xtream.seriesDetails(chosen!!, entry.id) }
                                             .onSuccess { seasons = it }
-                                            .onFailure { error = it.message ?: "Seriendetails konnten nicht geladen werden."; selectedSeries = null }
+                                            .onFailure { error = it.message ?: tr("Seriendetails konnten nicht geladen werden."); selectedSeries = null }
                                         seriesLoading = false
                                     }
                                 } else {
                                     val mediaType = if (section == "Live TV") XtreamMediaType.LIVE else XtreamMediaType.MOVIE
                                     runCatching { XtreamPlaybackUrlBuilder.build(chosen!!, mediaType, entry.id, entry.containerExtension) }
                                         .onSuccess { playing = PlaybackItem(entry.name, it, section, playlistId = chosen?.id) }
-                                        .onFailure { error = it.message ?: "Stream-URL konnte nicht erstellt werden." }
+                                        .onFailure { error = it.message ?: tr("Stream-URL konnte nicht erstellt werden.") }
                                 }
                             }.focusable().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
@@ -951,13 +956,13 @@ private fun navIcon(section: String) = when (section) {
                                         }
                                     }
                                 }
-                                Text(entry.streamType ?: "STREAM", color = Cyan, fontSize = 11.sp)
+                                Text(entry.streamType ?: tr("STREAM"), color = Cyan, fontSize = 11.sp)
                             }
                         }
                     }
                 }
             } else if (!loading && error == null) {
-                Text("Wähle eine Quelle und lade die Inhalte.", color = Muted)
+                Text(tr("Wähle eine Quelle und lade die Inhalte."), color = Muted)
             }
         }
     }
@@ -981,16 +986,16 @@ private fun navIcon(section: String) = when (section) {
     }
     Column(Modifier.fillMaxSize().background(Color.Black).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { playbackScope.launch { runCatching { history.updateProgress(item.url, playback.player.currentPosition) }; onBack() } }) { Text("Zurück") }
+            OutlinedButton(onClick = { playbackScope.launch { runCatching { history.updateProgress(item.url, playback.player.currentPosition) }; onBack() } }) { Text(tr("Zurück")) }
             Spacer(Modifier.width(14.dp))
             Column { Text(item.title, color = Color.White, fontWeight = FontWeight.Bold); item.subtitle?.let { Text(it, color = Muted, fontSize = 12.sp) } }
         }
-        if (playback.isBuffering) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(modifier=Modifier.size(18.dp),color=Cyan,strokeWidth=2.dp); Text("Stream wird geladen …",color=Muted,fontSize=13.sp) }
+        if (playback.isBuffering) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(modifier=Modifier.size(18.dp),color=Cyan,strokeWidth=2.dp); Text(tr("Stream wird geladen …"),color=Muted,fontSize=13.sp) }
         AndroidView(modifier = Modifier.fillMaxWidth().weight(1f).focusable().onFocusChanged { state -> if (state.isFocused) { playback.player.playWhenReady = playback.player.playWhenReady } }, factory = { ctx -> PlayerView(ctx).apply { player = playback.player; useController = true; controllerAutoShow = true; controllerShowTimeoutMs = 5000; setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING); keepScreenOn = true; isFocusable = true; isFocusableInTouchMode = true } }, update = { view -> view.player = playback.player; if (view.isFocused) view.showController() })
         playback.errorMessage?.let { message ->
             Column(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(4.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(message, color = Color(0xFFFF8585))
-                Button(onClick = { playback.retry(item) }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("Erneut versuchen") }
+                Button(onClick = { playback.retry(item) }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(tr("Erneut versuchen")) }
             }
         }
     }
@@ -1015,19 +1020,19 @@ private fun FavoritesScreen(repository: FavoritesRepository) {
         return
     }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("DEINE MERKLISTE", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
-        Text("Favoriten", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(tr("DEINE MERKLISTE"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
+        Text(tr("Favoriten"), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         loadError?.let { Text(it, color = Color(0xFFFF8585)) }
-        if (favorites.isEmpty() && loadError == null) Text("Noch keine Favoriten gespeichert.", color = Muted)
+        if (favorites.isEmpty() && loadError == null) Text(tr("Noch keine Favoriten gespeichert."), color = Muted)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(favorites, key = { it.key }) { item ->
                 Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(4.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).clickable { playing = PlaybackItem(item.title, item.streamUrl, item.subtitle, playlistId = item.playlistId) }.focusable()) {
                         Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text(item.subtitle ?: "Gespeicherter Stream", color = Muted, fontSize = 12.sp)
+                        Text(item.subtitle ?: tr("Gespeicherter Stream"), color = Muted, fontSize = 12.sp)
                     }
-                    TextButton(onClick = { playing = PlaybackItem(item.title, item.streamUrl, item.subtitle, playlistId = item.playlistId) }) { Text("Abspielen", color = Cyan) }
-                    TextButton(onClick = { scope.launch { repository.setFavorite(item, false); favorites = repository.all() } }) { Text("Entfernen", color = Color(0xFFFF8585)) }
+                    TextButton(onClick = { playing = PlaybackItem(item.title, item.streamUrl, item.subtitle, playlistId = item.playlistId) }) { Text(tr("Abspielen"), color = Cyan) }
+                    TextButton(onClick = { scope.launch { repository.setFavorite(item, false); favorites = repository.all() } }) { Text(tr("Entfernen"), color = Color(0xFFFF8585)) }
                 }
             }
         }
@@ -1052,11 +1057,11 @@ private fun EpgScreen(repository: PlaylistRepository) {
     val chosen = playlists.firstOrNull { it.id == selectedId }
     LaunchedEffect(Unit) { runCatching { repository.all() }.onSuccess { playlists = it; selectedId = it.firstOrNull()?.id } }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("AVIO GUIDE", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
-        Text("Programmübersicht", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        if (playlists.isEmpty()) Text("Bitte zuerst eine Playlist hinzufügen.", color = Muted) else {
+        Text(tr("AVIO GUIDE"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
+        Text(tr("Programmübersicht"), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        if (playlists.isEmpty()) Text(tr("Bitte zuerst eine Playlist hinzufügen."), color = Muted) else {
             Box(Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth().focusable()) { Text(chosen?.name ?: "Quelle wählen") }
+                OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth().focusable()) { Text(chosen?.name ?: tr("Quelle wählen")) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     playlists.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { selectedId = item.id; guide = null; m3uEntries = emptyList(); xtreamEntries = emptyList(); dayOffset = 0; error = null; menu = false }) }
                 }
@@ -1069,11 +1074,11 @@ private fun EpgScreen(repository: PlaylistRepository) {
                         guide = epgClient.download(source.epgUrl!!)
                         if (source.kind == "M3U") m3uEntries = m3uClient.download(source.endpoint)
                         else xtreamEntries = xtream.liveStreams(source)
-                    } catch (e: Exception) { error = e.message ?: "EPG konnte nicht geladen werden." }
+                    } catch (e: Exception) { error = e.message ?: tr("EPG konnte nicht geladen werden.") }
                     finally { loading = false }
                 }
-            }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(if (loading) "Lädt …" else "EPG laden") }
-            if (chosen?.epgUrl == null) Text("Für diese Playlist ist keine XMLTV-EPG-Adresse hinterlegt.", color = Muted)
+            }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(if (loading) tr("Lädt …") else tr("EPG laden")) }
+            if (chosen?.epgUrl == null) Text(tr("Für diese Playlist ist keine XMLTV-EPG-Adresse hinterlegt."), color = Muted)
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
             error?.let { Text(it, color = Color(0xFFFF8585)) }
             val calendar = java.util.Calendar.getInstance().apply {
@@ -1088,7 +1093,7 @@ private fun EpgScreen(repository: PlaylistRepository) {
             if (guide != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = { dayOffset = (dayOffset - 1).coerceAtLeast(0) }, enabled = dayOffset > 0) { Text("‹") }
-                    Text(if (dayOffset == 0) "Heute" else if (dayOffset == 1) "Morgen" else java.text.SimpleDateFormat("EEE, dd.MM.", java.util.Locale.getDefault()).format(calendar.time), color = Color.White)
+                    Text(if (dayOffset == 0) tr("Heute") else if (dayOffset == 1) tr("Morgen") else java.text.SimpleDateFormat("EEE, dd.MM.", java.util.Locale.getDefault()).format(calendar.time), color = Color.White)
                     OutlinedButton(onClick = { dayOffset = (dayOffset + 1).coerceAtMost(6) }) { Text("›") }
                 }
                 Text("${programmes.size} Sendungen · XMLTV", color = Muted, fontSize = 12.sp)
@@ -1101,12 +1106,12 @@ private fun EpgScreen(repository: PlaylistRepository) {
                             Text(m3u?.title ?: xt?.name ?: names[programme.channelId] ?: programme.channelId, color = Cyan, fontWeight = FontWeight.Bold)
                             Text(programme.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                             val timeFormat = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-                            Text(timeFormat.format(programme.startTime) + " – " + timeFormat.format(programme.endTime) + if (isNow) " · JETZT" else "", color = if (isNow) Cyan else Muted, fontSize = 12.sp)
+                            Text(timeFormat.format(programme.startTime) + " – " + timeFormat.format(programme.endTime) + if (isNow) tr(" · JETZT") else "", color = if (isNow) Cyan else Muted, fontSize = 12.sp)
                             programme.description?.let { Text(it, color = Muted, fontSize = 12.sp, maxLines = 3) }
                         }
                     }
                 }
-                if (programmes.isEmpty()) Text("Für diesen Tag sind keine Sendungen vorhanden.", color = Muted)
+                if (programmes.isEmpty()) Text(tr("Für diesen Tag sind keine Sendungen vorhanden."), color = Muted)
             }
         }
     }
@@ -1129,12 +1134,12 @@ private fun SearchScreen(repository: PlaylistRepository) {
     val playback = remember(context) { MediaPlayback(context.applicationContext) }
     DisposableEffect(playback) { onDispose { playback.release() } }
     val scope = rememberCoroutineScope(); val m3u = remember { M3uDownloadClient() }; val xtream = remember { XtreamApi() }
-    LaunchedEffect(Unit) { runCatching { repository.all() }.onSuccess { playlists = it }.onFailure { error = it.message ?: "Playlists konnten nicht geladen werden." } }
+    LaunchedEffect(Unit) { runCatching { repository.all() }.onSuccess { playlists = it }.onFailure { error = it.message ?: tr("Playlists konnten nicht geladen werden.") } }
     val filtered = results.filter { it.item.title.contains(query.trim(), ignoreCase = true) || it.item.subtitle.orEmpty().contains(query.trim(), ignoreCase = true) }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("SUCHEN", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
-        Text("Inhalte finden", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth().focusable(), singleLine = true, label = { Text("Sender, Film oder Serie suchen") })
+        Text(tr("SUCHEN"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
+        Text(tr("Inhalte finden"), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth().focusable(), singleLine = true, label = { Text(tr("Sender, Film oder Serie suchen")) })
         Button(enabled = !loading && playlists.isNotEmpty(), onClick = { scope.launch {
             loading = true; loaded = false; error = null; results = emptyList(); val found = mutableListOf<SearchResult>(); val failures = mutableListOf<String>()
             playlists.forEach { source ->
@@ -1150,7 +1155,7 @@ private fun SearchScreen(repository: PlaylistRepository) {
             results = found.distinctBy { it.item.title + "|" + it.item.url + "|" + it.seriesId }
             if (failures.isNotEmpty()) error = failures.joinToString("\n")
             loaded = true; loading = false
-        } }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(if (loading) "Kataloge werden geladen …" else "Alle Playlists durchsuchen") }
+        } }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(if (loading) tr("Kataloge werden geladen …") else tr("Alle Playlists durchsuchen")) }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
         error?.let { Text(it, color = Color(0xFFFF8585), fontSize = 12.sp) }
         if (loaded) Text("${filtered.size} Treffer", color = Muted, fontSize = 12.sp)
@@ -1158,15 +1163,15 @@ private fun SearchScreen(repository: PlaylistRepository) {
             var focused by remember { mutableStateOf(false) }; Row(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz, RoundedCornerShape(4.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(4.dp)).onFocusChanged{focused=it.isFocused}.clickable(enabled = result.item.url.isNotBlank() || result.seriesId != null) {
                 if (result.seriesId != null) {
                     selectedSeries = result; seasons = emptyList(); seriesLoading = true
-                    scope.launch { runCatching { xtream.seriesDetails(result.playlist!!, result.seriesId) }.onSuccess { seasons = it }.onFailure { error = it.message ?: "Seriendetails konnten nicht geladen werden." }; seriesLoading = false }
+                    scope.launch { runCatching { xtream.seriesDetails(result.playlist!!, result.seriesId) }.onSuccess { seasons = it }.onFailure { error = it.message ?: tr("Seriendetails konnten nicht geladen werden.") }; seriesLoading = false }
                 } else playing = result.item
             }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(result.item.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(result.item.subtitle.orEmpty(), color = Muted, fontSize = 12.sp) }
-                Text(if (result.seriesId == null) "Abspielen" else "Staffeln", color = Cyan)
+                Text(if (result.seriesId == null) tr("Abspielen") else tr("Staffeln"), color = Cyan)
             }
         } }
         selectedSeries?.let { series ->
-            TextButton(onClick = { selectedSeries = null; seasons = emptyList() }) { Text("‹ Zurück zur Suche") }
+            TextButton(onClick = { selectedSeries = null; seasons = emptyList() }) { Text(tr("‹ Zurück zur Suche")) }
             Text(series.item.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             if (seriesLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
             seasons.forEach { season ->
@@ -1199,15 +1204,15 @@ private fun PlaybackHistoryScreen() {
     if (playing != null) { PlaybackScreen(item = playing!!, playback = playback, onBack = { playing = null }); return }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column { Text("DEINE AKTIVITÄTEN", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp); Text("Wiedergabeverlauf", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
-            TextButton(onClick = { scope.launch { repository.clear(); refresh() } }, enabled = entries.isNotEmpty()) { Text("Leeren", color = Color(0xFFFF8585)) }
+            Column { Text(tr("DEINE AKTIVITÄTEN"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp); Text(tr("Wiedergabeverlauf"), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = { scope.launch { repository.clear(); refresh() } }, enabled = entries.isNotEmpty()) { Text(tr("Leeren"), color = Color(0xFFFF8585)) }
         }
         loadError?.let { Text(it, color = Color(0xFFFF8585)) }
-        if (entries.isEmpty() && loadError == null) Text("Hier erscheinen deine zuletzt gestarteten Streams.", color = Muted)
+        if (entries.isEmpty() && loadError == null) Text(tr("Hier erscheinen deine zuletzt gestarteten Streams."), color = Muted)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(entries) { entry ->
             Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(4.dp)).clickable { playing = PlaybackItem(entry.title, entry.url, entry.subtitle, entry.positionMs, entry.playlistId) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(if (entry.positionMs > 0L) "Fortsetzen · " + (entry.positionMs / 60000L) + " Min. gesehen" else entry.subtitle ?: "Zuletzt gestartet", color = Muted, fontSize = 12.sp) }
-                Text("Abspielen", color = Cyan)
+                Column(Modifier.weight(1f)) { Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(if (entry.positionMs > 0L) tr("Fortsetzen · ") + (entry.positionMs / 60000L) + tr(" Min. gesehen") else entry.subtitle ?: tr("Zuletzt gestartet"), color = Muted, fontSize = 12.sp) }
+                Text(tr("Abspielen"), color = Cyan)
             }
         } }
     }
@@ -1233,34 +1238,34 @@ private fun PlaybackHistoryScreen() {
         version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Unbekannt" }.getOrDefault("Unbekannt")
     }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement=Arrangement.spacedBy(18.dp)) {
-        Text("EINSTELLUNGEN",color=Cyan,fontSize=12.sp,letterSpacing=2.sp)
-        Text("App-Informationen",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
+        Text(tr("EINSTELLUNGEN"),color=Cyan,fontSize=12.sp,letterSpacing=2.sp)
+        Text(tr("App-Informationen"),color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
         Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(4.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("AVIO",color=Color.White,fontWeight=FontWeight.SemiBold);Text("v$version",color=Muted)}
-            Text("Android TV · Google TV · Android",color=Muted,fontSize=13.sp)
-            Text("Inhalte und Playlists werden vom Nutzer bereitgestellt.",color=Muted,fontSize=13.sp)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(tr("AVIO"),color=Color.White,fontWeight=FontWeight.SemiBold);Text("v$version",color=Muted)}
+            Text(tr("Android TV · Google TV · Android"),color=Muted,fontSize=13.sp)
+            Text(tr("Inhalte und Playlists werden vom Nutzer bereitgestellt."),color=Muted,fontSize=13.sp)
         }
         dataError?.let { Text(it, color = Color(0xFFFF8585)) }
-        Text("DATENVERWALTUNG",color=Muted,fontSize=11.sp,letterSpacing=2.sp)
+        Text(tr("DATENVERWALTUNG"),color=Muted,fontSize=11.sp,letterSpacing=2.sp)
         Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(4.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text("Wiedergabeverlauf",color=Color.White,fontWeight=FontWeight.SemiBold)
+            Text(tr("Wiedergabeverlauf"),color=Color.White,fontWeight=FontWeight.SemiBold)
             Text("$historyCount gespeicherte Einträge. Wiedergabeadressen werden lokal verschlüsselt gespeichert.",color=Muted,fontSize=13.sp)
-            Button(onClick={scope.launch { runCatching { history.clear(); historyCount=0; message="Wiedergabeverlauf gelöscht." }.onFailure { message=it.message ?: "Löschen fehlgeschlagen." } }},enabled=historyCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Verlauf löschen")}
+            Button(onClick={scope.launch { runCatching { history.clear(); historyCount=0; message=tr("Wiedergabeverlauf gelöscht.") }.onFailure { message=it.message ?: tr("Löschen fehlgeschlagen.") } }},enabled=historyCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(tr("Verlauf löschen"))}
         }
         Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(4.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text("Inhaltscache",color=Color.White,fontWeight=FontWeight.SemiBold)
+            Text(tr("Inhaltscache"),color=Color.White,fontWeight=FontWeight.SemiBold)
             Text("$cacheCount gespeicherte Kataloge · ca. ${cacheBytes / 1024L} KB",color=Muted,fontSize=13.sp)
-            Text("Der Cache beschleunigt den Einstieg. Nach 24 Stunden werden alte Kataloge automatisch entfernt. Beim Aktualisieren werden die Inhalte erneut vom Playlist-Anbieter geladen.",color=Muted,fontSize=12.sp)
-            Button(onClick={scope.launch { runCatching { cache.clearAll(); cacheCount=0; cacheBytes=0L; message="Inhaltscache gelöscht." }.onFailure { message=it.message ?: "Cache konnte nicht gelöscht werden." } }},enabled=cacheCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Inhaltscache löschen")}
+            Text(tr("Der Cache beschleunigt den Einstieg. Nach 24 Stunden werden alte Kataloge automatisch entfernt. Beim Aktualisieren werden die Inhalte erneut vom Playlist-Anbieter geladen."),color=Muted,fontSize=12.sp)
+            Button(onClick={scope.launch { runCatching { cache.clearAll(); cacheCount=0; cacheBytes=0L; message=tr("Inhaltscache gelöscht.") }.onFailure { message=it.message ?: tr("Cache konnte nicht gelöscht werden.") } }},enabled=cacheCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(tr("Inhaltscache löschen"))}
         }
-        Text("DATENSCHUTZ",color=Muted,fontSize=11.sp,letterSpacing=2.sp)
-        Text("AVIO stellt keine TV-Sender, Filme oder Serien bereit. Verbindungsdaten deiner eigenen Playlists werden lokal auf diesem Gerät gespeichert.",color=Muted,fontSize=13.sp)
+        Text(tr("DATENSCHUTZ"),color=Muted,fontSize=11.sp,letterSpacing=2.sp)
+        Text(tr("AVIO stellt keine TV-Sender, Filme oder Serien bereit. Verbindungsdaten deiner eigenen Playlists werden lokal auf diesem Gerät gespeichert."),color=Muted,fontSize=13.sp)
         message?.let { Text(it,color=Cyan) }
     }
 }
 @Composable private fun PlaceholderScreen(title:String) {
     Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center) {
-        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(title,color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold);Text("Dieser Bereich wird als nächstes angebunden.",color=Muted)}
+        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(tr(title),color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold);Text(tr("Dieser Bereich wird als nächstes angebunden."),color=Muted)}
     }
 }
 
@@ -1305,7 +1310,7 @@ private fun MediaServerScreen(
         }
         list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Cyan) }
         list.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Auf dem Server gibt es keine Film- oder Serienbibliothek.", color = Muted)
+            Text(tr("Auf dem Server gibt es keine Film- oder Serienbibliothek."), color = Muted)
         }
         else -> {
             val current = list.firstOrNull { it.first == viewId } ?: list.first()

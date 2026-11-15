@@ -1,5 +1,6 @@
 package com.azeyn.player.ui
 
+import com.azeyn.player.ui.tr
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -101,7 +102,7 @@ fun ProfileDialog(onDismiss: () -> Unit) {
             Modifier.width(460.dp).background(Az.ElevatedSolid, RoundedCornerShape(6.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("Wer schaut?", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Wer schaut?"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Profiles.items.toList().forEachIndexed { i, profile ->
                 // Two separate targets side by side: the profile (OK = switch) and "Bearbeiten"
                 // (Right from the profile), so the button can be reached with the remote.
@@ -118,7 +119,7 @@ fun ProfileDialog(onDismiss: () -> Unit) {
                     ) {
                         ProfileAvatar(profile, 36.dp)
                         Spacer(Modifier.width(12.dp))
-                        Text(profile.name + if (profile.kids) "  · Kinder" else "", color = Color.White, modifier = Modifier.weight(1f),
+                        Text(profile.name + if (profile.kids) tr("  · Kinder") else "", color = Color.White, modifier = Modifier.weight(1f),
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     TvPill("Bearbeiten") { editing = profile }
@@ -152,14 +153,14 @@ private fun ProfileEditor(profile: Profile?, onDone: () -> Unit) {
             Modifier.width(520.dp).background(Az.ElevatedSolid, RoundedCornerShape(6.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(if (profile == null) "Neues Profil" else "Profil bearbeiten", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (profile == null) tr("Neues Profil") else tr("Profil bearbeiten"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Preview of how the profile will look.
                 ProfileAvatar(Profile("preview", name.ifBlank { "?" }, picture = ownPhoto, avatar = avatar), 56.dp)
                 Spacer(Modifier.width(14.dp))
                 TvTextField(name, { name = it }, "Name", Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
             }
-            Text("Profilbild", color = Az.Muted, fontSize = 12.sp)
+            Text(tr("Profilbild"), color = Az.Muted, fontSize = 12.sp)
             Profiles.avatars.indices.chunked(6).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { i ->

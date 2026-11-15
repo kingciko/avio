@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.settings
 
+import com.azeyn.player.ui.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,8 +36,7 @@ import java.util.Locale
 
 @Composable
 private fun Header(title: String) {
-    Text(
-        title.uppercase(Locale.getDefault()), color = Az.Cyan, fontSize = 12.sp, letterSpacing = 2.sp,
+    Text(tr(title).uppercase(Locale.getDefault()), color = Az.Cyan, fontSize = 12.sp, letterSpacing = 2.sp,
         modifier = Modifier.padding(top = 18.dp, bottom = 4.dp)
     )
 }
@@ -50,7 +50,7 @@ internal fun ParentalSettings(onMessage: (String) -> Unit) {
 
     Header("Eltern-PIN")
     Text(
-        "Mit PIN: Filme und Serien ab der gewählten Altersfreigabe (FSK) und gesperrte Gruppen starten erst nach Eingabe der PIN. " +
+        tr("Mit PIN: Filme und Serien ab der gewählten Altersfreigabe (FSK) und gesperrte Gruppen starten erst nach Eingabe der PIN. ") +
             "Nach der richtigen PIN ist 10 Minuten lang alles frei.",
         color = Az.Muted, fontSize = 13.sp
     )
@@ -60,10 +60,10 @@ internal fun ParentalSettings(onMessage: (String) -> Unit) {
         } else {
             ChoiceTile("PIN ändern") { setup = "new" }
             ChoiceTile("PIN entfernen", "Jugendschutz aus") {
-                ParentalControl.removePin(); onMessage("Eltern-PIN entfernt.")
+                ParentalControl.removePin(); onMessage(tr("Eltern-PIN entfernt."))
             }
             ChoiceTile("Jetzt sperren", "PIN wieder verlangen") {
-                ParentalControl.lockNow(); onMessage("Gesperrt – die PIN wird wieder verlangt.")
+                ParentalControl.lockNow(); onMessage(tr("Gesperrt – die PIN wird wieder verlangt."))
             }
         }
     }
@@ -73,14 +73,14 @@ internal fun ParentalSettings(onMessage: (String) -> Unit) {
         }
         "confirm" -> PinDialog("PIN bestätigen", "Dieselbe PIN noch einmal", onDismiss = { setup = null }) { pin ->
             if (pin == firstPin) {
-                ParentalControl.setPin(pin); setup = null; onMessage("Eltern-PIN gespeichert.")
+                ParentalControl.setPin(pin); setup = null; onMessage(tr("Eltern-PIN gespeichert."))
                 true
             } else false
         }
     }
 
     Header("Altersfreigabe")
-    Text("Ab welcher FSK-Freigabe die PIN verlangt wird. Titel ohne bekannte Freigabe sind nicht gesperrt.", color = Az.Muted, fontSize = 13.sp)
+    Text(tr("Ab welcher FSK-Freigabe die PIN verlangt wird. Titel ohne bekannte Freigabe sind nicht gesperrt."), color = Az.Muted, fontSize = 13.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ParentalControl.limits.forEach { limit ->
             ChoiceTile(if (limit == 0) "Aus" else "ab $limit", selected = limit == ParentalControl.ageLimit) {
@@ -119,13 +119,13 @@ private fun GroupManager() {
 
     Header("Gruppen")
     Text(
-        "Ausgeblendete Gruppen verschwinden überall (auch aus Suche und Home), z. B. 18+ Kanäle. " +
+        tr("Ausgeblendete Gruppen verschwinden überall (auch aus Suche und Home), z. B. 18+ Kanäle. ") +
             "Gruppen „Mit PIN“ bleiben sichtbar, starten aber nur mit der Eltern-PIN.",
         color = Az.Muted, fontSize = 13.sp
     )
     val p = playlist
     if (p == null) {
-        Text("Füge zuerst eine Playlist hinzu.", color = Az.Muted, fontSize = 13.sp)
+        Text(tr("Füge zuerst eine Playlist hinzu."), color = Az.Muted, fontSize = 13.sp)
         return
     }
     if (playlists.size > 1) {
@@ -143,7 +143,7 @@ private fun GroupManager() {
         CircularProgressIndicator(color = Az.Cyan)
         return
     }
-    if (list.isEmpty()) Text("Keine Gruppen.", color = Az.Muted, fontSize = 13.sp)
+    if (list.isEmpty()) Text(tr("Keine Gruppen."), color = Az.Muted, fontSize = 13.sp)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         list.forEach { (id, name) ->
             val state = ContentFilter.version.let { ContentFilter.state(p.id, section, id) }
@@ -157,7 +157,7 @@ private fun GroupManager() {
                 Text(name, color = if (state == GroupState.HIDDEN) Az.Muted else Color.White,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(
-                    state.label,
+                    tr(state.label),
                     color = when (state) { GroupState.VISIBLE -> Az.Muted; GroupState.LOCKED -> Az.Cyan; GroupState.HIDDEN -> Az.Error },
                     fontSize = 13.sp
                 )

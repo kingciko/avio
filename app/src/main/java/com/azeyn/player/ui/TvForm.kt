@@ -74,7 +74,7 @@ fun TvTextField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = { Text(tr(label)) },
         singleLine = true,
         readOnly = tv && !editing,
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
@@ -123,7 +123,7 @@ fun TvPill(label: String, selected: Boolean = false, modifier: Modifier = Modifi
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(4.dp)
     Text(
-        label,
+        tr(label),
         color = Color.White,
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,

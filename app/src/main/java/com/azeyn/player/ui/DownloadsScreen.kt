@@ -1,5 +1,6 @@
 package com.azeyn.player.ui
 
+import com.azeyn.player.ui.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,11 +45,11 @@ fun DownloadsScreen(openFullscreen: ((@Composable () -> Unit)?) -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text("Downloads", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text("Filme und Folgen aus Jellyfin, Emby und Plex auf diesem Gerät – ohne Internet abspielbar.", color = Az.Muted, fontSize = 13.sp)
+        Text(tr("Downloads"), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(tr("Filme und Folgen aus Jellyfin, Emby und Plex auf diesem Gerät – ohne Internet abspielbar."), color = Az.Muted, fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))
         if (Downloads.items.isEmpty()) {
-            Text("Noch nichts heruntergeladen. In einem Film oder einer Serie: „Herunterladen“.", color = Az.Muted)
+            Text(tr("Noch nichts heruntergeladen. In einem Film oder einer Serie: „Herunterladen“."), color = Az.Muted)
             return@Column
         }
         Downloads.items.toList().forEach { entry ->
@@ -82,8 +83,8 @@ fun DownloadsScreen(openFullscreen: ((@Composable () -> Unit)?) -> Unit) {
                         Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         entry.subtitle?.let { Text(it, color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         when {
-                            status.done -> Text("▶ Bereit – OK zum Abspielen", color = Az.Cyan, fontSize = 12.sp)
-                            status.failed -> Text("Fehlgeschlagen", color = Az.Error, fontSize = 12.sp)
+                            status.done -> Text(tr("▶ Bereit – OK zum Abspielen"), color = Az.Cyan, fontSize = 12.sp)
+                            status.failed -> Text(tr("Fehlgeschlagen"), color = Az.Error, fontSize = 12.sp)
                             else -> {
                                 Text("Wird geladen … ${(status.progress * 100).toInt()} %", color = Az.Muted, fontSize = 12.sp)
                                 Box(Modifier.fillMaxWidth().padding(top = 3.dp)) {

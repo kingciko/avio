@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.player
 
+import com.azeyn.player.ui.tr
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -218,7 +219,7 @@ fun VodPlayerScreen(
     }
 
     fun flash(text: String) {
-        hint = text
+        hint = tr(text)
         hintTick++
     }
 
@@ -370,7 +371,7 @@ fun VodPlayerScreen(
             override fun onPlayerError(error: PlaybackException) {
                 com.azeyn.player.data.AppLog.e("VodPlayer", "${error.errorCodeName} · $currentUrl", error)
                 if (com.azeyn.player.playback.PlayerFactory.recoverFromAudioError(context, player, error)) return
-                errorText = "Dieser Titel lässt sich gerade nicht abspielen."
+                errorText = tr("Dieser Titel lässt sich gerade nicht abspielen.")
             }
         }
         player.addListener(listener)
@@ -667,7 +668,7 @@ fun VodPlayerScreen(
         // With the controls hidden, a small hint: OK skips the intro.
         if (canSkipIntro && !controls && !pauseScreen && sheet == null) {
             Text(
-                (skip?.first ?: "Intro überspringen") + "  ·  OK",
+                (skip?.first ?: tr("Intro überspringen")) + tr("  ·  OK"),
                 color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 40.dp, bottom = 48.dp)
                     .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
@@ -707,11 +708,11 @@ fun VodPlayerScreen(
                     .background(Brush.horizontalGradient(listOf(Color.Transparent, Az.Bg.copy(alpha = 0.92f), Az.Bg.copy(alpha = 0.97f))))
                     .padding(start = 40.dp, end = 16.dp, top = 24.dp, bottom = 16.dp)
             ) {
-                Text(heading, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                Text(tr(heading), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(8.dp))
                 if (options.isEmpty()) {
                     FocusRow(onClick = { sheet = null }, modifier = Modifier.focusRequester(sheetFocus)) {
-                        Text("Keine weiteren Spuren", color = Az.Muted)
+                        Text(tr("Keine weiteren Spuren"), color = Az.Muted)
                     }
                 }
                 val target = options.indexOfFirst { it.selected }.coerceAtLeast(0)
@@ -733,7 +734,7 @@ fun VodPlayerScreen(
                             modifier = if (i == target) Modifier.focusRequester(sheetFocus) else Modifier,
                             selected = option.selected
                         ) {
-                            Text(option.label, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f),
+                            Text(tr(option.label), color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f),
                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
                             if (option.selected) Text("✓", color = Az.Cyan)
                         }
@@ -812,8 +813,7 @@ private fun ProgressBar(
 private fun SkipIntroButton(label: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(24.dp)
-    Text(
-        label,
+    Text(tr(label),
         color = if (focused) Color(0xFF0B1220) else Color.White,
         fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier

@@ -1,5 +1,6 @@
 package com.azeyn.player.ui
 
+import com.azeyn.player.ui.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -89,7 +90,7 @@ fun AvioSymbol(modifier: Modifier = Modifier, size: Dp = 40.dp, accent: Color = 
 @Composable
 fun AvioWordmark(modifier: Modifier = Modifier, size: TextUnit = 26.sp) {
     Text(
-        "AVIO", modifier,
+        tr("AVIO"), modifier,
         style = TextStyle(brush = AvioWordBrush, fontFamily = Manrope, fontWeight = FontWeight.SemiBold,
             fontSize = size, letterSpacing = 0.12.em)
     )
@@ -99,7 +100,7 @@ fun AvioWordmark(modifier: Modifier = Modifier, size: TextUnit = 26.sp) {
 @Composable
 fun AvioClaim(modifier: Modifier = Modifier, size: TextUnit = 11.sp, color: Color = Color(0xFFAAB2BD)) {
     Text(
-        "ONE PLAYER. ALL ENTERTAINMENT.", modifier,
+        tr("ONE PLAYER. ALL ENTERTAINMENT."), modifier,
         color = color, fontFamily = Manrope, fontWeight = FontWeight.Normal, fontSize = size, letterSpacing = 0.22.em,
         maxLines = 1
     )

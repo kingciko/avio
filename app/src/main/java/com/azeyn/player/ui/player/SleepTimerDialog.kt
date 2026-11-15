@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.player
 
+import com.azeyn.player.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,7 +34,7 @@ fun SleepTimerDialog(onDismiss: () -> Unit) {
             Modifier.width(320.dp).background(Az.ElevatedSolid, RoundedCornerShape(6.dp)).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text("Schlaf-Timer", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Schlaf-Timer"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             if (current > 0) Text(SleepTimer.label(), color = Az.Muted, fontSize = 12.sp)
             SleepTimer.options.forEach { minutes ->
                 FocusRow(
@@ -42,7 +43,7 @@ fun SleepTimerDialog(onDismiss: () -> Unit) {
                     onClick = { SleepTimer.set(minutes); onDismiss() }
                 ) {
                     Text(
-                        (if (minutes == current) "✓ " else "") + if (minutes == 0) "Aus" else "$minutes Minuten",
+                        (if (minutes == current) "✓ " else "") + if (minutes == 0) tr("Aus") else "$minutes Minuten",
                         color = Color.White, modifier = Modifier.padding(vertical = 2.dp)
                     )
                 }

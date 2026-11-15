@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.search
 
+import com.azeyn.player.ui.tr
 import com.azeyn.player.data.displayLogo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -98,7 +99,7 @@ fun SearchScreen(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("Sender, Filme, Serien suchen") },
+            label = { Text(tr("Sender, Filme, Serien suchen")) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focusManager.moveFocus(FocusDirection.Down) }),
@@ -122,11 +123,11 @@ fun SearchScreen(
         )
         Spacer(Modifier.size(12.dp))
         when {
-            source == null -> Text("Füge zuerst unter Playlists eine Quelle hinzu.", color = Az.Muted)
+            source == null -> Text(tr("Füge zuerst unter Playlists eine Quelle hinzu."), color = Az.Muted)
             busy && live.isEmpty() && movies.isEmpty() && series.isEmpty() ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Az.Cyan) }
-            normalize(query).length < 2 -> Text("Mindestens 2 Zeichen eingeben.", color = Az.Muted)
-            live.isEmpty() && movies.isEmpty() && series.isEmpty() -> Text("Keine Treffer.", color = Az.Muted)
+            normalize(query).length < 2 -> Text(tr("Mindestens 2 Zeichen eingeben."), color = Az.Muted)
+            live.isEmpty() && movies.isEmpty() && series.isEmpty() -> Text(tr("Keine Treffer."), color = Az.Muted)
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (live.isNotEmpty()) {
                     item { Header("Live TV") }
@@ -161,7 +162,7 @@ fun SearchScreen(
 
 @Composable
 private fun Header(text: String) {
-    Text(text.uppercase(), color = Az.Cyan, fontSize = 12.sp, letterSpacing = 2.sp,
+    Text(tr(text).uppercase(), color = Az.Cyan, fontSize = 12.sp, letterSpacing = 2.sp,
         modifier = Modifier.padding(start = 8.dp, top = 14.dp, bottom = 4.dp))
 }
 

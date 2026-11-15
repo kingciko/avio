@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.home
 
+import com.azeyn.player.ui.tr
 import com.azeyn.player.data.displayLogo
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
@@ -238,9 +239,9 @@ fun HomeScreen(
         ) {
             com.azeyn.player.ui.AvioLogo(size = 64.sp)
             Spacer(Modifier.height(18.dp))
-            Text("ONE PLAYER. ALL ENTERTAINMENT.", color = Az.Cyan, fontSize = 13.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("ONE PLAYER. ALL ENTERTAINMENT."), color = Az.Cyan, fontSize = 13.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            Text("Live TV, Filme und Serien – mit deiner eigenen Playlist.", color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
+            Text(tr("Live TV, Filme und Serien – mit deiner eigenen Playlist."), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
             Spacer(Modifier.height(22.dp))
             HomeButton("Playlist hinzufügen", onClick = onAddPlaylist)
         }
@@ -328,8 +329,8 @@ fun HomeScreen(
                         Icon(AzIcons.Playlist, null, tint = Az.Cyan, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Eigene Mediathek mit Jellyfin, Emby oder Plex?", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("In den Settings verbinden – dann erscheint der Server im Menü.", color = Az.Muted, fontSize = 12.sp)
+                            Text(tr("Eigene Mediathek mit Jellyfin, Emby oder Plex?"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(tr("In den Settings verbinden – dann erscheint der Server im Menü."), color = Az.Muted, fontSize = 12.sp)
                         }
                         Text("›", color = Az.Muted, fontSize = 20.sp)
                     }
@@ -493,7 +494,7 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
             Modifier.align(Alignment.CenterStart).padding(start = 40.dp, top = 30.dp).widthIn(max = 560.dp)
         ) {
             Text(
-                "FILM  ·  NEU", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp,
+                tr("FILM  ·  NEU"), color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp
             )
             Spacer(Modifier.height(8.dp))
@@ -569,7 +570,7 @@ private fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.
         val tint = Color.White
         Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(label, color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr(label), color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -579,7 +580,7 @@ private fun SectionHeader(title: String, count: Int? = null) {
         Modifier.padding(start = 40.dp, end = 32.dp, top = 22.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr(title), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         if (count != null && count > 0) {
             Spacer(Modifier.width(10.dp))
             Text(
@@ -675,7 +676,7 @@ private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> 
                 Column(Modifier.weight(1f)) {
                     Text(channel.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(info?.now?.title ?: "Live", color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(info?.now?.title ?: tr("Live"), color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -683,7 +684,7 @@ private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFE5484D)))
                 Spacer(Modifier.width(5.dp))
-                Text("LIVE", color = Color(0xFFE5484D), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(tr("LIVE"), color = Color(0xFFE5484D), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(8.dp))
                 val fraction = if (now != null) {
                     ((System.currentTimeMillis() - now.startMs).toFloat() / (now.endMs - now.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
@@ -734,7 +735,7 @@ private fun MoreTile(onClick: () -> Unit) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("›", color = if (focused) Color(0xFF0B1220) else Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light)
-                Text("Weitere", color = if (focused) Color(0xFF0B1220) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Weitere"), color = if (focused) Color(0xFF0B1220) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -776,7 +777,7 @@ private fun FixtureCard(fixture: Fixture, onClick: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (fixture.isLive) {
-                Text("LIVE", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                Text(tr("LIVE"), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.background(Az.Error, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
             } else {
                 Text(if (fixture.startMs > 0) SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(fixture.startMs)) else "--:--",
@@ -814,7 +815,7 @@ private fun ChannelPicker(
             when {
                 list == null -> CircularProgressIndicator(color = Az.Cyan)
                 list.isEmpty() -> FocusRow(onClick = onDismiss) {
-                    Text("Keine passenden Sender gefunden.", color = Az.Muted)
+                    Text(tr("Keine passenden Sender gefunden."), color = Az.Muted)
                 }
                 else -> LazyColumn(Modifier.height(360.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(list.size) { i ->
@@ -836,8 +837,7 @@ private fun ChannelPicker(
 @Composable
 private fun HomeButton(label: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Text(
-        label,
+    Text(tr(label),
         color = if (focused) Color.Black else Color.White,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier

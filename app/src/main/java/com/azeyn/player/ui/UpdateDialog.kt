@@ -1,5 +1,6 @@
 package com.azeyn.player.ui
 
+import com.azeyn.player.ui.tr
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -51,7 +52,7 @@ fun UpdateDialog(info: UpdateInfo, onDismiss: () -> Unit) {
 
     fun start() {
         if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-            error = "Bitte im nächsten Fenster erlauben, dass AVIO Apps installieren darf, dann erneut „Aktualisieren“."
+            error = tr("Bitte im nächsten Fenster erlauben, dass AVIO Apps installieren darf, dann erneut „Aktualisieren“.")
             runCatching {
                 context.startActivity(
                     Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName))
@@ -71,7 +72,7 @@ fun UpdateDialog(info: UpdateInfo, onDismiss: () -> Unit) {
             }.onSuccess { onDismiss() }
                 .onFailure {
                     AppLog.e("Update", "In-App-Update fehlgeschlagen", it)
-                    error = it.message ?: "Update fehlgeschlagen."
+                    error = it.message ?: tr("Update fehlgeschlagen.")
                     downloading = false
                 }
         }
@@ -82,7 +83,7 @@ fun UpdateDialog(info: UpdateInfo, onDismiss: () -> Unit) {
             Modifier.width(460.dp).clip(RoundedCornerShape(20.dp)).background(Az.ElevatedSolid).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Update verfügbar", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Update verfügbar"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("AVIO ${info.versionName} ist da.", color = Az.Cyan, fontSize = 15.sp)
             info.notes?.let { Text(it, color = Az.Muted, fontSize = 13.sp, maxLines = 4) }
             if (downloading) {
