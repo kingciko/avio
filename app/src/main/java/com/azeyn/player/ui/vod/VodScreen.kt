@@ -102,6 +102,7 @@ class VodState {
 }
 
 /** Movies or series: groups on the left, poster grid on the right, detail page on select. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun VodScreen(
     repository: PlaylistRepository,
