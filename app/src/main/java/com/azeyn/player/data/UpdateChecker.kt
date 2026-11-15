@@ -113,7 +113,10 @@ object UpdateChecker {
                     // The file names the APK; a bare file name is taken relative to the server.
                     apkUrl = values["apk"]?.takeIf { it.isNotBlank() }?.let { apk ->
                         if (apk.startsWith("http")) apk else direct(address).substringBeforeLast('/') + "/" + apk.trimStart('/')
-                    } ?: builtIn(BuildConfig.UPDATE_APK_LINK),
+                    } ?: if ("google" !in address) {
+                        // No "apk" entry: the build's usual file name next to latest.json.
+                        direct(address).substringBeforeLast('/') + "/AVIO-" + (values["versionname"] ?: "") + ".apk"
+                    } else builtIn(BuildConfig.UPDATE_APK_LINK),
                     notes = values["notes"]?.takeIf { it.isNotBlank() }
                 )
                 val installed = installedCode(context)
