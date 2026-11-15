@@ -515,8 +515,8 @@ private fun UpdateSection(onMessage: (String) -> Unit) {
         }
     }
     Text(
-        if (com.azeyn.player.data.UpdateChecker.hasBuiltIn) "Update-Quelle: in der App hinterlegt (verschlüsselt)."
-        else "Keine Update-Quelle hinterlegt – unten eine eigene Adresse eintragen.",
+        if (com.azeyn.player.data.UpdateChecker.customUrl(context).isBlank()) "Update-Quelle: AVIO-Updateserver (avio.cko.pp.ua)."
+        else "Update-Quelle: eigene Adresse (unten). Leeren, um den AVIO-Updateserver zu nutzen.",
         color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)
     )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),

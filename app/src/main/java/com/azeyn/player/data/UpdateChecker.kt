@@ -36,6 +36,13 @@ object UpdateChecker {
      * and Google Sheets ("…/spreadsheets/d/<id>/edit" → CSV export).
      */
     fun direct(link: String): String {
+        // A bare server address ("https://host/" or "https://host") means its latest.json.
+        runCatching { android.net.Uri.parse(link) }.getOrNull()?.let { uri ->
+            val path = uri.path.orEmpty()
+            if (uri.host != null && "google" !in uri.host!! && (path.isEmpty() || path == "/")) {
+                return link.trimEnd('/') + "/latest.json"
+            }
+        }
         Regex("docs\\.google\\.com/spreadsheets/d/([A-Za-z0-9_-]+)").find(link)?.let { m ->
             if ("/d/e/" in link) return link.substringBefore("/pub") + "/pub?output=csv"
             return "https://docs.google.com/spreadsheets/d/${m.groupValues[1]}/export?format=csv"
@@ -54,7 +61,11 @@ object UpdateChecker {
     fun customUrl(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("update_url", null).orEmpty()
 
-    private fun url(context: Context): String = customUrl(context).ifBlank { builtIn(BuildConfig.UPDATE_JSON_LINK) }
+    /** Own update server (Unraid + Cloudflare tunnel). */
+    const val DEFAULT_URL = "https://avio.cko.pp.ua/latest.json"
+
+    /** Own address from the settings, else the AVIO update server. */
+    private fun url(context: Context): String = customUrl(context).ifBlank { DEFAULT_URL }
 
     fun setUrl(context: Context, value: String?) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply {
@@ -99,7 +110,10 @@ object UpdateChecker {
                     },
                     versionName = values["versionname"] ?: "?",
                     // The file may name the APK link; otherwise the built-in one is used.
-                    apkUrl = values["apk"]?.takeIf { it.isNotBlank() } ?: builtIn(BuildConfig.UPDATE_APK_LINK),
+                    // The file names the APK; a bare file name is taken relative to the server.
+                    apkUrl = values["apk"]?.takeIf { it.isNotBlank() }?.let { apk ->
+                        if (apk.startsWith("http")) apk else direct(address).substringBeforeLast('/') + "/" + apk.trimStart('/')
+                    } ?: builtIn(BuildConfig.UPDATE_APK_LINK),
                     notes = values["notes"]?.takeIf { it.isNotBlank() }
                 )
                 val installed = installedCode(context)
