@@ -26,6 +26,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.input.key.key
@@ -112,6 +115,32 @@ fun SectionSearchField(
     modifier: Modifier = Modifier
 ) {
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tv = remember { isTvDevice(context) }
+    var editing by remember { mutableStateOf(false) }
+    if (tv && !editing) {
+        // TV: only a small magnifier button; passing it never opens the keyboard,
+        // OK switches to typing.
+        var focused by remember { mutableStateOf(false) }
+        androidx.compose.foundation.layout.Row(
+            modifier
+                .clip(RoundedCornerShape(4.dp))
+                .then(if (focused) Modifier.neonFocus(true) else Modifier.background(Az.Surface))
+                .onFocusChanged { focused = it.isFocused }
+                .clickable { editing = true }
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            androidx.compose.material3.Icon(AzIcons.Search, contentDescription = "Suchen", tint = Color.White,
+                modifier = Modifier.size(18.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+            Text(query.ifBlank { "Suchen" }, color = if (query.isBlank()) Az.Muted else Color.White, fontSize = 14.sp, maxLines = 1)
+        }
+        return
+    }
+    val field = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(editing) { if (editing) runCatching { field.requestFocus() } }
+    var hadFocus by remember { mutableStateOf(false) }
     androidx.compose.material3.OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -134,7 +163,12 @@ fun SectionSearchField(
             unfocusedContainerColor = Az.Surface,
             cursorColor = Az.Cyan
         ),
-        modifier = modifier.fillMaxWidth().tvSearchKeys(focusManager)
+        modifier = modifier.fillMaxWidth().focusRequester(field)
+            .onFocusChanged {
+                // TV: leaving the field turns it back into the magnifier button.
+                if (it.isFocused) hadFocus = true else if (hadFocus && tv) { hadFocus = false; editing = false }
+            }
+            .tvSearchKeys(focusManager)
     )
 }
 

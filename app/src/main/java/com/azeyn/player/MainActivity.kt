@@ -161,12 +161,18 @@ private fun AzeynApp() {
         // Downloads appear in the menu once something was downloaded.
         (if (com.azeyn.player.data.Downloads.items.isNotEmpty()) listOf("Downloads") else emptyList())
     val navFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val backToMenu = remember { booleanArrayOf(false) }
     val wideScreen = LocalConfiguration.current.screenWidthDp >= 800
     androidx.activity.compose.BackHandler(enabled = fullscreen == null) {
         when {
             showAdd -> { showAdd = false; editingPlaylist = null }
             selected == "Playlists" -> selected = "Einstellungen"
-            wideScreen && !railFocused -> runCatching { navFocus.requestFocus() }
+            wideScreen && !railFocused -> {
+                // Back may leave the page for the menu (otherwise only Left may).
+                backToMenu[0] = true
+                runCatching { navFocus.requestFocus() }
+                backToMenu[0] = false
+            }
             !wideScreen && selected != "Home" -> selected = "Home"
             else -> confirmExit = true
         }
@@ -379,7 +385,7 @@ private fun AzeynApp() {
                     // Leaving the page towards the menu only works with Left (or Back).
                     .focusProperties {
                         onExit = {
-                            if (requestedFocusDirection != androidx.compose.ui.focus.FocusDirection.Left) cancelFocusChange()
+                            if (requestedFocusDirection != androidx.compose.ui.focus.FocusDirection.Left && !backToMenu[0]) cancelFocusChange()
                         }
                     }
                     .focusGroup()
