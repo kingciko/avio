@@ -92,6 +92,15 @@ object SleepTimer {
         return next
     }
 
+    /** Sets the timer to [m] minutes from now (0 = off). */
+    fun set(m: Int) {
+        minutes = m
+        endsAt = if (m == 0) 0L else System.currentTimeMillis() + m * 60_000L
+    }
+
+    /** Minutes chosen last (0 = off). */
+    val chosen: Int get() = if (endsAt == 0L) 0 else minutes
+
     fun expired(now: Long = System.currentTimeMillis()) = endsAt in 1..now
 
     fun clear() { minutes = 0; endsAt = 0L }

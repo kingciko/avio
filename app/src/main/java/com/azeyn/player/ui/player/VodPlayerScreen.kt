@@ -158,6 +158,8 @@ fun VodPlayerScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val player = remember { com.azeyn.player.playback.PlayerFactory.create(context, live = false) }
+    var sleepOpen by remember { mutableStateOf(false) }
+    if (sleepOpen) SleepTimerDialog { sleepOpen = false }
     com.azeyn.player.playback.AutoFrameRate(player, live = false)
     val history = remember { PlaybackHistoryRepository(context.applicationContext) }
     val favorites = remember { FavoritesRepository(context.applicationContext) }
@@ -655,8 +657,7 @@ fun VodPlayerScreen(
                     }
                     CircleIcon(PlayerIcons.Info) { sheet = Sheet.INFO }
                     CircleIcon(PlayerIcons.Timer, tint = if (com.azeyn.player.playback.SleepTimer.endsAt > 0L) com.azeyn.player.ui.Az.Cyan else Color.White) {
-                        com.azeyn.player.playback.SleepTimer.cycle()
-                        android.widget.Toast.makeText(context, com.azeyn.player.playback.SleepTimer.label(), android.widget.Toast.LENGTH_SHORT).show()
+                        sleepOpen = true
                     }
                 }
             }

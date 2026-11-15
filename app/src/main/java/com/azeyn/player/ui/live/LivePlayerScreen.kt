@@ -117,6 +117,7 @@ fun LivePlayerScreen(
     val player = remember { sharedPlayer ?: com.azeyn.player.playback.PlayerFactory.create(context, live = true) }
     val favorites = remember { FavoritesRepository(context.applicationContext) }
     var statsOpen by remember { mutableStateOf(false) }
+    var sleepOpen by remember { mutableStateOf(false) }
     com.azeyn.player.playback.AutoFrameRate(player, live = true)
     val resizeModes = remember {
         listOf(
@@ -169,6 +170,7 @@ fun LivePlayerScreen(
         infoVisible = true
         infoTick++
     }
+    if (sleepOpen) com.azeyn.player.ui.player.SleepTimerDialog { sleepOpen = false; showInfo() }
 
     fun zap(delta: Int) {
         val n = channels.size
@@ -486,9 +488,7 @@ fun LivePlayerScreen(
                         com.azeyn.player.ui.player.PlayerIcons.Timer,
                         tint = if (com.azeyn.player.playback.SleepTimer.endsAt > 0L) Az.Cyan else Color.White
                     ) {
-                        com.azeyn.player.playback.SleepTimer.cycle()
-                        android.widget.Toast.makeText(context, com.azeyn.player.playback.SleepTimer.label(), android.widget.Toast.LENGTH_SHORT).show()
-                        showInfo()
+                        sleepOpen = true
                     }
                     com.azeyn.player.ui.player.CircleIcon(com.azeyn.player.ui.player.PlayerIcons.Aspect) {
                         resizeIndex = (resizeIndex + 1) % resizeModes.size
