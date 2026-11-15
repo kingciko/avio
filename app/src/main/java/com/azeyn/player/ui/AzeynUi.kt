@@ -298,21 +298,32 @@ fun Modifier.stopAtBottom(): Modifier = this
 @Composable
 fun NeonLine(modifier: Modifier = Modifier) {
     val accent = Az.Cyan
-    Box(
-        modifier.width(22.dp).drawBehind {
-            val x = size.width / 2f
-            drawRect(
-                Brush.horizontalGradient(
-                    0f to Color.Transparent, 0.3f to accent.copy(alpha = 0.10f), 0.45f to accent.copy(alpha = 0.35f),
-                    0.5f to accent.copy(alpha = 0.55f), 0.55f to accent.copy(alpha = 0.35f), 0.7f to accent.copy(alpha = 0.10f),
-                    1f to Color.Transparent
-                )
-            )
-            drawLine(accent, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 3.dp.toPx())
-            drawLine(Color.White.copy(alpha = 0.85f), androidx.compose.ui.geometry.Offset(x, 0f),
-                androidx.compose.ui.geometry.Offset(x, size.height), 1.dp.toPx())
+    Box(modifier.width(22.dp).drawBehind { drawStripes(accent, vertical = true) })
+}
+
+/**
+ * Four hair-thin stripes like the AVIO mark: 1 and 3 glow softly in the
+ * accent colour, 2 and 4 are faint silver.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStripes(accent: Color, vertical: Boolean) {
+    val gap = 2.5.dp.toPx()
+    val center = if (vertical) size.width / 2f else size.height / 2f
+    val length = if (vertical) size.height else size.width
+    val thin = 1.dp.toPx()
+    fun line(pos: Float, color: Color, width: Float) {
+        if (vertical) drawLine(color, androidx.compose.ui.geometry.Offset(pos, 0f), androidx.compose.ui.geometry.Offset(pos, length), width)
+        else drawLine(color, androidx.compose.ui.geometry.Offset(0f, pos), androidx.compose.ui.geometry.Offset(length, pos), width)
+    }
+    listOf(-1.5f, -0.5f, 0.5f, 1.5f).forEachIndexed { i, step ->
+        val pos = center + step * gap
+        if (i % 2 == 0) {
+            // Soft glow under the lit stripes.
+            line(pos, accent.copy(alpha = 0.12f), 5.dp.toPx())
+            line(pos, accent.copy(alpha = 0.95f), thin)
+        } else {
+            line(pos, Color(0xFFC9CED6).copy(alpha = 0.28f), thin)
         }
-    )
+    }
 }
 
 /** Neon glow behind a poster or card in the accent colour (stronger while focused). */
@@ -327,20 +338,7 @@ fun Modifier.neonGlow(shape: Shape, focused: Boolean): Modifier = this.shadow(
 @Composable
 fun NeonLineHorizontal(modifier: Modifier = Modifier) {
     val accent = Az.Cyan
-    Box(
-        modifier.height(18.dp).drawBehind {
-            val y = size.height / 2f
-            drawRect(
-                Brush.verticalGradient(
-                    0f to Color.Transparent, 0.35f to accent.copy(alpha = 0.18f), 0.5f to accent.copy(alpha = 0.5f),
-                    0.65f to accent.copy(alpha = 0.18f), 1f to Color.Transparent
-                )
-            )
-            drawLine(accent, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 3.dp.toPx())
-            drawLine(Color.White.copy(alpha = 0.8f), androidx.compose.ui.geometry.Offset(0f, y),
-                androidx.compose.ui.geometry.Offset(size.width, y), 1.dp.toPx())
-        }
-    )
+    Box(modifier.height(18.dp).drawBehind { drawStripes(accent, vertical = false) })
 }
 
 /**
