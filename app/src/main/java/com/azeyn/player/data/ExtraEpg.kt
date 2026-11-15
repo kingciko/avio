@@ -77,7 +77,8 @@ object ExtraEpg {
     /** Makes sure the guide covers [channels] (loads/parses the sources when needed). */
     suspend fun ensure(context: Context, channels: List<LiveChannel>, force: Boolean = false) = mutex.withLock {
         val app = context.applicationContext
-        val wanted = channels.filter { force || it.key !in handledKeys }
+        if (force) synchronized(programmes) { programmes.clear(); matches.clear(); handledKeys.clear() }
+        val wanted = channels.filter { it.key !in handledKeys }
         if (wanted.isEmpty()) return@withLock
         // Channels named "TR: …" look in the Turkish guide first, all others in the German one.
         for (source in Source.entries.sortedBy { it != Source.TR }) {
