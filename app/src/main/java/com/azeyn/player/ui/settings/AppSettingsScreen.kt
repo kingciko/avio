@@ -139,6 +139,32 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             Text("Bildcache leeren", color = Color.White, modifier = Modifier.weight(1f))
         }
 
+        Section("Zusatz-EPG")
+        Text(
+            "Freie Programmdaten (epgshare01) für Sender, zu denen dein Anbieter kein Programm liefert. " +
+                "Wird alle 12 Stunden aktualisiert.",
+            color = Az.Muted, fontSize = 13.sp
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.azeyn.player.data.ExtraEpg.Source.entries.forEach { source ->
+                var on by remember { mutableStateOf(com.azeyn.player.data.ExtraEpg.enabled(context, source)) }
+                ChoiceTile(source.label, if (on) "An" else "Aus", selected = on) {
+                    on = !on; com.azeyn.player.data.ExtraEpg.setEnabled(context, source, on)
+                }
+            }
+            ChoiceTile("Jetzt aktualisieren", "Programmdaten neu laden") {
+                scope.launch {
+                    message = "Zusatz-EPG wird geladen …"
+                    runCatching {
+                        val playlists = com.azeyn.player.data.PlaylistRepository(context.applicationContext).all()
+                            .filter { it.kind == "XTREAM" || it.kind == "M3U" }
+                        val all = playlists.flatMap { p -> com.azeyn.player.data.Catalogs.live(context, p).channels(null) }
+                        com.azeyn.player.data.ExtraEpg.ensure(context, all, force = true)
+                    }
+                    message = "Zusatz-EPG: Programm für ${com.azeyn.player.data.ExtraEpg.matchedCount()} Sender."
+                }
+            }
+        }
         WeatherSection { message = it }
         Section("Intro")
         var intro by remember { mutableStateOf(CatalogSettings.introEnabled(context)) }

@@ -27,7 +27,9 @@ data class LiveChannel(
     val streamUrl: String,
     val xtreamStreamId: Long?,
     /** Days of catch-up (TV archive) the provider offers for this channel, 0 = none. */
-    val archiveDays: Int = 0
+    val archiveDays: Int = 0,
+    /** EPG channel id from the provider (tvg-id / epg_channel_id), for the extra guide. */
+    val epgId: String? = null
 )
 
 data class EpgProgram(val title: String, val startMs: Long, val endMs: Long, val description: String? = null)
@@ -56,7 +58,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     private var byGroup: Map<String?, List<LiveChannel>> = emptyMap()
     private val epgCache = HashMap<String, Pair<Long, NowNext>>()
 
-    val hasEpg: Boolean get() = isXtream
+    val hasEpg: Boolean get() = isXtream || ExtraEpg.anyEnabled(appContext)
 
     /** Starred channels come first as their own group. */
     suspend fun groups(): List<LiveGroup> {
@@ -111,6 +113,8 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
             try {
                 if (isXtream) loadXtream() else loadM3u()
                 AppLog.i("Live", "${groups.size} Gruppen, ${channels?.size ?: 0} Sender in ${System.currentTimeMillis() - started} ms")
+                // Extra guide (Germany/Turkey) for channels without provider EPG, in the background.
+                channels?.let { list -> Catalogs.scope.launch { runCatching { ExtraEpg.ensure(appContext, list) } } }
             } catch (e: Exception) {
                 AppLog.e("Live", "Laden fehlgeschlagen nach ${System.currentTimeMillis() - started} ms", e)
                 throw e
@@ -165,7 +169,8 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
                     groupId = stream.categoryId,
                     streamUrl = XtreamPlaybackUrlBuilder.build(playlist, XtreamMediaType.LIVE, stream.id, null),
                     xtreamStreamId = stream.id,
-                    archiveDays = stream.archiveDays
+                    archiveDays = stream.archiveDays,
+                    epgId = stream.epgChannelId
                 )
             }
         loadedGroups to loadedChannels
@@ -182,7 +187,8 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
                 logoUrl = entry.logoUrl?.takeIf(String::isNotBlank),
                 groupId = entry.group?.takeIf(String::isNotBlank),
                 streamUrl = entry.streamUrl,
-                xtreamStreamId = null
+                xtreamStreamId = null,
+                epgId = entry.tvgId?.takeIf(String::isNotBlank)
             )
         }
         setData(names.map { LiveGroup(it, it) }, loaded)
@@ -200,7 +206,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     private fun cacheFile(): File {
         val dir = File(appContext.filesDir, "catalog")
         if (!dir.exists()) dir.mkdirs()
-        return File(dir, "live2_" + playlist.id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".json")
+        return File(dir, "live3_" + playlist.id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".json")
     }
 
     private fun readSaved(ignoreAge: Boolean = false): Pair<List<LiveGroup>, List<LiveChannel>>? {
@@ -226,7 +232,8 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
                     groupId = item.optString("group").takeIf(String::isNotBlank),
                     streamUrl = XtreamPlaybackUrlBuilder.build(playlist, XtreamMediaType.LIVE, id, null),
                     xtreamStreamId = id,
-                    archiveDays = item.optInt("archive", 0)
+                    archiveDays = item.optInt("archive", 0),
+                    epgId = item.optString("epg").takeIf(String::isNotBlank)
                 )
             }
             savedGroups to savedChannels
@@ -245,7 +252,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
                 channelArray.put(
                     JSONObject().put("id", id).put("name", channel.name)
                         .put("logo", channel.logoUrl ?: "").put("group", channel.groupId ?: "")
-                        .put("archive", channel.archiveDays)
+                        .put("archive", channel.archiveDays).put("epg", channel.epgId ?: "")
                 )
             }
             cacheFile().writeText(JSONObject().put("groups", groupArray).put("channels", channelArray).toString())
@@ -327,6 +334,12 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     // ---- programme info (Xtream short EPG) ----
 
     suspend fun nowNext(channel: LiveChannel): NowNext? {
+        val provider = providerNowNext(channel)
+        // Nothing from the provider: the extra guide (Germany/Turkey) fills in.
+        return if (provider == null || (provider.now == null && provider.next == null)) ExtraEpg.nowNext(channel) ?: provider else provider
+    }
+
+    private suspend fun providerNowNext(channel: LiveChannel): NowNext? {
         val streamId = channel.xtreamStreamId ?: return null
         if (!isXtream) return null
         val nowMs = System.currentTimeMillis()
@@ -347,6 +360,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
         epgCache[channel.key] = nowMs to result
         return result
     }
+
 
     private fun fetchShortEpg(streamId: Long): List<EpgProgram> {
         val url = playlist.endpoint.trimEnd('/').toHttpUrl().newBuilder()

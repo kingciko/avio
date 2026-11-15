@@ -521,7 +521,8 @@ private fun GuideRow(
     onPlay: () -> Unit,
     onProgram: (EpgProgram) -> Unit
 ) {
-    val info by produceState<NowNext?>(initialValue = null, channel.key) {
+    // Reloads when the extra guide (Germany/Turkey) has new data.
+    val info by produceState<NowNext?>(initialValue = null, channel.key, com.azeyn.player.data.ExtraEpg.version) {
         // Fast scrolling passes rows by without loading anything.
         kotlinx.coroutines.delay(250)
         value = if (catalog.hasEpg) catalog.nowNext(channel) else null
