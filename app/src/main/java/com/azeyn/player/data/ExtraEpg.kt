@@ -27,10 +27,38 @@ import java.util.zip.GZIPInputStream
  * playlists and of the next day and a half are kept in memory.
  */
 object ExtraEpg {
-    enum class Source(val label: String, val url: String) {
-        DE("Deutschland", "https://epgshare01.online/epgshare01/epg_ripper_DE1.xml.gz"),
-        TR("Türkei", "https://epgshare01.online/epgshare01/epg_ripper_TR1.xml.gz")
+    /** Countries epgshare01 publishes a guide for (code used in its file names). */
+    private val countries = mapOf(
+        "DE" to "Deutschland", "AT" to "Österreich", "CH" to "Schweiz", "TR" to "Türkei", "UK" to "Großbritannien",
+        "US" to "USA", "CA" to "Kanada", "IE" to "Irland", "AU" to "Australien", "FR" to "Frankreich", "BE" to "Belgien",
+        "NL" to "Niederlande", "ES" to "Spanien", "PT" to "Portugal", "IT" to "Italien", "PL" to "Polen", "GR" to "Griechenland",
+        "SE" to "Schweden", "NO" to "Norwegen", "DK" to "Dänemark", "FI" to "Finnland", "RO" to "Rumänien", "HU" to "Ungarn",
+        "CZ" to "Tschechien", "SK" to "Slowakei", "HR" to "Kroatien", "RS" to "Serbien", "BG" to "Bulgarien", "AL" to "Albanien",
+        "BA" to "Bosnien", "MK" to "Nordmazedonien", "SI" to "Slowenien"
+    )
+    /** Other spellings providers use for those countries. */
+    private val aliases = mapOf("GB" to "UK", "EN" to "UK", "ENG" to "UK", "USA" to "US", "GER" to "DE", "TUR" to "TR",
+        "FRA" to "FR", "ESP" to "ES", "ITA" to "IT", "NED" to "NL", "POL" to "PL", "POR" to "PT", "ALB" to "AL", "SWE" to "SE")
+
+    private fun url(code: String) = "https://epgshare01.online/epgshare01/epg_ripper_${code}1.xml.gz"
+
+    fun countryName(code: String) = countries[code] ?: code
+
+    private val countryPrefix = Regex("^\\s*[\\[|(]?\\s*([A-Za-z]{2,3})\\s*[\\]|):-]")
+
+    /** Country of a channel from its own name ("TR: ATV") or its group ("DE | Sport"). */
+    fun countryOf(vararg texts: String?): String? {
+        for (t in texts) {
+            val code = countryPrefix.find(t ?: continue)?.groupValues?.get(1)?.uppercase(Locale.ROOT) ?: continue
+            val c = aliases[code] ?: code
+            if (c in countries) return c
+        }
+        return null
     }
+
+    /** Countries found in the last playlists (shown in the settings). */
+    var detected by androidx.compose.runtime.mutableStateOf<List<String>>(emptyList())
+        private set
 
     private const val PREFS = "azeyn_extra_epg"
     private const val MAX_AGE_MS = 12 * 60 * 60 * 1000L
@@ -51,16 +79,16 @@ object ExtraEpg {
         .readTimeout(120, TimeUnit.SECONDS)
         .build()
 
-    fun enabled(context: Context, source: Source): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(source.name, true)
+    fun enabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("enabled", true)
 
-    fun setEnabled(context: Context, source: Source, on: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(source.name, on).apply()
+    fun setEnabled(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("enabled", on).apply()
         synchronized(programmes) { programmes.clear(); matches.clear(); handledKeys.clear() }
         version++
     }
 
-    fun anyEnabled(context: Context) = Source.entries.any { enabled(context, it) }
+    fun anyEnabled(context: Context) = enabled(context)
 
     /** Number of channels that currently have extra programme data. */
     fun matchedCount(): Int = synchronized(programmes) { matches.size }
@@ -75,32 +103,46 @@ object ExtraEpg {
     }
 
     /** Makes sure the guide covers [channels] (loads/parses the sources when needed). */
-    suspend fun ensure(context: Context, channels: List<LiveChannel>, force: Boolean = false) = mutex.withLock {
+    /**
+     * Makes sure the guide covers [channels]: finds out which countries the
+     * playlist has (from channel and group names), loads only those guides and
+     * matches each channel in the guide of its own country first.
+     * [groupNames] maps group id to group name.
+     */
+    suspend fun ensure(context: Context, channels: List<LiveChannel>, groupNames: Map<String, String> = emptyMap(), force: Boolean = false) = mutex.withLock {
         val app = context.applicationContext
+        if (!enabled(app)) return@withLock
         if (force) synchronized(programmes) { programmes.clear(); matches.clear(); handledKeys.clear() }
         val wanted = channels.filter { it.key !in handledKeys }
         if (wanted.isEmpty()) return@withLock
-        // Channels named "TR: …" look in the Turkish guide first, all others in the German one.
-        for (source in Source.entries.sortedBy { it != Source.TR }) {
-            if (!enabled(app, source)) continue
-            val open = wanted.filter { synchronized(programmes) { it.key !in matches } }
-            if (open.isEmpty()) break
-            val file = runCatching { download(app, source, force) }
-                .onFailure { AppLog.w("ExtraEpg", "${source.label}: nicht ladbar", it) }.getOrNull() ?: continue
+        val countryOf = wanted.associate { it.key to countryOf(it.name, groupNames[it.groupId]) }
+        // Countries with at least a few channels, most channels first.
+        val codes = countryOf.values.filterNotNull().groupingBy { it }.eachCount()
+            .filter { it.value >= 3 }.entries.sortedByDescending { it.value }.map { it.key }
+        detected = (detected + codes).distinct()
+        AppLog.i("ExtraEpg", "Länder in der Playlist: ${codes.joinToString()}")
+        for (code in codes) {
+            // Channels of this country, plus those without a recognisable country.
+            val open = wanted.filter { c ->
+                synchronized(programmes) { c.key !in matches } && (countryOf[c.key] == code || countryOf[c.key] == null)
+            }
+            if (open.isEmpty()) continue
+            val file = runCatching { download(app, code, force) }
+                .onFailure { AppLog.w("ExtraEpg", "${countryName(code)}: nicht ladbar", it) }.getOrNull() ?: continue
             runCatching { withContext(Dispatchers.IO) { parse(file, open) } }
-                .onFailure { AppLog.w("ExtraEpg", "${source.label}: nicht lesbar", it) }
+                .onFailure { AppLog.w("ExtraEpg", "${countryName(code)}: nicht lesbar", it) }
         }
         handledKeys += wanted.map { it.key }
         AppLog.i("ExtraEpg", "Zusatz-EPG für ${matchedCount()} Sender")
         version++
     }
 
-    private suspend fun download(context: Context, source: Source, force: Boolean): File = withContext(Dispatchers.IO) {
+    private suspend fun download(context: Context, code: String, force: Boolean): File = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, "epg").apply { mkdirs() }
-        val file = File(dir, "extra_${source.name}.xml.gz")
+        val file = File(dir, "extra_${code}.xml.gz")
         if (!force && file.exists() && System.currentTimeMillis() - file.lastModified() < MAX_AGE_MS) return@withContext file
-        val tmp = File(dir, "extra_${source.name}.tmp")
-        http.newCall(Request.Builder().url(source.url).get().build()).execute().use { response ->
+        val tmp = File(dir, "extra_${code}.tmp")
+        http.newCall(Request.Builder().url(url(code)).get().build()).execute().use { response ->
             if (!response.isSuccessful) {
                 if (file.exists()) return@withContext file
                 throw IllegalStateException("HTTP ${response.code}")
@@ -108,7 +150,7 @@ object ExtraEpg {
             tmp.outputStream().use { out -> response.body.byteStream().copyTo(out) }
         }
         tmp.renameTo(file)
-        AppLog.i("ExtraEpg", "${source.label} geladen (${file.length() / 1024} KB)")
+        AppLog.i("ExtraEpg", "${countryName(code)} geladen (${file.length() / 1024} KB)")
         file
     }
 

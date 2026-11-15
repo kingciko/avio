@@ -114,7 +114,10 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
                 if (isXtream) loadXtream() else loadM3u()
                 AppLog.i("Live", "${groups.size} Gruppen, ${channels?.size ?: 0} Sender in ${System.currentTimeMillis() - started} ms")
                 // Extra guide (Germany/Turkey) for channels without provider EPG, in the background.
-                channels?.let { list -> Catalogs.scope.launch { runCatching { ExtraEpg.ensure(appContext, list) } } }
+                channels?.let { list ->
+                    val names = groups.associate { it.id to it.name }
+                    Catalogs.scope.launch { runCatching { ExtraEpg.ensure(appContext, list, names) } }
+                }
             } catch (e: Exception) {
                 AppLog.e("Live", "Laden fehlgeschlagen nach ${System.currentTimeMillis() - started} ms", e)
                 throw e

@@ -142,28 +142,34 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         Section("Zusatz-EPG")
         Text(
             "Freie Programmdaten (epgshare01) für Sender, zu denen dein Anbieter kein Programm liefert. " +
-                "Wird alle 12 Stunden aktualisiert.",
+                "AVIO erkennt die Länder deiner Playlists selbst (z. B. „DE:“, „TR |“) und lädt nur diese. Aktualisierung alle 12 Stunden.",
             color = Az.Muted, fontSize = 13.sp
         )
+        var extraOn by remember { mutableStateOf(com.azeyn.player.data.ExtraEpg.enabled(context)) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            com.azeyn.player.data.ExtraEpg.Source.entries.forEach { source ->
-                var on by remember { mutableStateOf(com.azeyn.player.data.ExtraEpg.enabled(context, source)) }
-                ChoiceTile(source.label, if (on) "An" else "Aus", selected = on) {
-                    on = !on; com.azeyn.player.data.ExtraEpg.setEnabled(context, source, on)
-                }
+            ChoiceTile("Zusatz-EPG", if (extraOn) "An" else "Aus", selected = extraOn) {
+                extraOn = !extraOn; com.azeyn.player.data.ExtraEpg.setEnabled(context, extraOn)
             }
-            ChoiceTile("Jetzt aktualisieren", "Programmdaten neu laden") {
+            if (extraOn) ChoiceTile("Jetzt aktualisieren", "Programmdaten neu laden") {
                 scope.launch {
                     message = "Zusatz-EPG wird geladen …"
                     runCatching {
                         val playlists = com.azeyn.player.data.PlaylistRepository(context.applicationContext).all()
                             .filter { it.kind == "XTREAM" || it.kind == "M3U" }
-                        val all = playlists.flatMap { p -> com.azeyn.player.data.Catalogs.live(context, p).channels(null) }
-                        com.azeyn.player.data.ExtraEpg.ensure(context, all, force = true)
+                        val catalogs = playlists.map { p -> com.azeyn.player.data.Catalogs.live(context, p) }
+                        val all = catalogs.flatMap { it.channels(null) }
+                        val names = catalogs.flatMap { it.allGroups() }.associate { it.id to it.name }
+                        com.azeyn.player.data.ExtraEpg.ensure(context, all, names, force = true)
                     }
                     message = "Zusatz-EPG: Programm für ${com.azeyn.player.data.ExtraEpg.matchedCount()} Sender."
                 }
             }
+        }
+        if (extraOn && com.azeyn.player.data.ExtraEpg.detected.isNotEmpty()) {
+            Text(
+                "Erkannte Länder: " + com.azeyn.player.data.ExtraEpg.detected.joinToString { com.azeyn.player.data.ExtraEpg.countryName(it) },
+                color = Az.Muted, fontSize = 12.sp
+            )
         }
         WeatherSection { message = it }
         Section("Intro")
