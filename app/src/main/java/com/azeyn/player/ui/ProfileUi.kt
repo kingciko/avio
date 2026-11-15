@@ -103,20 +103,24 @@ fun ProfileDialog(onDismiss: () -> Unit) {
         ) {
             Text("Wer schaut?", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Profiles.items.toList().forEachIndexed { i, profile ->
-                FocusRow(
-                    modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
-                    selected = profile.id == Profiles.current.id,
-                    onClick = {
-                        val leavingKids = Profiles.current.kids && profile.id != Profiles.current.id
-                        PinPrompt.ask(if (leavingKids && ParentalControl.hasPin) "Kinderprofil verlassen" else null) {
-                            Profiles.select(profile); onDismiss()
+                // Two separate targets side by side: the profile (OK = switch) and "Bearbeiten"
+                // (Right from the profile), so the button can be reached with the remote.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FocusRow(
+                        modifier = Modifier.weight(1f).then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                        selected = profile.id == Profiles.current.id,
+                        onClick = {
+                            val leavingKids = Profiles.current.kids && profile.id != Profiles.current.id
+                            PinPrompt.ask(if (leavingKids && ParentalControl.hasPin) "Kinderprofil verlassen" else null) {
+                                Profiles.select(profile); onDismiss()
+                            }
                         }
+                    ) {
+                        ProfileAvatar(profile, 36.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(profile.name + if (profile.kids) "  · Kinder" else "", color = Color.White, modifier = Modifier.weight(1f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                ) {
-                    ProfileAvatar(profile, 36.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Text(profile.name + if (profile.kids) "  · Kinder" else "", color = Color.White, modifier = Modifier.weight(1f),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                     TvPill("Bearbeiten") { editing = profile }
                 }
             }
