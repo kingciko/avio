@@ -350,8 +350,8 @@ private fun AzeynApp() {
                             }
                         }
                 ) {
-                    // Top: who is watching; the sections sit in the middle, Settings at the bottom.
-                    com.azeyn.player.ui.ProfileButton(expanded = railOpen) { showProfiles = true }
+                    // Top: AVIO; the sections sit in the middle; profile and Settings at the bottom.
+                    Brand(compact = !railOpen)
                     Spacer(Modifier.weight(1f))
                     sections.forEach {
                         NavItem(navIcon(it), it, selected == it && !showAdd, railOpen,
@@ -359,6 +359,8 @@ private fun AzeynApp() {
                         ) { selected = it; showAdd = false; statusMessage = null }
                     }
                     Spacer(Modifier.weight(1f))
+                    com.azeyn.player.ui.ProfileButton(expanded = railOpen) { showProfiles = true }
+                    Spacer(Modifier.height(4.dp))
                     NavItem(com.azeyn.player.ui.AzIcons.Settings, "Settings", (selected == "Einstellungen" || selected == "Playlists") && !showAdd, railOpen,
                         if (selected == "Einstellungen" || selected == "Playlists") Modifier.focusRequester(navFocus) else Modifier
                     ) {

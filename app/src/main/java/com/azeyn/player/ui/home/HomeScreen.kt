@@ -429,7 +429,7 @@ private fun TopBar(source: PlaylistConfig) {
             delay(30L * 60_000L)
         }
     }
-    // Top right: weather, date and time, then the AVIO logo.
+    // Top right: weather, date and time.
     Row(
         Modifier.fillMaxWidth().padding(start = 28.dp, end = 32.dp, top = 18.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -451,9 +451,6 @@ private fun TopBar(source: PlaylistConfig) {
                 color = Az.Muted, fontSize = 11.sp
             )
         }
-        // AVIO mark and name next to weather and clock.
-        Spacer(Modifier.width(20.dp))
-        com.azeyn.player.ui.AvioLogo(size = 20.sp)
     }
 }
 

@@ -53,6 +53,11 @@ fun ProfileAvatar(profile: Profile, size: Dp = 40.dp, modifier: Modifier = Modif
                 model = java.io.File(profile.picture), contentDescription = profile.name,
                 contentScale = ContentScale.Crop, modifier = Modifier.size(size)
             )
+        } else if (profile.avatar in Profiles.avatars.indices) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(Profiles.avatars[profile.avatar]), profile.name,
+                contentScale = ContentScale.Crop, modifier = Modifier.size(size)
+            )
         } else {
             Text(profile.name.take(1).uppercase(), color = Color.Black, fontSize = (size.value * 0.45f).sp, fontWeight = FontWeight.Bold)
         }
@@ -122,43 +127,75 @@ fun ProfileDialog(onDismiss: () -> Unit) {
     editing?.let { p -> ProfileEditor(p, onDone = { editing = null }) }
 }
 
-/** Name, colour, kids flag, picture; for an existing profile also delete. */
+/** Name, picture (12 ready-made or own photo), kids flag; for an existing profile also delete. */
 @Composable
 private fun ProfileEditor(profile: Profile?, onDone: () -> Unit) {
     val context = LocalContext.current
     var name by remember { mutableStateOf(profile?.name.orEmpty()) }
-    var color by remember { mutableStateOf(profile?.color ?: (Profiles.items.size % Profiles.colors.size)) }
+    var avatar by remember { mutableStateOf(profile?.avatar?.takeIf { it >= 0 } ?: (Profiles.items.size % Profiles.avatars.size)) }
+    var ownPhoto by remember { mutableStateOf(profile?.picture) }
     var kids by remember { mutableStateOf(profile?.kids ?: false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val p = profile ?: return@rememberLauncherForActivityResult
-        if (uri != null) Profiles.setPicture(context, Profiles.items.firstOrNull { it.id == p.id } ?: p, uri)
+        if (uri != null && Profiles.setPicture(context, Profiles.items.firstOrNull { it.id == p.id } ?: p, uri)) {
+            ownPhoto = Profiles.items.firstOrNull { it.id == p.id }?.picture
+        }
     }
+    val firstAvatar = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { firstAvatar.requestFocus() } }
     Dialog(onDismissRequest = onDone) {
         Column(
-            Modifier.width(460.dp).background(Az.ElevatedSolid, RoundedCornerShape(6.dp)).padding(20.dp),
+            Modifier.width(520.dp).background(Az.ElevatedSolid, RoundedCornerShape(6.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(if (profile == null) "Neues Profil" else "Profil bearbeiten", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            TvTextField(name, { name = it }, "Name", keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Profiles.colors.forEachIndexed { i, c ->
-                    var focused by remember { mutableStateOf(false) }
-                    Box(
-                        Modifier.size(32.dp).clip(CircleShape).background(Color(c))
-                            .border(if (focused || i == color) 3.dp else 0.dp, if (focused) Color.White else Color.Black, CircleShape)
-                            .onFocusChanged { focused = it.isFocused }
-                            .clickable { color = i }
-                    )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Preview of how the profile will look.
+                ProfileAvatar(Profile("preview", name.ifBlank { "?" }, picture = ownPhoto, avatar = avatar), 56.dp)
+                Spacer(Modifier.width(14.dp))
+                TvTextField(name, { name = it }, "Name", Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
+            }
+            Text("Profilbild", color = Az.Muted, fontSize = 12.sp)
+            Profiles.avatars.indices.chunked(6).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { i ->
+                        var focused by remember { mutableStateOf(false) }
+                        val chosen = ownPhoto == null && i == avatar
+                        androidx.compose.foundation.Image(
+                            androidx.compose.ui.res.painterResource(Profiles.avatars[i]), null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(58.dp).clip(CircleShape)
+                                .border(if (focused || chosen) 3.dp else 0.dp, if (focused) Color.White else Az.Cyan, CircleShape)
+                                .then(if (i == 0) Modifier.focusRequester(firstAvatar) else Modifier)
+                                .onFocusChanged { focused = it.isFocused }
+                                .clickable {
+                                    avatar = i
+                                    if (ownPhoto != null && profile != null) {
+                                        // A ready-made picture replaces the own photo.
+                                        Profiles.items.firstOrNull { it.id == profile.id }?.let { p ->
+                                            p.picture?.let { java.io.File(it).delete() }
+                                            Profiles.update(p.copy(picture = null))
+                                        }
+                                        ownPhoto = null
+                                    }
+                                }
+                        )
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (profile != null) ChoiceTile("Eigenes Foto", "Aus dem Dateimanager", selected = ownPhoto != null) {
+                    runCatching { picker.launch(arrayOf("image/*")) }
+                }
                 ChoiceTile("Kinderprofil", if (kids) "An – PIN-Schutz" else "Aus", selected = kids) { kids = !kids }
-                if (profile != null) ChoiceTile("Foto wählen", "Aus dem Dateimanager") { runCatching { picker.launch(arrayOf("image/*")) } }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TvPill("Speichern", selected = true) {
-                    if (profile == null) Profiles.add(name, color, kids)
-                    else Profiles.update((Profiles.items.firstOrNull { it.id == profile.id } ?: profile).copy(name = name.trim().ifBlank { profile.name }, color = color, kids = kids))
+                    if (profile == null) Profiles.add(name, 0, kids, avatar)
+                    else Profiles.update(
+                        (Profiles.items.firstOrNull { it.id == profile.id } ?: profile)
+                            .copy(name = name.trim().ifBlank { profile.name }, kids = kids, avatar = avatar)
+                    )
                     onDone()
                 }
                 if (profile != null && profile.id != Profiles.DEFAULT_ID) {

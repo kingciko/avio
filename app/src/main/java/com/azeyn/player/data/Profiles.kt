@@ -19,7 +19,9 @@ data class Profile(
     /** Own picture (file in the app's storage), else a coloured circle with the initial. */
     val picture: String? = null,
     /** Kids profile: the parental PIN is always asked, leaving the profile too. */
-    val kids: Boolean = false
+    val kids: Boolean = false,
+    /** Ready-made picture (index into [Profiles.avatars]), -1 = none. */
+    val avatar: Int = -1
 )
 
 /**
@@ -31,6 +33,14 @@ object Profiles {
     private const val PREFS = "azeyn_profiles"
     const val DEFAULT_ID = "default"
     val colors = listOf(0xFF00C8F0, 0xFFFF2D55, 0xFF39D353, 0xFFFF8A00, 0xFFB15CFF, 0xFFFFD60A)
+
+    /** Twelve ready-made profile pictures on coloured backgrounds. */
+    val avatars = listOf(
+        com.azeyn.player.R.drawable.avatar_01, com.azeyn.player.R.drawable.avatar_02, com.azeyn.player.R.drawable.avatar_03,
+        com.azeyn.player.R.drawable.avatar_04, com.azeyn.player.R.drawable.avatar_05, com.azeyn.player.R.drawable.avatar_06,
+        com.azeyn.player.R.drawable.avatar_07, com.azeyn.player.R.drawable.avatar_08, com.azeyn.player.R.drawable.avatar_09,
+        com.azeyn.player.R.drawable.avatar_10, com.azeyn.player.R.drawable.avatar_11, com.azeyn.player.R.drawable.avatar_12
+    )
 
     val items = mutableStateListOf<Profile>()
     var current by mutableStateOf(Profile(DEFAULT_ID, "Profil 1"))
@@ -46,10 +56,10 @@ object Profiles {
             for (i in 0 until array.length()) {
                 val o = array.getJSONObject(i)
                 items.add(Profile(o.getString("id"), o.getString("name"), o.optInt("color"),
-                    o.optString("picture").ifBlank { null }?.takeIf { File(it).exists() }, o.optBoolean("kids")))
+                    o.optString("picture").ifBlank { null }?.takeIf { File(it).exists() }, o.optBoolean("kids"), o.optInt("avatar", -1)))
             }
         }
-        if (items.none { it.id == DEFAULT_ID }) items.add(0, Profile(DEFAULT_ID, "Profil 1"))
+        if (items.none { it.id == DEFAULT_ID }) items.add(0, Profile(DEFAULT_ID, "Profil 1", avatar = 0))
         current = items.firstOrNull { it.id == p.getString("current", DEFAULT_ID) } ?: items.first()
     }
 
@@ -57,7 +67,7 @@ object Profiles {
         val array = JSONArray()
         items.forEach {
             array.put(JSONObject().put("id", it.id).put("name", it.name).put("color", it.color)
-                .put("picture", it.picture ?: "").put("kids", it.kids))
+                .put("picture", it.picture ?: "").put("kids", it.kids).put("avatar", it.avatar))
         }
         appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()
             ?.putString("list", array.toString())?.putString("current", current.id)?.apply()
@@ -72,8 +82,8 @@ object Profiles {
         save()
     }
 
-    fun add(name: String, color: Int, kids: Boolean): Profile {
-        val profile = Profile("p" + System.currentTimeMillis(), name.trim().ifBlank { "Profil ${items.size + 1}" }, color, null, kids)
+    fun add(name: String, color: Int, kids: Boolean, avatar: Int = -1): Profile {
+        val profile = Profile("p" + System.currentTimeMillis(), name.trim().ifBlank { "Profil ${items.size + 1}" }, color, null, kids, avatar)
         items.add(profile)
         save()
         return profile
