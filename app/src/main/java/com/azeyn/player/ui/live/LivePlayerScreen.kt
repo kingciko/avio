@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.live
 
+import com.azeyn.player.data.displayLogo
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -621,7 +622,7 @@ fun LivePlayerScreen(
                                 selected = playing
                             ) {
                                 Text("${i + 1}", color = Az.Muted, fontSize = 12.sp, modifier = Modifier.width(30.dp))
-                                NetImage(channel.logoUrl, Modifier.size(28.dp))
+                                NetImage(channel.displayLogo, Modifier.size(28.dp))
                                 Spacer(Modifier.width(10.dp))
                                 Text(channel.name, color = Color.White, fontSize = 14.sp, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -687,7 +688,7 @@ private fun InfoBar(
                 Modifier.size(58.dp).background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp)).padding(6.dp),
                 contentAlignment = Alignment.Center
             ) {
-                NetImage(channel.logoUrl, Modifier.fillMaxSize())
+                NetImage(channel.displayLogo, Modifier.fillMaxSize())
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {

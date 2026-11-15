@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.live
 
+import com.azeyn.player.data.displayLogo
 import androidx.compose.foundation.layout.Arrangement
 import com.azeyn.player.ui.neonGlow
 import androidx.compose.ui.draw.clip
@@ -549,7 +550,7 @@ private fun GuideRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("$number", color = Az.Muted, fontSize = 12.sp, modifier = Modifier.width(28.dp))
-            NetImage(channel.logoUrl, Modifier.size(34.dp))
+            NetImage(channel.displayLogo, Modifier.size(34.dp))
             Spacer(Modifier.width(8.dp))
             Text(channel.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp, modifier = Modifier.weight(1f))

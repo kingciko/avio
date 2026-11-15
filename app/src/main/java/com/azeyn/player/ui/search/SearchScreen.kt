@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.search
 
+import com.azeyn.player.data.displayLogo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -130,7 +131,7 @@ fun SearchScreen(
                 if (live.isNotEmpty()) {
                     item { Header("Live TV") }
                     items(live, key = { "l" + it.key }) { channel ->
-                        ResultRow(channel.name, channel.logoUrl) {
+                        ResultRow(channel.name, channel.displayLogo) {
                             val catalog = liveCatalog ?: return@ResultRow
                             openFullscreen {
                                 LivePlayerScreen(

@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.home
 
+import com.azeyn.player.data.displayLogo
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -664,10 +665,10 @@ private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> 
                         .background(Brush.linearGradient(listOf(Color(0xFF3A63B8), Color(0xFF1A2C66)))),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (channel.logoUrl.isNullOrBlank()) {
+                    if (channel.displayLogo.isNullOrBlank()) {
                         Text(initials(channel.name), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     } else {
-                        NetImage(channel.logoUrl, Modifier.fillMaxSize().padding(4.dp))
+                        NetImage(channel.displayLogo, Modifier.fillMaxSize().padding(4.dp))
                     }
                 }
                 Spacer(Modifier.width(12.dp))
@@ -819,7 +820,7 @@ private fun ChannelPicker(
                     items(list.size) { i ->
                         val channel = list[i]
                         FocusRow(onClick = { onPlay(catalog, list, i) }) {
-                            NetImage(channel.logoUrl, Modifier.size(36.dp))
+                            NetImage(channel.displayLogo, Modifier.size(36.dp))
                             Spacer(Modifier.width(12.dp))
                             Text(channel.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f))

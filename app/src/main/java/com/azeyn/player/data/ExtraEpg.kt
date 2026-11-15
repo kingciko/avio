@@ -72,6 +72,11 @@ object ExtraEpg {
     private val programmes = HashMap<String, List<EpgProgram>>()
     /** Our channel key -> XMLTV channel id. */
     private val matches = HashMap<String, String>()
+    /** XMLTV channel id -> logo address from the guide. */
+    private val logos = HashMap<String, String>()
+
+    /** Logo from the extra guide for [channel], or null. */
+    fun logo(channel: LiveChannel): String? = synchronized(programmes) { matches[channel.key]?.let { logos[it] } }
     private val handledKeys = HashSet<String>()
 
     private val http = OkHttpClient.Builder()
@@ -112,7 +117,7 @@ object ExtraEpg {
     suspend fun ensure(context: Context, channels: List<LiveChannel>, groupNames: Map<String, String> = emptyMap(), force: Boolean = false) = mutex.withLock {
         val app = context.applicationContext
         if (!enabled(app)) return@withLock
-        if (force) synchronized(programmes) { programmes.clear(); matches.clear(); handledKeys.clear() }
+        if (force) synchronized(programmes) { programmes.clear(); matches.clear(); logos.clear(); handledKeys.clear() }
         val wanted = channels.filter { it.key !in handledKeys }
         if (wanted.isEmpty()) return@withLock
         val countryOf = wanted.associate { it.key to countryOf(it.name, groupNames[it.groupId]) }
@@ -165,6 +170,7 @@ object ExtraEpg {
         val from = now - 3 * 60 * 60 * 1000L
         val until = now + 36 * 60 * 60 * 1000L
         val wantedIds = HashMap<String, MutableList<LiveChannel>>()
+        val channelIcons = HashMap<String, String>()
         val found = HashMap<String, MutableList<EpgProgram>>()
         val format = SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
 
@@ -177,12 +183,17 @@ object ExtraEpg {
                     "channel" -> {
                         val id = parser.getAttributeValue(null, "id").orEmpty()
                         val names = ArrayList<String>()
+                        var icon: String? = null
                         val depth = parser.depth
                         var e = parser.next()
                         while (!(e == XmlPullParser.END_TAG && parser.depth == depth) && e != XmlPullParser.END_DOCUMENT) {
                             if (e == XmlPullParser.START_TAG && parser.name == "display-name") names += parser.nextText()
+                            else if (e == XmlPullParser.START_TAG && parser.name == "icon") {
+                                icon = parser.getAttributeValue(null, "src")?.takeIf { it.startsWith("http") }
+                            }
                             e = parser.next()
                         }
+                        if (icon != null) channelIcons[id] = icon
                         val hits = LinkedHashSet<LiveChannel>()
                         byId[id.lowercase(Locale.ROOT)]?.let(hits::add)
                         (names + id.substringBeforeLast('.')).flatMap(::keys).forEach { k -> byName[k]?.let(hits::addAll) }
@@ -215,7 +226,11 @@ object ExtraEpg {
         }
         synchronized(programmes) {
             found.forEach { (id, list) -> programmes[id] = list.sortedBy { it.startMs } }
-            wantedIds.forEach { (id, chans) -> if (id in found) chans.forEach { c -> matches.putIfAbsent(c.key, id) } }
+            wantedIds.forEach { (id, chans) ->
+                // Matched by programme, or at least by logo.
+                if (id in found || id in channelIcons) chans.forEach { c -> matches.putIfAbsent(c.key, id) }
+                channelIcons[id]?.let { logos[id] = it }
+            }
         }
     }
 
