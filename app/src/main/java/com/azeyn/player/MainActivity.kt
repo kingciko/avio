@@ -337,6 +337,9 @@ private fun AzeynApp() {
                         )
                         .fillMaxHeight()
                         .onSizeChanged { railWidth = with(density) { it.width.toDp() } }
+                        // Dark panel with a soft shadow towards the page, no coloured line.
+                        .shadow(if (railOpen) 18.dp else 10.dp, railShape, clip = false,
+                            ambientColor = Color.Black, spotColor = Color.Black)
                         .clip(railShape)
                         .background(com.azeyn.player.ui.Az.Rail)
                         .onFocusChanged { railFocused = it.hasFocus }
@@ -374,10 +377,6 @@ private fun AzeynApp() {
                     }
                 }
                 }
-                // Neon tube between menu and page.
-                com.azeyn.player.ui.NeonLine(
-                    Modifier.zIndex(2f).offset(x = railWidth - 11.dp).fillMaxHeight()
-                )
             }
             Column(
                 // The folded-out menu lies over the page, so the page does not jump.

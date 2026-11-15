@@ -53,7 +53,7 @@ object Az {
     val Elevated = Color(0xFF24262B)
     val SurfaceSolid = Color(0xFF16171A)
     val ElevatedSolid = Color(0xFF24262B)
-    val Rail = Color(0xFF1F2124)
+    val Rail = Color(0xFF141518)
     /** Neon accent from the settings, full strength: lines, text highlights, glow. */
     val Cyan: Color get() = com.azeyn.player.data.AccentSetting.color
     /** Accent for filled areas (focus, chosen tiles): a bit darker so white text stays readable. */
@@ -328,10 +328,11 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStripes(accent:
 
 /** Neon glow behind a poster or card in the accent colour (stronger while focused). */
 fun Modifier.neonGlow(shape: Shape, focused: Boolean): Modifier = this.shadow(
-    elevation = if (focused) 26.dp else 12.dp,
+    // Neutral dark shadow (no coloured glow): a little stronger while focused.
+    elevation = if (focused) 18.dp else 6.dp,
     shape = shape,
-    ambientColor = com.azeyn.player.data.AccentSetting.color,
-    spotColor = com.azeyn.player.data.AccentSetting.color
+    ambientColor = Color.Black,
+    spotColor = Color.Black
 )
 
 /** Horizontal neon tube (e.g. along the top edge of the live info bar). */

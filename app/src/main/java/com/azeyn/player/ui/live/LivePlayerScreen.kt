@@ -580,7 +580,6 @@ fun LivePlayerScreen(
                         }
                     }
                 }
-                if (groupsOpen) com.azeyn.player.ui.NeonLine(Modifier.fillMaxHeight().offset(x = (-11).dp).zIndex(1f))
                 Column(
                     Modifier.offset(x = if (groupsOpen) (-22).dp else 0.dp)
                         .width(channelWidth).fillMaxHeight()
@@ -676,7 +675,6 @@ private fun InfoBar(
     actions: @Composable () -> Unit = {}
 ) {
     Column(modifier.fillMaxWidth()) {
-        com.azeyn.player.ui.NeonLineHorizontal(Modifier.fillMaxWidth().offset(y = 9.dp).zIndex(1f))
         Row(
             Modifier
                 .fillMaxWidth()
