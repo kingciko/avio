@@ -5,7 +5,10 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <application android:theme="@style/Theme.Azeyn" android:label="AVIO" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:banner="@drawable/tv_banner" android:usesCleartextTraffic="true" android:allowBackup="false">
-        <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape">
+        <!-- Icon and TV banner also on the activity: some TV launchers only look here. -->
+        <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape"
+            android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
+            android:banner="@drawable/tv_banner" android:label="AVIO">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
