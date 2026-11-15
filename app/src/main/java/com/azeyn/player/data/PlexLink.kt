@@ -25,6 +25,9 @@ object PlexLink {
     /** Code to enter on plex.tv/link while waiting, else null. */
     var code by mutableStateOf<String?>(null)
         private set
+    /** Link for the QR code: opens Plex sign-in with the code already filled in. */
+    var qrUrl by mutableStateOf<String?>(null)
+        private set
     var busy by mutableStateOf(false)
         private set
     /** Outcome to show once: success or error text. */
@@ -51,6 +54,7 @@ object PlexLink {
         clear(context)
         busy = false
         code = null
+        qrUrl = null
     }
 
     private fun clear(context: Context) =
@@ -67,14 +71,19 @@ object PlexLink {
                         .putLong("pin_id", id).putString("code", c).putLong("time", System.currentTimeMillis()).apply()
                 }
                 code = pinCode
+                // Second, "strong" pin for the QR code: scanning it confirms directly after signing in.
+                val qrPin = runCatching { PlexClient.requestPin(clientId, strong = true) }.getOrNull()
+                qrUrl = qrPin?.let { PlexClient.authUrl(clientId, it.second) }
                 var token: String? = null
                 val until = System.currentTimeMillis() + VALID_MS
                 while (token == null && System.currentTimeMillis() < until) {
                     delay(3_000)
                     token = PlexClient.pollPin(clientId, pinId)
+                        ?: qrPin?.let { PlexClient.pollPin(clientId, it.first) }
                 }
                 val account = token ?: throw IllegalStateException("Der Code wurde nicht rechtzeitig bestätigt.")
                 code = null
+                qrUrl = null
                 val servers = retry { PlexClient.servers(clientId, account) }
                 if (servers.isEmpty()) throw IllegalStateException("In deinem Plex-Konto wurde kein Server gefunden.")
                 // First server (own ones first) that answers from this device.
@@ -97,6 +106,7 @@ object PlexLink {
                 }
             clear(context)
             code = null
+            qrUrl = null
             busy = false
         }
     }

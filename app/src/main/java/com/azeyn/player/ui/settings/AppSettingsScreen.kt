@@ -44,6 +44,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -775,34 +777,59 @@ private fun PlexSection(onMessage: (String) -> Unit) {
     val connected = com.azeyn.player.data.MediaServers.configs[com.azeyn.player.data.MediaServerType.PLEX]
     LaunchedEffect(Unit) { link.resume(context) }
     LaunchedEffect(link.message) { link.message?.let { onMessage(it); link.message = null } }
+    // The buttons change while linking: keep the focus on the first one instead of losing it to the menu.
+    val actionFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(link.busy) {
+        if (started) { kotlinx.coroutines.delay(80); runCatching { actionFocus.requestFocus() } }
+    }
 
     Text("Plex", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
     Text(
         if (connected != null) "Verbunden mit dem Server „${connected.username}“."
-        else "Mit deinem Plex-Konto verknüpfen: du bekommst einen Code für plex.tv/link.",
+        else "Mit deinem Plex-Konto verknüpfen: Code auf plex.tv/link eingeben oder den QR-Code mit dem Handy scannen.",
         color = Az.Muted, fontSize = 12.sp
     )
-    link.code?.let {
-        Text("Auf plex.tv/link eingeben:", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
-        Text(it, color = Az.Cyan, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp)
-        Text("Warte auf Bestätigung … du kannst dafür ruhig in den Browser wechseln.", color = Az.Muted, fontSize = 12.sp)
+    link.code?.let { code ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = Modifier.padding(top = 8.dp)) {
+            // QR code: opens the Plex sign-in with the code already filled in.
+            val qrText = link.qrUrl ?: "https://plex.tv/link"
+            val qr = remember(qrText) { com.azeyn.player.ui.qrBitmap(qrText, 420) }
+            qr?.let {
+                androidx.compose.foundation.Image(
+                    it.asImageBitmap(), contentDescription = "QR-Code für Plex",
+                    modifier = Modifier.size(150.dp).background(Color.White).padding(6.dp)
+                )
+            }
+            Column {
+                Text("Mit dem Handy scannen und anmelden – fertig.", color = Color.White, fontSize = 14.sp)
+                Text("Oder auf plex.tv/link eingeben:", color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                Text(code, color = Az.Cyan, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp)
+                Text("Warte auf Bestätigung …", color = Az.Muted, fontSize = 12.sp)
+            }
+        }
     }
     if (link.busy && link.code == null) Text("Suche deinen Plex-Server …", color = Az.Muted, fontSize = 12.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
         if (!link.busy) {
-            com.azeyn.player.ui.TvPill(if (connected != null) "Neu verbinden" else "Mit Plex verbinden", selected = true) {
+            com.azeyn.player.ui.TvPill(if (connected != null) "Neu verbinden" else "Mit Plex verbinden", selected = true,
+                modifier = Modifier.focusRequester(actionFocus)) {
+                started = true
                 link.start(context)
             }
         } else {
             if (link.code != null && !com.azeyn.player.ui.isTvDevice(context)) {
-                com.azeyn.player.ui.TvPill("plex.tv/link öffnen", selected = true) {
+                com.azeyn.player.ui.TvPill("Bei Plex anmelden", selected = true, modifier = Modifier.focusRequester(actionFocus)) {
                     runCatching {
                         context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse("https://plex.tv/link")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                            android.net.Uri.parse(link.qrUrl ?: "https://plex.tv/link")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
                 }
+                com.azeyn.player.ui.TvPill("Abbrechen") { link.cancel(context) }
+            } else {
+                com.azeyn.player.ui.TvPill("Abbrechen", modifier = Modifier.focusRequester(actionFocus)) { link.cancel(context) }
             }
-            com.azeyn.player.ui.TvPill("Abbrechen") { link.cancel(context) }
         }
         if (connected != null && !link.busy) {
             com.azeyn.player.ui.TvPill("Entfernen") {

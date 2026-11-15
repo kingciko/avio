@@ -129,14 +129,20 @@ class PlexClient(playlist: PlaylistConfig, private val clientId: String) {
             .header("X-Plex-Platform", "Android")
 
         /** Starts linking: returns the pin id and the 4-character code to enter on plex.tv/link. */
-        suspend fun requestPin(clientId: String): Pair<Long, String> = withContext(Dispatchers.IO) {
-            http.newCall(request("https://plex.tv/api/v2/pins?strong=false", clientId).post(ByteArray(0).toRequestBody()).build())
+        suspend fun requestPin(clientId: String, strong: Boolean = false): Pair<Long, String> = withContext(Dispatchers.IO) {
+            http.newCall(request("https://plex.tv/api/v2/pins?strong=$strong", clientId).post(ByteArray(0).toRequestBody()).build())
                 .execute().use { response ->
                     if (!response.isSuccessful) throw IllegalStateException("plex.tv antwortet mit HTTP ${response.code}.")
                     val json = JSONObject(response.body.string())
                     json.getLong("id") to json.getString("code")
                 }
         }
+
+        /** Sign-in page that confirms [code] directly (for the QR code: scan, sign in, done). */
+        fun authUrl(clientId: String, code: String): String =
+            "https://app.plex.tv/auth#?clientID=" + java.net.URLEncoder.encode(clientId, "UTF-8") +
+                "&code=" + java.net.URLEncoder.encode(code, "UTF-8") +
+                "&context%5Bdevice%5D%5Bproduct%5D=AVIO"
 
         /**
          * The account token once the code was entered on plex.tv/link, otherwise null.
