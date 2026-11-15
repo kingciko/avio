@@ -212,10 +212,13 @@ private fun AzeynApp() {
                 kotlinx.coroutines.delay(10_000)
                 if (com.azeyn.player.playback.SleepTimer.expired()) {
                     com.azeyn.player.playback.SleepTimer.clear()
-                    if (fullscreen != null) {
-                        fullscreen = null
-                        android.widget.Toast.makeText(context, "Schlaf-Timer: Wiedergabe beendet", android.widget.Toast.LENGTH_LONG).show()
-                    }
+                    // Stop playback and close AVIO completely, so the receiver's own
+                    // energy saving (and HDMI-CEC) can put box and TV into standby.
+                    fullscreen = null
+                    com.azeyn.player.data.AppLog.i("SleepTimer", "Abgelaufen – AVIO wird geschlossen")
+                    android.widget.Toast.makeText(context, "Schlaf-Timer: AVIO wird beendet", android.widget.Toast.LENGTH_LONG).show()
+                    kotlinx.coroutines.delay(1500)
+                    activity?.finishAndRemoveTask()
                 }
             }
         }

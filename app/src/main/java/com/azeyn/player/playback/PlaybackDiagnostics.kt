@@ -77,7 +77,7 @@ object PlaybackDiagnostics {
     }
 }
 
-/** Sleep timer: stops playback after the chosen time (players' moon button). */
+/** Sleep timer: stops playback and closes AVIO after the chosen time (players' moon button). */
 object SleepTimer {
     val options = listOf(0, 15, 30, 60, 90, 120)
     var endsAt by mutableLongStateOf(0L)
