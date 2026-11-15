@@ -455,7 +455,8 @@ private val GUIDE_ROW = 56.dp
 @Composable
 private fun GuideInfo(info: Pair<LiveChannel, EpgProgram?>?, nowMs: Long) {
     val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-    Column(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp)) {
+    // Fixed height (so the guide does not jump), with room for two lines of description.
+    Column(Modifier.fillMaxWidth().height(88.dp).padding(horizontal = 4.dp, vertical = 2.dp)) {
         val (channel, program) = info ?: return@Column
         if (program == null) {
             Text(channel.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -476,7 +477,10 @@ private fun GuideInfo(info: Pair<LiveChannel, EpgProgram?>?, nowMs: Long) {
             channel.name + " · " + clock.format(java.util.Date(program.startMs)) + " – " + clock.format(java.util.Date(program.endMs)) + " · " + hint,
             color = Az.Cyan, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
         )
-        program.description?.let { Text(it, color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        program.description?.let {
+            Text(it, color = Az.Muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp))
+        }
     }
 }
 
