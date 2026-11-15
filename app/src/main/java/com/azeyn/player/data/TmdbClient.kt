@@ -86,7 +86,16 @@ object TmdbClient {
             ))
             .map { it.optString("key") }
             .distinct()
+            .also { keys ->
+                // Remember each video's language (for subtitles in the trailer player).
+                (0 until results.length()).mapNotNull { results.optJSONObject(it) }.forEach { o ->
+                    o.optString("iso_639_1").takeIf { it.isNotBlank() && it != "null" }?.let { videoLanguages[o.optString("key")] = it }
+                }
+            }
     }
+
+    /** Language of a YouTube trailer as listed by TMDB (ISO 639-1), if known. */
+    val videoLanguages = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /**
      * Age rating in years (German FSK first, else the US rating translated

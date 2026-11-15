@@ -71,6 +71,7 @@ fun TrailerPlayerScreen(
 ) {
     val context = LocalContext.current
     var candidates by remember { mutableStateOf<List<String>?>(null) }
+    var captionsSet by remember { mutableStateOf(false) }
     var index by remember { mutableIntStateOf(0) }
     var ytPlayer by remember { mutableStateOf<YouTubePlayer?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -114,6 +115,10 @@ fun TrailerPlayerScreen(
             initialize(object : AbstractYouTubePlayerListener() {
                 override fun onReady(youTubePlayer: YouTubePlayer) { ytPlayer = youTubePlayer }
                 override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
+                    if (state == PlayerConstants.PlayerState.PLAYING && !captionsSet) {
+                        captionsSet = true
+                        applyCaptions(this@apply, candidates?.getOrNull(index))
+                    }
                     buffering = state == PlayerConstants.PlayerState.BUFFERING || state == PlayerConstants.PlayerState.UNSTARTED
                     playing = state == PlayerConstants.PlayerState.PLAYING
                     if (state == PlayerConstants.PlayerState.ENDED) onClose()
@@ -149,6 +154,7 @@ fun TrailerPlayerScreen(
         position = 0f
         duration = 0f
         p.loadVideo(id, 0f)
+        captionsSet = false
         delay(15_000)
         if (!playing && position <= 0f && error == null) next("startet nicht")
     }
@@ -220,4 +226,34 @@ fun TrailerPlayerScreen(
             }
         }
     }
+}
+
+/**
+ * Subtitles only when the trailer is in another language than the app/system:
+ * then in the app language (translated by YouTube if needed); otherwise off.
+ * Unknown language: off.
+ */
+private fun applyCaptions(view: android.view.View, videoId: String?) {
+    val appLang = com.azeyn.player.data.AppLanguage.code()
+    val videoLang = videoId?.let { com.azeyn.player.data.TmdbClient.videoLanguages[it] }
+    val want = videoLang != null && videoLang != appLang
+    val js = """
+        (function(){try{
+          if(!$want){ player.unloadModule('captions'); player.unloadModule('cc'); return; }
+          player.loadModule('captions');
+          setTimeout(function(){ try{
+            var list = player.getOption('captions','tracklist') || [];
+            var own = list.filter(function(t){ return t.languageCode && t.languageCode.indexOf('$appLang') === 0; })[0];
+            if (own) { player.setOption('captions','track',{languageCode: own.languageCode}); }
+            else if (list.length) { player.setOption('captions','track',{languageCode: list[0].languageCode, translationLanguage: {languageCode: '$appLang'}}); }
+          }catch(e){} }, 900);
+        }catch(e){}})();
+    """.trimIndent()
+    findWebView(view)?.evaluateJavascript(js, null)
+}
+
+private fun findWebView(view: android.view.View): android.webkit.WebView? {
+    if (view is android.webkit.WebView) return view
+    if (view is android.view.ViewGroup) for (i in 0 until view.childCount) findWebView(view.getChildAt(i))?.let { return it }
+    return null
 }
