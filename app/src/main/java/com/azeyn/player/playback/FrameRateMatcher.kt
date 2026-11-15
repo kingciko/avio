@@ -74,8 +74,16 @@ fun AutoFrameRate(player: Player, live: Boolean) {
         val activity = context.findActivity()
         val enabled = PlaybackSettings.autoFrameRate(context, live)
         fun apply() {
-            val fps = (player as? ExoPlayer)?.videoFormat?.frameRate ?: return
+            // Stated frame rate, else the one measured from the frames (TS streams rarely state it).
+            val fps = PlaybackDiagnostics.frameRate(player)
             if (activity != null && fps > 0f) FrameRateMatcher.match(activity, fps)
+        }
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        var tries = 0
+        lateinit var retry: Runnable
+        retry = Runnable {
+            apply()
+            if (++tries < 5) handler.postDelayed(retry, 2_000)
         }
         val listener = object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) = apply()
@@ -84,9 +92,12 @@ fun AutoFrameRate(player: Player, live: Boolean) {
         if (enabled) {
             player.addListener(listener)
             apply()
+            // The measured frame rate is known only after a second or two of playback.
+            handler.postDelayed(retry, 2_000)
         }
         onDispose {
             if (enabled) player.removeListener(listener)
+            handler.removeCallbacks(retry)
             activity?.let { FrameRateMatcher.reset(it) }
         }
     }
