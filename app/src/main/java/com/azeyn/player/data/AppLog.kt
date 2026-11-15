@@ -32,6 +32,8 @@ object AppLog {
     fun e(tag: String, message: String, error: Throwable? = null) = write("E", tag, message, error)
 
     private fun write(level: String, tag: String, message: String, error: Throwable?) {
+        // Leaving a screen cancels its loading: that is normal, not an error.
+        if (error is kotlinx.coroutines.CancellationException) return
         val folder = dir ?: return
         val line = buildString {
             append(synchronized(time) { time.format(Date()) }).append(' ').append(level).append('/').append(tag)

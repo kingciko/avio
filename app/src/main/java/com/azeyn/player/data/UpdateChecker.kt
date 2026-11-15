@@ -85,10 +85,18 @@ object UpdateChecker {
                     AppLog.w("Update", "Prüfung: HTTP ${response.code}")
                     return@runCatching null
                 }
-                val values = parse(response.body.string())
+                val body = response.body.string()
+                if (body.trimStart().startsWith("<")) {
+                    throw IllegalStateException("Statt der Tabelle kam eine Webseite – ist sie für „Jeder mit dem Link“ freigegeben?")
+                }
+                val values = parse(body)
                 val info = UpdateInfo(
-                    versionCode = values["versioncode"]?.toLongOrNull()
-                        ?: throw IllegalStateException("versionCode fehlt in der Update-Datei"),
+                    versionCode = values["versioncode"]?.toLongOrNull() ?: run {
+                        // Show what arrived (first lines, no links) so a wrong sheet layout is easy to spot.
+                        val preview = body.lineSequence().take(4).joinToString(" | ") { it.take(60) }
+                            .replace(Regex("https?://\\S+"), "<link>")
+                        throw IllegalStateException("versionCode fehlt in der Update-Datei. Gelesen: $preview")
+                    },
                     versionName = values["versionname"] ?: "?",
                     // The file may name the APK link; otherwise the built-in one is used.
                     apkUrl = values["apk"]?.takeIf { it.isNotBlank() } ?: builtIn(BuildConfig.UPDATE_APK_LINK),
@@ -111,10 +119,22 @@ object UpdateChecker {
             val json = JSONObject(body)
             return json.keys().asSequence().associate { it.lowercase() to json.optString(it) }
         }
-        return body.lines().mapNotNull { line ->
-            val cells = line.split(',', ';', '\t').map { it.trim().trim('"') }
-            if (cells.size < 2 || cells[0].isBlank()) null
-            else cells[0].lowercase().replace(" ", "") to cells.drop(1).joinToString(",").trim().trim('"', ',')
+        val rows = body.lines().map { line -> line.split(',', ';', '\t').map { it.trim().trim('"') } }.filter { r -> r.any { it.isNotBlank() } }
+        fun norm(key: String) = key.lowercase().replace(" ", "").replace("_", "").replace("-", "")
+        val known = setOf("versioncode", "versionname", "apk", "notes")
+        // Layout 1: header row (versionCode | versionName | apk | notes) with the values in the row below.
+        val header = rows.indexOfFirst { r -> r.count { norm(it) in known } >= 2 }
+        if (header >= 0 && header + 1 < rows.size) {
+            val keys = rows[header].map(::norm)
+            val values = rows[header + 1]
+            val map = keys.mapIndexedNotNull { i, k -> if (k in known) k to values.getOrElse(i) { "" }.trim() else null }.toMap()
+            if (map["versioncode"]?.toLongOrNull() != null) return map
+        }
+        // Layout 2: one row per entry (versionCode | 105), also when it does not start in the first column.
+        return rows.mapNotNull { cells ->
+            val i = cells.indexOfFirst { norm(it) in known }
+            if (i < 0 || i + 1 >= cells.size) null
+            else norm(cells[i]) to cells.drop(i + 1).joinToString(",").trim().trim('"', ',')
         }.toMap()
     }
 
