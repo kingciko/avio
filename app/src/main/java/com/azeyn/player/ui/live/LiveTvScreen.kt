@@ -594,7 +594,7 @@ private fun ProgramBlock(program: EpgProgram, nowMs: Long, reminded: Boolean, mo
                 if (focused) Modifier.neonFocus(true)
                 else Modifier.background(
                     when {
-                        running -> Az.Cyan.copy(alpha = 0.16f)
+                        running -> Az.AccentSoft.copy(alpha = 0.16f)
                         past -> Color.White.copy(alpha = 0.04f)
                         else -> Az.Elevated.copy(alpha = 0.7f)
                     },

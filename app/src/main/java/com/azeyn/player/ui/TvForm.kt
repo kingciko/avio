@@ -132,7 +132,7 @@ fun TvPill(label: String, selected: Boolean = false, modifier: Modifier = Modifi
             .then(
                 when {
                     focused -> Modifier.neonFocus(true)
-                    selected -> Modifier.clip(shape).background(Az.Cyan.copy(alpha = 0.16f))
+                    selected -> Modifier.clip(shape).background(Az.AccentSoft.copy(alpha = 0.16f))
                     else -> Modifier.glass(shape)
                 }
             )

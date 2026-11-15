@@ -35,6 +35,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,6 +55,8 @@ object Az {
     val SurfaceSolid = Color(0xFF16171A)
     val ElevatedSolid = Color(0xFF24262B)
     val Rail = Color(0xFF141518)
+    /** The accent colour washed out towards grey: for focus and selection, never bright. */
+    val AccentSoft: Color get() = androidx.compose.ui.graphics.lerp(com.azeyn.player.data.AccentSetting.color, Color(0xFF8A9099), 0.45f)
     /** Neon accent from the settings, full strength: lines, text highlights, glow. */
     val Cyan: Color get() = com.azeyn.player.data.AccentSetting.color
     /** Accent for filled areas (focus, chosen tiles): a bit darker so white text stays readable. */
@@ -249,7 +252,7 @@ fun ChoiceTile(
             .then(
                 when {
                     focused -> Modifier.neonFocus(true)
-                    selected -> Modifier.clip(shape).background(Az.Cyan.copy(alpha = 0.16f))
+                    selected -> Modifier.clip(shape).background(Az.AccentSoft.copy(alpha = 0.14f))
                     else -> Modifier.glass(shape)
                 }
             )
@@ -350,31 +353,20 @@ fun NeonLineHorizontal(modifier: Modifier = Modifier) {
 fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false): Modifier {
     val shape = RoundedCornerShape(3.dp)
     return when {
-        focused -> this.clip(shape)
-            .drawBehind {
-                val accent = com.azeyn.player.data.AccentSetting.color
-                drawRect(Brush.horizontalGradient(
-                    0f to accent.copy(alpha = 0.18f), 0.7f to Color.Black.copy(alpha = 0.35f), 1f to Color.Black.copy(alpha = 0.35f)
-                ))
-                drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.55f), 0.22f to Color.Transparent))
-                drawRect(Color.White.copy(alpha = 0.08f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-            }
-            .drawWithContent {
-                drawContent()
-                val accent = com.azeyn.player.data.AccentSetting.color
-                val glow = 16.dp.toPx()
-                drawRect(
-                    Brush.horizontalGradient(listOf(accent.copy(alpha = 0.45f), Color.Transparent), startX = 0f, endX = glow),
-                    size = androidx.compose.ui.geometry.Size(glow, size.height)
-                )
-                drawRect(accent, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
-            }
-        selected -> this.clip(shape).background(Color.White.copy(alpha = 0.07f))
+        // Variant D1: the field lifts a little, casts a shadow and is softly tinted
+        // in the muted (greyed) accent colour.
+        focused -> this
+            .graphicsLayer { scaleX = 1.03f; scaleY = 1.03f }
+            .shadow(10.dp, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .background(Color(0xFF1C1E22))
+            .background(Az.AccentSoft.copy(alpha = 0.28f))
+        selected -> this.clip(shape).background(Az.AccentSoft.copy(alpha = 0.14f))
         else -> this
     }
 }
 
-/** Poster/card focus: thin neon frame with glow, almost square corners. */
+/** Poster/card focus: fine frame in the muted accent colour (the card also lifts and casts a shadow). */
 fun Modifier.neonFrame(focused: Boolean): Modifier =
     if (!focused) this
-    else this.border(1.5.dp, com.azeyn.player.data.AccentSetting.color, androidx.compose.ui.graphics.RectangleShape)
+    else this.border(2.dp, Az.AccentSoft.copy(alpha = 0.7f), androidx.compose.ui.graphics.RectangleShape)

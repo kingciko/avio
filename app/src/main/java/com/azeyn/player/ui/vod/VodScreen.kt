@@ -321,7 +321,7 @@ fun VodScreen(
 @Composable
 fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val scale by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.05f else 1f, label = "poster")
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.08f else 1f, label = "poster")
     Column(
         Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
