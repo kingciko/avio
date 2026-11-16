@@ -119,3 +119,67 @@ test('login cookie over plain http has no Secure flag', async () => {
   assert.equal(plain.status, 200);
   assert.doesNotMatch(plain.headers.get('set-cookie'), /Secure/);
 });
+
+test('customer portal: device key login, encrypted inbox, pickup deletes', async () => {
+  const { generateKeyPairSync, webcrypto } = await import('node:crypto');
+  const deviceKeys = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const encKey = deviceKeys.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  const SECRET2 = 'z'.repeat(40);
+  const hello = await call('POST', '/api/v1/device/hello', { device_id: 'PQRS-TUVW-XYZ2', device_secret: SECRET2,
+    device_key: 'KKKK-2222-MMMM', enc_key: encKey });
+  assert.equal(hello.status, 200);
+
+  const portalCall = (method, path, body, cookieHeader) =>
+    call(method, '/api/portal/' + path, body, { 'X-Avio': '1', ...(cookieHeader ? { Cookie: cookieHeader } : {}) });
+  assert.equal((await portalCall('POST', 'login', { device_id: 'PQRS-TUVW-XYZ2', device_key: 'KKKK-2222-MMMN' })).status, 401);
+  const login = await portalCall('POST', 'login', { device_id: 'pqrs tuvw xyz2', device_key: 'kkkk2222mmmm' });
+  assert.equal(login.status, 200);
+  const c = login.headers.get('set-cookie').split(';')[0];
+  const me = (await portalCall('GET', 'me', null, c)).body;
+  assert.equal(me.enc_key, encKey);
+  assert.equal(me.state, 'trial');
+
+  // Browser side (same steps as portal.js) with WebCrypto.
+  const subtle = webcrypto.subtle;
+  const pub = await subtle.importKey('spki', Buffer.from(me.enc_key, 'base64'), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const eph = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const bits = await subtle.deriveBits({ name: 'ECDH', public: pub }, eph.privateKey, 256);
+  const hk = await subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
+  const aes = await subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode('avio-inbox-v1') },
+    hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+  const iv = webcrypto.getRandomValues(new Uint8Array(12));
+  const secretData = { type: 'm3u', name: 'Test', url: 'http://example.org/list.m3u', epg: '' };
+  const ct = await subtle.encrypt({ name: 'AES-GCM', iv }, aes, new TextEncoder().encode(JSON.stringify(secretData)));
+  const blob = { epk: Buffer.from(await subtle.exportKey('spki', eph.publicKey)).toString('base64'),
+    iv: Buffer.from(iv).toString('base64'), ct: Buffer.from(ct).toString('base64') };
+  assert.equal((await portalCall('POST', 'inbox', { kind: 'playlist', label: 'Playlist: Test', blob: 'plain' }, c)).status, 400);
+  const sent = await portalCall('POST', 'inbox', { kind: 'playlist', label: 'Playlist: Test', blob }, c);
+  assert.equal(sent.body.pending.length, 1);
+
+  // The stored row must not contain the plain URL.
+  const raw = app.db.prepare('SELECT blob FROM inbox').all().map((r) => r.blob).join('');
+  assert.ok(!raw.includes('example.org'));
+
+  // App side: fetch, decrypt (ECDH + HKDF + AES-GCM like the Kotlin code), acknowledge.
+  const items = (await call('POST', '/api/v1/device/inbox', { device_id: 'PQRS-TUVW-XYZ2', device_secret: SECRET2 })).body;
+  assert.equal(items.length, 1);
+  assert.equal((await call('POST', '/api/v1/device/inbox', { device_id: 'PQRS-TUVW-XYZ2', device_secret: 'w'.repeat(40) })).status, 403);
+  const env = JSON.parse(items[0].blob);
+  const { createPublicKey, diffieHellman, hkdfSync, createDecipheriv } = await import('node:crypto');
+  const shared = diffieHellman({ privateKey: deviceKeys.privateKey,
+    publicKey: createPublicKey({ key: Buffer.from(env.epk, 'base64'), format: 'der', type: 'spki' }) });
+  const key = Buffer.from(hkdfSync('sha256', shared, Buffer.alloc(0), Buffer.from('avio-inbox-v1'), 32));
+  const data = Buffer.from(env.ct, 'base64');
+  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(env.iv, 'base64'));
+  decipher.setAuthTag(data.subarray(data.length - 16));
+  const plain = Buffer.concat([decipher.update(data.subarray(0, data.length - 16)), decipher.final()]).toString();
+  assert.deepEqual(JSON.parse(plain), secretData);
+
+  await call('POST', '/api/v1/device/inbox/ack', { device_id: 'PQRS-TUVW-XYZ2', device_secret: SECRET2, ids: [items[0].id] });
+  assert.equal((await portalCall('GET', 'me', null, c)).body.pending.length, 0);
+
+  // Wrong keys lock the portal after 10 tries.
+  let last;
+  for (let i = 0; i < 11; i++) last = await portalCall('POST', 'login', { device_id: 'PQRS-TUVW-XYZ2', device_key: 'AAAA-AAAA-AAAA' });
+  assert.equal(last.status, 429);
+});

@@ -76,3 +76,11 @@ export function loadSigningKey(dataDir) {
     sign: (text) => sign('sha256', Buffer.from(text, 'utf8'), privateKey).toString('base64')
   };
 }
+
+/** Device keys look like 4Q7M-K2PX-9ABC (made by the app, shown to the customer). */
+export function normaliseDeviceKey(input) {
+  const raw = String(input || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (raw.length !== 12) return null;
+  for (const c of raw) if (!ALPHABET.includes(c)) return null;
+  return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+}

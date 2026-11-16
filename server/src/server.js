@@ -6,7 +6,8 @@ import { dirname, join } from 'node:path';
 import { openDb } from './db.js';
 import { loadSigningKey } from './crypto.js';
 import { HttpError, send, readJson, parseCookies, clientIp, isHttps, RateLimiter, sendStatic } from './http.js';
-import { hello, publicStatus, activate } from './licensing.js';
+import { hello, publicStatus, activate, inboxFor, inboxAck } from './licensing.js';
+import * as portal from './portal.js';
 import * as admin from './admin.js';
 import { getSettings } from './db.js';
 
@@ -32,6 +33,9 @@ export function createApp(options = {}) {
     activate: new RateLimiter(12, 10 * 60_000),
     status: new RateLimiter(60, 60_000),
     login: new RateLimiter(8, 15 * 60_000),
+    portalLogin: new RateLimiter(10, 15 * 60_000),
+    portal: new RateLimiter(120, 60_000),
+    inbox: new RateLimiter(60, 60_000),
     admin: new RateLimiter(600, 60_000)
   };
 
@@ -50,11 +54,11 @@ export function createApp(options = {}) {
     if (!ok || req.headers['x-avio'] !== '1') throw new HttpError(403, 'bad_origin');
   }
 
-  function cookie(req, value, maxAge) {
+  function cookie(req, value, maxAge, name = admin.SESSION_COOKIE) {
     // Secure only over https (via Cloudflare/nginx); direct calls in the home
     // network (http://192.168.x.x:8090) would otherwise lose the cookie.
     const secure = isHttps(req, trustProxy) ? '; Secure' : '';
-    return `${admin.SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
+    return `${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
   }
 
   async function route(req, res) {
@@ -68,6 +72,7 @@ export function createApp(options = {}) {
       if (path === '/') return sendStatic(res, PUBLIC, 'index.html');
       if (path === '/aktivieren' || path === '/activate') return sendStatic(res, PUBLIC, 'aktivieren.html');
       if (path === '/admin') return sendStatic(res, PUBLIC, 'admin.html');
+      if (path === '/portal' || path === '/kunden') return sendStatic(res, PUBLIC, 'portal.html');
       if (path.startsWith('/assets/')) return sendStatic(res, PUBLIC, path.slice(1));
       if (path === '/healthz') return send(res, 200, { ok: true });
     }
@@ -76,6 +81,14 @@ export function createApp(options = {}) {
     if (path === '/api/v1/device/hello' && m === 'POST') {
       limits.hello.check(ip);
       return send(res, 200, hello(db, signer, await readJson(req)));
+    }
+    if (path === '/api/v1/device/inbox' && m === 'POST') {
+      limits.inbox.check(ip);
+      return send(res, 200, inboxFor(db, await readJson(req)));
+    }
+    if (path === '/api/v1/device/inbox/ack' && m === 'POST') {
+      limits.inbox.check(ip);
+      return send(res, 200, inboxAck(db, await readJson(req)));
     }
     if (path === '/api/v1/public-key' && m === 'GET') {
       return send(res, 200, { alg: 'ecdsa-p256-sha256', key: signer.publicKeyRaw });
@@ -93,6 +106,33 @@ export function createApp(options = {}) {
     if (path === '/api/v1/activate' && m === 'POST') {
       limits.activate.check(ip);
       return send(res, 200, activate(db, await readJson(req)));
+    }
+
+    // ---------- customer portal API
+    if (path.startsWith('/api/portal/')) {
+      limits.portal.check(ip);
+      checkOrigin(req);
+      const sub = path.slice('/api/portal/'.length);
+      const token = parseCookies(req)[portal.PORTAL_COOKIE];
+      if (sub === 'login' && m === 'POST') {
+        limits.portalLogin.check(ip);
+        const r = portal.portalLogin(db, await readJson(req));
+        return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, r.token, r.maxAge, portal.PORTAL_COOKIE) });
+      }
+      if (sub === 'logout' && m === 'POST') {
+        portal.portalLogout(db, token);
+        return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, '', 0, portal.PORTAL_COOKIE) });
+      }
+      const device = portal.portalDevice(db, token);
+      if (sub === 'me' && m === 'GET') return send(res, 200, portal.portalMe(db, device));
+      if (sub === 'activate' && m === 'POST') {
+        limits.activate.check(ip);
+        portal.portalActivate(db, device, await readJson(req));
+        return send(res, 200, portal.portalMe(db, db.prepare('SELECT * FROM devices WHERE id = ?').get(device.id)));
+      }
+      if (sub === 'inbox' && m === 'POST') return send(res, 200, portal.portalSend(db, device, await readJson(req)));
+      const match = sub.match(/^inbox\/(\d+)$/);
+      if (match && m === 'DELETE') return send(res, 200, portal.portalDelete(db, device, Number(match[1])));
     }
 
     // ---------- admin API

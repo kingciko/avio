@@ -146,6 +146,14 @@ class MainActivity : ComponentActivity() {
                         kotlinx.coroutines.delay(com.azeyn.player.data.License.CHECK_INTERVAL_MS)
                     }
                 }
+                // Playlists / media servers sent from the customer portal: at start and every 3 minutes.
+                LaunchedEffect(Unit) {
+                    kotlinx.coroutines.delay(5_000)
+                    while (true) {
+                        com.azeyn.player.data.PortalInbox.sync(this@MainActivity)
+                        kotlinx.coroutines.delay(3 * 60_000L)
+                    }
+                }
                 Box(Modifier.fillMaxSize().background(Color(0xFF101826))) {
                     when {
                         showIntro -> com.azeyn.player.ui.IntroScreen(onFinished = { showIntro = false })
@@ -153,6 +161,7 @@ class MainActivity : ComponentActivity() {
                         else -> {
                             AzeynApp()
                             com.azeyn.player.ui.LicenseMessageBanner(Modifier.align(Alignment.TopCenter))
+                            com.azeyn.player.ui.PortalImportBanner(Modifier.align(Alignment.TopCenter))
                         }
                     }
                 }
@@ -174,6 +183,10 @@ private fun AzeynApp() {
     var showAdd by remember { mutableStateOf(false) }
     var editingPlaylist by remember { mutableStateOf<PlaylistConfig?>(null) }
     var refreshPlaylists by remember { mutableIntStateOf(0) }
+    // New playlist from the customer portal: reload lists.
+    LaunchedEffect(com.azeyn.player.data.PortalInbox.version) {
+        if (com.azeyn.player.data.PortalInbox.version > 0) refreshPlaylists++
+    }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var moreExpanded by remember { mutableStateOf(false) }
     var confirmExit by remember { mutableStateOf(false) }

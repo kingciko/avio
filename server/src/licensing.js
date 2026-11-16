@@ -2,7 +2,7 @@
 // the public activation page talk to.
 import { HttpError } from './http.js';
 import { getSettings, logEvent } from './db.js';
-import { normaliseCode, normaliseDeviceId, sha256 } from './crypto.js';
+import { normaliseCode, normaliseDeviceId, normaliseDeviceKey, sha256 } from './crypto.js';
 
 const DAY = 86_400_000;
 
@@ -44,7 +44,8 @@ export function signedStatus(db, signer, device) {
     until: s.until,
     plan: s.plan,
     server_time: now,
-    message: settings.app_message || null
+    message: settings.app_message || null,
+    inbox: db.prepare('SELECT COUNT(*) AS n FROM inbox WHERE device_id = ?').get(device.id).n
   });
   return { payload, sig: signer.sign(payload) };
 }
@@ -81,7 +82,46 @@ export function hello(db, signer, body) {
       .run(model, version, now, device.id);
     device = db.prepare('SELECT * FROM devices WHERE id = ?').get(device.id);
   }
+  // Device key (for the customer portal) and the app's public key for
+  // end-to-end encrypted items – both made by the app, only hashes/public parts stored.
+  const key = normaliseDeviceKey(body.device_key);
+  if (key && device.key_hash !== sha256(key)) {
+    db.prepare('UPDATE devices SET key_hash = ?, key_fails = 0, key_locked_until = 0 WHERE id = ?').run(sha256(key), device.id);
+    db.prepare('DELETE FROM portal_sessions WHERE device_id = ?').run(device.id);
+  }
+  const encKey = String(body.enc_key || '');
+  if (/^[A-Za-z0-9+/=]{80,200}$/.test(encKey) && device.enc_key !== encKey) {
+    db.prepare('UPDATE devices SET enc_key = ? WHERE id = ?').run(encKey, device.id);
+  }
   return signedStatus(db, signer, device);
+}
+
+/** Authenticates the app itself (device id + secret) for inbox calls. */
+export function deviceBySecret(db, body) {
+  const deviceId = normaliseDeviceId(body.device_id);
+  const secret = String(body.device_secret || '');
+  if (!deviceId || secret.length < 32) throw new HttpError(400, 'bad_device');
+  const device = db.prepare('SELECT * FROM devices WHERE device_id = ?').get(deviceId);
+  if (!device || !device.secret_hash || device.secret_hash !== sha256(secret)) throw new HttpError(403, 'device_mismatch');
+  return device;
+}
+
+/** Items waiting for this app (still encrypted). */
+export function inboxFor(db, body) {
+  const device = deviceBySecret(db, body);
+  db.prepare('DELETE FROM inbox WHERE created_at < ?').run(Date.now() - DAY);
+  return db.prepare('SELECT id, kind, label, blob, created_at FROM inbox WHERE device_id = ? ORDER BY id').all(device.id);
+}
+
+/** The app confirms what it imported; those rows are deleted. */
+export function inboxAck(db, body) {
+  const device = deviceBySecret(db, body);
+  const ids = Array.isArray(body.ids) ? body.ids.map(Number).filter(Number.isInteger).slice(0, 100) : [];
+  const del = db.prepare('DELETE FROM inbox WHERE id = ? AND device_id = ?');
+  let n = 0;
+  for (const id of ids) n += Number(del.run(id, device.id).changes);
+  if (n) logEvent(db, 'inbox_delivered', `${device.device_id} · ${n}`);
+  return { deleted: n };
 }
 
 /** Public status for the activation page (no secrets, no licence code). */

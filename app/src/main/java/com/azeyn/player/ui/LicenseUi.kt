@@ -68,17 +68,21 @@ fun LicenseCard(modifier: Modifier = Modifier, checkFocus: FocusRequester? = nul
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val deviceId = remember { License.deviceId(context) }
-    val url = remember { License.activationUrl(context) }
+    var deviceKey by remember { mutableStateOf(License.deviceKey(context)) }
+    val url = remember(deviceKey) { License.portalUrl(context) }
     val qr = remember(url) { qrBitmap(url, 420) }
     var result by remember { mutableStateOf<String?>(null) }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(190.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(10.dp),
             contentAlignment = Alignment.Center
-        ) { if (qr != null) Image(qr.asImageBitmap(), tr("QR-Code zur Aktivierung"), Modifier.size(170.dp)) }
+        ) { if (qr != null) Image(qr.asImageBitmap(), tr("QR-Code zum Kundenportal"), Modifier.size(170.dp)) }
         Column(Modifier.widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(tr("Geräte-ID"), color = Az.Muted, fontSize = 13.sp)
             Text(deviceId, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Monospace, letterSpacing = 2.sp)
+            Text(tr("Device Key"), color = Az.Muted, fontSize = 13.sp)
+            Text(deviceKey, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
                 fontFamily = FontFamily.Monospace, letterSpacing = 2.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(stateColor()))
@@ -86,8 +90,8 @@ fun LicenseCard(modifier: Modifier = Modifier, checkFocus: FocusRequester? = nul
                 Text(licenseStatusText(), color = Color.White, fontSize = 15.sp)
             }
             Text(
-                tr("QR-Code mit dem Handy scannen oder auf") + " " + License.serverUrl.removePrefix("https://") + "/aktivieren " +
-                    tr("die Geräte-ID und deinen Lizenzcode eingeben."),
+                tr("QR-Code mit dem Handy scannen – das Kundenportal öffnet sich. Dort Lizenz aktivieren und Playlists oder Jellyfin/Emby an dieses Gerät senden. Oder auf") +
+                    " " + License.serverUrl.removePrefix("https://") + "/portal " + tr("mit Geräte-ID und Device Key anmelden."),
                 color = Az.Muted, fontSize = 13.sp
             )
             Spacer(Modifier.height(4.dp))
@@ -98,7 +102,18 @@ fun LicenseCard(modifier: Modifier = Modifier, checkFocus: FocusRequester? = nul
                 if (License.checking) return@TvPill
                 scope.launch {
                     val ok = License.check(context)
+                    if (ok) com.azeyn.player.data.PortalInbox.sync(context)
                     result = if (ok) licenseStatusText() else tr("Lizenzserver nicht erreichbar. Bitte Internetverbindung prüfen.")
+                }
+            }
+            if (checkFocus == null) {
+                TvPill("Neuen Device Key erzeugen") {
+                    deviceKey = License.newDeviceKey(context)
+                    scope.launch {
+                        val ok = License.check(context)
+                        result = if (ok) tr("Neuer Device Key aktiv – der alte gilt nicht mehr.")
+                        else tr("Lizenzserver nicht erreichbar. Bitte Internetverbindung prüfen.")
+                    }
                 }
             }
             result?.let { Text(it, color = Az.Cyan, fontSize = 13.sp) }
@@ -168,4 +183,18 @@ fun LicenseMessageBanner(modifier: Modifier = Modifier) {
         modifier.padding(top = 18.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xE6151D23))
             .padding(horizontal = 22.dp, vertical = 12.dp)
     ) { Text(message, color = Color.White, fontSize = 15.sp) }
+}
+
+/** "Vom Kundenportal übernommen: Playlist „X“" for a few seconds. */
+@Composable
+fun PortalImportBanner(modifier: Modifier = Modifier) {
+    val text = com.azeyn.player.data.PortalInbox.lastMessage ?: return
+    LaunchedEffect(text) {
+        delay(8_000)
+        com.azeyn.player.data.PortalInbox.clearMessage()
+    }
+    Box(
+        modifier.padding(top = 18.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xE6151D23))
+            .padding(horizontal = 22.dp, vertical = 12.dp)
+    ) { Text(tr("Vom Kundenportal übernommen:") + " " + text, color = Color.White, fontSize = 15.sp) }
 }

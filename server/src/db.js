@@ -48,7 +48,24 @@ export function openDb(dataDir) {
       id INTEGER PRIMARY KEY, at INTEGER NOT NULL, kind TEXT NOT NULL, detail TEXT
     );
     CREATE INDEX IF NOT EXISTS events_at ON events(at);
+    CREATE TABLE IF NOT EXISTS portal_sessions (
+      token_hash TEXT PRIMARY KEY, device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+    );
+    -- End-to-end encrypted items (playlists, media servers) waiting for the app.
+    -- The server cannot read "blob"; rows are deleted once the app picked them up.
+    CREATE TABLE IF NOT EXISTS inbox (
+      id INTEGER PRIMARY KEY, device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL, label TEXT NOT NULL, blob TEXT NOT NULL, created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS inbox_device ON inbox(device_id);
   `);
+  // Columns added after the first release.
+  const cols = db.prepare('PRAGMA table_info(devices)').all().map((c) => c.name);
+  if (!cols.includes('key_hash')) db.exec('ALTER TABLE devices ADD COLUMN key_hash TEXT');
+  if (!cols.includes('enc_key')) db.exec('ALTER TABLE devices ADD COLUMN enc_key TEXT');
+  if (!cols.includes('key_fails')) db.exec('ALTER TABLE devices ADD COLUMN key_fails INTEGER NOT NULL DEFAULT 0');
+  if (!cols.includes('key_locked_until')) db.exec('ALTER TABLE devices ADD COLUMN key_locked_until INTEGER NOT NULL DEFAULT 0');
   return db;
 }
 

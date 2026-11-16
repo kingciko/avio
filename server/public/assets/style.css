@@ -173,3 +173,15 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
 .menu-list { display: flex; flex-direction: column; gap: 8px; }
 .menu-list .btn { justify-content: flex-start; border-radius: 12px; }
 td.actions { text-align: right; }
+
+/* ---------- customer portal */
+.portal .card { margin-top: 16px; }
+.row.space { justify-content: space-between; align-items: center; }
+.grow { flex: 1 1 200px !important; }
+.tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+.tab { background: var(--bg2); border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 7px 14px;
+  font: inherit; font-size: 14px; cursor: pointer; }
+.tab.on { background: var(--accent-soft); color: var(--text); border-color: rgba(25, 225, 235, .45); }
+.pending-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0;
+  border-bottom: 1px solid var(--line); }
+.pending-item:last-child { border-bottom: 0; }

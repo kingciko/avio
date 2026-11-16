@@ -72,6 +72,9 @@ object License {
     /** True after the first server check of this app start (successful or not). */
     var checkedOnce by mutableStateOf(false)
         private set
+    /** Items waiting in the customer portal (from the last server answer). */
+    var inbox by mutableStateOf(0)
+        private set
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -86,8 +89,32 @@ object License {
         return id
     }
 
+    /**
+     * Device key for the customer portal (shown in the app, like the id).
+     * Made by the app; the server only keeps a hash of it.
+     */
+    fun deviceKey(context: Context): String {
+        val p = prefs(context)
+        p.getString("device_key", null)?.let { stored ->
+            runCatching { SecretStore().decrypt(stored) }.getOrNull()?.let { return it }
+        }
+        return newDeviceKey(context)
+    }
+
+    /** Makes a new device key (old one stops working once the server got the new one). */
+    fun newDeviceKey(context: Context): String {
+        val random = SecureRandom()
+        val key = (1..12).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("").chunked(4).joinToString("-")
+        prefs(context).edit().putString("device_key", SecretStore().encrypt(key)).apply()
+        return key
+    }
+
+    /** Customer portal with id and key filled in (for the QR code). */
+    fun portalUrl(context: Context): String =
+        "$serverUrl/portal?d=" + deviceId(context) + "&k=" + deviceKey(context)
+
     /** Secret that proves to the server that this app owns the id (stored encrypted). */
-    private fun deviceSecret(context: Context): String {
+    internal fun deviceSecret(context: Context): String {
         val p = prefs(context)
         p.getString("device_secret", null)?.let { stored ->
             runCatching { SecretStore().decrypt(stored) }.getOrNull()?.let { return it }
@@ -122,6 +149,8 @@ object License {
                 .put("device_secret", deviceSecret(context))
                 .put("model", (Build.MANUFACTURER + " " + Build.MODEL).trim().take(80))
                 .put("app_version", BuildConfig.VERSION_NAME)
+                .put("device_key", deviceKey(context))
+                .put("enc_key", PortalInbox.publicKey(context))
                 .toString().toRequestBody(json)
             val request = Request.Builder().url("$serverUrl/api/v1/device/hello")
                 .header("User-Agent", "AVIO/" + BuildConfig.VERSION_NAME)
@@ -166,6 +195,7 @@ object License {
         until = end
         plan = o.optString("plan").takeIf { !o.isNull("plan") && it.isNotBlank() }
         message = o.optString("message").takeIf { !o.isNull("message") && it.isNotBlank() }
+        inbox = o.optInt("inbox", 0)
         state = when (o.optString("state")) {
             "active" -> if (end == null || end > now) State.ACTIVE else State.EXPIRED
             "trial" -> if (end != null && end > now) State.TRIAL else State.EXPIRED

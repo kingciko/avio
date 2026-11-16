@@ -6,6 +6,7 @@ Ein kleiner Server für `avio.cko.pp.ua`:
 |---|---|
 | `/` | Startseite |
 | `/aktivieren` | Aktivierungsseite (Geräte-ID + Lizenzcode), 7 Sprachen; `?d=GERÄTE-ID` füllt die ID vor (QR-Code der App) |
+| `/portal` | Kundenportal: Anmeldung mit Geräte-ID + Device Key, Lizenz aktivieren, Playlists und Jellyfin/Emby ans Gerät senden (Ende-zu-Ende-verschlüsselt, nach Abholung gelöscht) |
 | `/admin` | Admin-Panel: Lizenzen erstellen/verlängern/sperren, Geräte verwalten, Testphase, Einstellungen, Protokoll |
 | `/api/v1/…` | Schnittstelle für die App und die Aktivierungsseite |
 

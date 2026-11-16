@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>AVIO Kundenportal</title>
+<link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<div class="wrap narrow portal">
+  <header class="top">
+    <a class="brand" href="/"><img src="/assets/logo.svg" alt=""><b>AVIO</b></a>
+    <div class="row">
+      <select id="lang" class="w-auto" aria-label="Sprache / Language">
+        <option value="de">Deutsch</option><option value="en">English</option><option value="tr">Türkçe</option>
+        <option value="ar">العربية</option><option value="fr">Français</option><option value="es">Español</option>
+        <option value="it">Italiano</option>
+      </select>
+      <button class="btn small" id="logout" hidden data-t="logout">Abmelden</button>
+    </div>
+  </header>
+
+  <!-- Login -->
+  <main id="login" class="card" hidden>
+    <h1 class="h-md" data-t="title">Kundenportal</h1>
+    <p class="muted" data-t="loginIntro">Geräte-ID und Device Key findest du in der App unter Einstellungen → System &amp; Info → Lizenz.</p>
+    <form id="loginForm" novalidate>
+      <div class="field"><label for="lid" data-t="deviceId">Geräte-ID</label>
+        <input id="lid" class="big-input mono" autocomplete="username" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="16"></div>
+      <div class="field"><label for="lkey" data-t="deviceKey">Device Key</label>
+        <input id="lkey" class="big-input mono" autocomplete="current-password" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="16"></div>
+      <div id="loginError" class="notice bad" hidden></div>
+      <button class="btn primary full" type="submit" data-t="login">Anmelden</button>
+    </form>
+  </main>
+
+  <!-- Dashboard -->
+  <div id="dash" hidden>
+    <section class="card">
+      <div class="row space">
+        <div>
+          <div class="muted small-print" data-t="device">Gerät</div>
+          <div class="h-sm" id="dModel"></div>
+          <div class="mono muted" id="dId"></div>
+        </div>
+        <div class="state"><span class="dot" id="dDot"></span><span id="dState"></span></div>
+      </div>
+      <div id="tooOld" class="notice info" hidden data-t="tooOld">Bitte aktualisiere AVIO auf dem Gerät und starte es einmal – dann kannst du hier Playlists senden.</div>
+    </section>
+
+    <section class="card">
+      <h2 class="h-sm mb" data-t="activateTitle">Lizenz aktivieren</h2>
+      <form id="actForm" class="row" novalidate>
+        <div class="field grow"><label for="code" data-t="code">Lizenzcode</label>
+          <input id="code" class="mono" autocomplete="off" spellcheck="false" placeholder="AVIO-XXXX-XXXX-XXXX" maxlength="22"></div>
+        <div class="field grow-0"><button class="btn primary" type="submit" data-t="activate">Aktivieren</button></div>
+      </form>
+      <div id="actMsg" class="notice" hidden></div>
+      <p class="muted small-print" id="shopLine" hidden><a id="shop" href="#" data-t="buy">Lizenz kaufen</a></p>
+    </section>
+
+    <section class="card" id="sendCard">
+      <h2 class="h-sm mb" data-t="playlistTitle">Playlist hinzufügen</h2>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab on" data-ptype="xtream">Xtream Codes</button>
+        <button type="button" class="tab" data-ptype="m3u">M3U</button>
+      </div>
+      <form id="plForm" novalidate>
+        <div class="field"><label for="plName" data-t="name">Name</label><input id="plName" maxlength="60"></div>
+        <div data-for="xtream">
+          <div class="field"><label for="xServer" data-t="server">Server (http://…)</label><input id="xServer" class="mono" inputmode="url" spellcheck="false" placeholder="http://"></div>
+          <div class="row">
+            <div class="field grow"><label for="xUser" data-t="user">Benutzername</label><input id="xUser" autocomplete="off" spellcheck="false"></div>
+            <div class="field grow"><label for="xPass" data-t="pass">Passwort</label><input id="xPass" type="password" autocomplete="new-password"></div>
+          </div>
+        </div>
+        <div data-for="m3u" hidden>
+          <div class="field"><label for="mUrl" data-t="m3uUrl">M3U-Adresse (http://…)</label><input id="mUrl" class="mono" inputmode="url" spellcheck="false" placeholder="http://"></div>
+        </div>
+        <div class="field"><label for="plEpg" data-t="epg">EPG-Adresse (optional, XMLTV)</label><input id="plEpg" class="mono" inputmode="url" spellcheck="false"></div>
+        <button class="btn primary" type="submit" data-t="send">An das Gerät senden</button>
+      </form>
+      <div id="plMsg" class="notice" hidden></div>
+    </section>
+
+    <section class="card">
+      <h2 class="h-sm mb" data-t="serverTitle">Mediaserver verbinden</h2>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab on" data-stype="jellyfin">Jellyfin</button>
+        <button type="button" class="tab" data-stype="emby">Emby</button>
+      </div>
+      <form id="svForm" novalidate>
+        <div class="field"><label for="sUrl" data-t="server">Server (http://…)</label><input id="sUrl" class="mono" inputmode="url" spellcheck="false" placeholder="http://192.168.1.10:8096"></div>
+        <div class="row">
+          <div class="field grow"><label for="sUser" data-t="user">Benutzername</label><input id="sUser" autocomplete="off" spellcheck="false"></div>
+          <div class="field grow"><label for="sPass" data-t="pass">Passwort</label><input id="sPass" type="password" autocomplete="new-password"></div>
+        </div>
+        <button class="btn primary" type="submit" data-t="send">An das Gerät senden</button>
+      </form>
+      <div id="svMsg" class="notice" hidden></div>
+      <p class="muted small-print" data-t="plexHint">Plex verbindest du direkt in der App (Einstellungen → Mediathek) per QR-Code.</p>
+    </section>
+
+    <section class="card">
+      <h2 class="h-sm mb" data-t="pendingTitle">Wartet auf das Gerät</h2>
+      <div id="pending"></div>
+      <p class="muted small-print" data-t="pendingHint">Die App holt neue Einträge beim Start und alle paar Minuten ab. Danach werden sie hier gelöscht – AVIO speichert deine Zugangsdaten nicht.</p>
+    </section>
+
+    <p class="muted small-print" data-t="e2eNote">🔒 Zugangsdaten werden in deinem Browser für dieses eine Gerät verschlüsselt. Der AVIO-Server kann sie nicht lesen.</p>
+  </div>
+
+  <footer class="foot">
+    <span>© AVIO</span>
+    <span><a href="/datenschutz.html" data-t="privacy">Datenschutz</a> · <a href="/impressum.html" data-t="imprint">Impressum</a></span>
+  </footer>
+</div>
+<script src="/assets/portal.js"></script>
+</body>
+</html>

@@ -13,7 +13,9 @@ const EVENT = {
   license_deleted: 'Lizenz gelöscht', device_block: 'Gerät gesperrt', device_unblock: 'Gerät entsperrt',
   device_unbind: 'Lizenz vom Gerät gelöst', device_trial: 'Testphase gesetzt', device_note: 'Notiz geändert',
   device_reset_secret: 'Gerät freigegeben (Neuinstallation)', device_reclaimed: 'Gerät neu verknüpft',
-  device_deleted: 'Gerät gelöscht', settings_changed: 'Einstellungen geändert'
+  device_deleted: 'Gerät gelöscht', settings_changed: 'Einstellungen geändert',
+  portal_login: 'Kundenportal: Anmeldung', portal_locked: 'Kundenportal: gesperrt (zu viele Fehlversuche)',
+  portal_send: 'Kundenportal: an Gerät gesendet', inbox_delivered: 'Vom Gerät abgeholt'
 };
 const ERRORS = {
   login_failed: 'Benutzer oder Passwort falsch.', too_many_requests: 'Zu viele Versuche – bitte kurz warten.',
