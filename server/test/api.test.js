@@ -113,3 +113,9 @@ test('activation is rate limited', async () => {
   for (let i = 0; i < 14; i++) last = await call('POST', '/api/v1/activate', { device_id: 'K7Q2-9XFA-3MDP', code: 'AVIO-AAAA-BBBB-CCCC' });
   assert.equal(last.status, 429);
 });
+
+test('login cookie over plain http has no Secure flag', async () => {
+  const plain = await call('POST', '/api/admin/login', { username: 'admin', password: 'test-password-123' }, { 'X-Avio': '1' });
+  assert.equal(plain.status, 200);
+  assert.doesNotMatch(plain.headers.get('set-cookie'), /Secure/);
+});

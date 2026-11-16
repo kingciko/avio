@@ -51,7 +51,9 @@ export function createApp(options = {}) {
   }
 
   function cookie(req, value, maxAge) {
-    const secure = isHttps(req, trustProxy) || publicOrigin.startsWith('https://') ? '; Secure' : '';
+    // Secure only over https (via Cloudflare/nginx); direct calls in the home
+    // network (http://192.168.x.x:8090) would otherwise lose the cookie.
+    const secure = isHttps(req, trustProxy) ? '; Secure' : '';
     return `${admin.SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
   }
 
