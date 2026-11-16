@@ -37,7 +37,9 @@ export function offers(db) {
 
 async function stripe(path, params) {
   const { secretKey } = shopConfig();
-  const res = await fetch('https://api.stripe.com/v1/' + path, {
+  let res;
+  try {
+    res = await fetch('https://api.stripe.com/v1/' + path, {
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + secretKey,
@@ -46,11 +48,17 @@ async function stripe(path, params) {
       // A retried request must not create a second checkout.
       'Idempotency-Key': randomUUID()
     },
-    body: new URLSearchParams(params).toString()
+    body: new URLSearchParams(params).toString(),
+    signal: AbortSignal.timeout(20_000)
   });
+  } catch (e) {
+    // No connection to Stripe (DNS, firewall, timeout …).
+    console.error(new Date().toISOString(), 'Stripe nicht erreichbar:', e?.cause?.code || e?.cause?.message || e?.message);
+    throw new HttpError(502, 'payment_unavailable');
+  }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    console.error('Stripe', res.status, body?.error?.message);
+    console.error(new Date().toISOString(), 'Stripe-Fehler', res.status, body?.error?.type, body?.error?.code, body?.error?.message);
     throw new HttpError(502, 'payment_unavailable');
   }
   return body;
