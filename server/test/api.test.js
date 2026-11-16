@@ -47,9 +47,8 @@ test('new device gets a signed trial status', async () => {
   const payload = JSON.parse(r.body.payload);
   assert.equal(payload.state, 'trial');
   const key = (await call('GET', '/api/v1/public-key')).body.key;
-  const spki = Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(key, 'base64')]);
-  const pub = createPublicKey({ key: spki, format: 'der', type: 'spki' });
-  assert.ok(verify(null, Buffer.from(r.body.payload), pub, Buffer.from(r.body.sig, 'base64')));
+  const pub = createPublicKey({ key: Buffer.from(key, 'base64'), format: 'der', type: 'spki' });
+  assert.ok(verify('sha256', Buffer.from(r.body.payload), pub, Buffer.from(r.body.sig, 'base64')));
 });
 
 test('a different secret for a known device is refused', async () => {

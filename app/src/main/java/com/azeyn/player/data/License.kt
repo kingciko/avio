@@ -1,0 +1,199 @@
+package com.azeyn.player.data
+
+import android.content.Context
+import android.os.Build
+import android.util.Base64
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.azeyn.player.BuildConfig
+import com.azeyn.player.security.SecretStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.security.KeyFactory
+import java.security.SecureRandom
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
+import java.util.concurrent.TimeUnit
+
+/**
+ * Licence of this device, checked with the AVIO server (server/ in the repo).
+ *
+ * The app creates a device id (shown to the user, e.g. K7Q2-9XFA-3MDP) and a
+ * secret once. On start and twice a day it reports to the server, which
+ * answers with a status signed by its ECDSA key; the app only trusts answers
+ * that carry a valid signature for the key built in at compile time
+ * (CI secret LICENSE_PUBLIC_KEY). The last good answer is kept, so the app
+ * also works offline for a while.
+ *
+ * Without a built-in key licensing is switched off (test builds) and the app
+ * is fully usable.
+ */
+object License {
+    enum class State { UNKNOWN, ACTIVE, TRIAL, EXPIRED, BLOCKED }
+
+    /** Offline: a verified status is trusted this long after the last contact. */
+    private const val OFFLINE_GRACE_MS = 30L * 24 * 3600_000
+    /** How often the app asks the server while it is running. */
+    const val CHECK_INTERVAL_MS = 12L * 3600_000
+
+    private const val PREFS = "azeyn_license"
+    private const val ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+    private val json = "application/json".toMediaType()
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(20, TimeUnit.SECONDS)
+        .build()
+
+    val enabled: Boolean get() = BuildConfig.LICENSE_PUBLIC_KEY.isNotBlank()
+    val serverUrl: String get() = BuildConfig.LICENSE_URL.trimEnd('/')
+
+    var state by mutableStateOf(State.UNKNOWN)
+        private set
+    /** End of licence or trial (ms), null = unlimited. */
+    var until by mutableStateOf<Long?>(null)
+        private set
+    var plan by mutableStateOf<String?>(null)
+        private set
+    /** Message from the admin panel for all apps, or null. */
+    var message by mutableStateOf<String?>(null)
+        private set
+    /** Last time the server answered (ms), 0 = never. */
+    var lastContact by mutableStateOf(0L)
+        private set
+    var checking by mutableStateOf(false)
+        private set
+    /** True after the first server check of this app start (successful or not). */
+    var checkedOnce by mutableStateOf(false)
+        private set
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Device id, created on first use. */
+    fun deviceId(context: Context): String {
+        val p = prefs(context)
+        p.getString("device_id", null)?.let { return it }
+        val random = SecureRandom()
+        val raw = (1..12).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("")
+        val id = raw.chunked(4).joinToString("-")
+        p.edit().putString("device_id", id).apply()
+        return id
+    }
+
+    /** Secret that proves to the server that this app owns the id (stored encrypted). */
+    private fun deviceSecret(context: Context): String {
+        val p = prefs(context)
+        p.getString("device_secret", null)?.let { stored ->
+            runCatching { SecretStore().decrypt(stored) }.getOrNull()?.let { return it }
+        }
+        val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        val secret = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        p.edit().putString("device_secret", SecretStore().encrypt(secret)).apply()
+        return secret
+    }
+
+    /** Address of the activation page with this device filled in (for the QR code). */
+    fun activationUrl(context: Context): String = "$serverUrl/aktivieren?d=" + deviceId(context)
+
+    /** Loads the last verified status from storage; call once at start. */
+    fun load(context: Context) {
+        if (!enabled) { state = State.ACTIVE; return }
+        val p = prefs(context)
+        val payload = p.getString("payload", null)
+        val sig = p.getString("sig", null)
+        lastContact = p.getLong("last_contact", 0L)
+        if (payload == null || sig == null || !verify(payload, sig)) { state = State.UNKNOWN; return }
+        apply(context, payload, fromCache = true)
+    }
+
+    /** Asks the server; keeps the cached status when it cannot be reached. */
+    suspend fun check(context: Context): Boolean = withContext(Dispatchers.IO) {
+        if (!enabled) return@withContext true
+        checking = true
+        try {
+            val body = JSONObject()
+                .put("device_id", deviceId(context))
+                .put("device_secret", deviceSecret(context))
+                .put("model", (Build.MANUFACTURER + " " + Build.MODEL).trim().take(80))
+                .put("app_version", BuildConfig.VERSION_NAME)
+                .toString().toRequestBody(json)
+            val request = Request.Builder().url("$serverUrl/api/v1/device/hello")
+                .header("User-Agent", "AVIO/" + BuildConfig.VERSION_NAME)
+                .post(body).build()
+            http.newCall(request).execute().use { response ->
+                val text = response.body.string()
+                if (response.code == 403 && text.contains("device_mismatch")) {
+                    AppLog.w("License", "Server kennt diese Geräte-ID mit anderem Schlüssel")
+                    return@withContext false
+                }
+                if (!response.isSuccessful) { AppLog.w("License", "HTTP ${response.code}"); return@withContext false }
+                val o = JSONObject(text)
+                val payload = o.getString("payload")
+                val sig = o.getString("sig")
+                if (!verify(payload, sig)) { AppLog.w("License", "Signatur ungültig – Antwort verworfen"); return@withContext false }
+                val now = System.currentTimeMillis()
+                prefs(context).edit().putString("payload", payload).putString("sig", sig).putLong("last_contact", now).apply()
+                lastContact = now
+                apply(context, payload, fromCache = false)
+                AppLog.i("License", "Status: $state" + (until?.let { " bis " + java.util.Date(it) } ?: ""))
+                true
+            }
+        } catch (e: Exception) {
+            AppLog.w("License", "Server nicht erreichbar: ${e.javaClass.simpleName}")
+            // Offline for too long: no longer trust the cached status.
+            if (lastContact > 0 && System.currentTimeMillis() - lastContact > OFFLINE_GRACE_MS &&
+                state in setOf(State.ACTIVE, State.TRIAL)) state = State.UNKNOWN
+            false
+        } finally {
+            checking = false
+            checkedOnce = true
+        }
+    }
+
+    private fun apply(context: Context, payload: String, fromCache: Boolean) {
+        val o = runCatching { JSONObject(payload) }.getOrNull() ?: return
+        if (o.optString("device_id") != deviceId(context)) { state = State.UNKNOWN; return }
+        val serverTime = o.optLong("server_time")
+        // A clock turned back must not bring a licence back to life.
+        val now = maxOf(System.currentTimeMillis(), serverTime)
+        val end = if (o.isNull("until")) null else o.optLong("until")
+        until = end
+        plan = o.optString("plan").takeIf { !o.isNull("plan") && it.isNotBlank() }
+        message = o.optString("message").takeIf { !o.isNull("message") && it.isNotBlank() }
+        state = when (o.optString("state")) {
+            "active" -> if (end == null || end > now) State.ACTIVE else State.EXPIRED
+            "trial" -> if (end != null && end > now) State.TRIAL else State.EXPIRED
+            "blocked" -> State.BLOCKED
+            "expired" -> State.EXPIRED
+            else -> State.UNKNOWN
+        }
+        if (fromCache && lastContact > 0 && System.currentTimeMillis() - lastContact > OFFLINE_GRACE_MS &&
+            state in setOf(State.ACTIVE, State.TRIAL)) state = State.UNKNOWN
+    }
+
+    /** True while the app may be used. */
+    val usable: Boolean get() = !enabled || state == State.ACTIVE || state == State.TRIAL
+
+    /** The lock screen shows once the state is known to be bad, or after a failed first check. */
+    val locked: Boolean get() = enabled && !usable && (checkedOnce || state != State.UNKNOWN)
+
+    private fun verify(payload: String, signature: String): Boolean = runCatching {
+        val key = KeyFactory.getInstance("EC").generatePublic(
+            X509EncodedKeySpec(Base64.decode(BuildConfig.LICENSE_PUBLIC_KEY.trim(), Base64.DEFAULT))
+        )
+        Signature.getInstance("SHA256withECDSA").run {
+            initVerify(key)
+            update(payload.toByteArray(Charsets.UTF_8))
+            verify(Base64.decode(signature, Base64.DEFAULT))
+        }
+    }.getOrDefault(false)
+
+    /** Days left (rounded up), or null for unlimited / unknown. */
+    fun daysLeft(): Long? = until?.let { ((it - System.currentTimeMillis()) / 86_400_000.0).let { d -> kotlin.math.ceil(d).toLong().coerceAtLeast(0) } }
+}

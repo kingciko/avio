@@ -76,7 +76,7 @@ export function createApp(options = {}) {
       return send(res, 200, hello(db, signer, await readJson(req)));
     }
     if (path === '/api/v1/public-key' && m === 'GET') {
-      return send(res, 200, { alg: 'ed25519', key: signer.publicKeyRaw });
+      return send(res, 200, { alg: 'ecdsa-p256-sha256', key: signer.publicKeyRaw });
     }
 
     // ---------- activation page API

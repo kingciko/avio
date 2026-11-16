@@ -73,6 +73,8 @@ jobs:
           SPORTSDB_KEY: ${{ secrets.SPORTSDB_KEY }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           OPENSUBTITLES_API_KEY: ${{ secrets.OPENSUBTITLES_API_KEY }}
+          LICENSE_PUBLIC_KEY: ${{ secrets.LICENSE_PUBLIC_KEY }}
+          LICENSE_URL: ${{ secrets.LICENSE_URL }}
           UPDATE_URL: ${{ secrets.UPDATE_URL }}
           UPDATE_APK_URL: ${{ secrets.UPDATE_APK_URL }}
         run: gradle --no-daemon :app:assembleRelease

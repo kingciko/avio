@@ -32,6 +32,25 @@ Alles liegt in einem Docker-Container, die Daten in einem Ordner.
 5. nginx neu laden. Der Cloudflare-Tunnel bleibt unverändert, er zeigt weiter auf nginx.
 6. `https://avio.cko.pp.ua/admin` öffnen, anmelden, unter **Konto** das Passwort ändern.
 
+## Lizenzprüfung in der App einschalten
+
+Die App prüft Lizenzen erst, wenn der öffentliche Schlüssel des Servers eingebaut ist. Ohne ihn (wie in den
+bisherigen Testversionen) ist die App frei nutzbar.
+
+1. Server einrichten und starten (siehe oben).
+2. Admin-Panel → **Einstellungen** → „Öffentlicher Signaturschlüssel“ kopieren.
+3. Auf GitHub im Repository: Settings → Secrets and variables → Actions → **New repository secret**,
+   Name `LICENSE_PUBLIC_KEY`, Wert = der kopierte Schlüssel.
+4. Optional: Secret `LICENSE_URL`, falls der Server nicht unter `https://avio.cko.pp.ua` läuft.
+5. Neuen Build erstellen. Ab dieser Version gilt: Testphase für neue Geräte, danach Sperrbildschirm mit
+   Geräte-ID und QR-Code, bis ein Lizenzcode aktiviert ist.
+
+**Achtung:** Wird `signing-key.pem` gelöscht oder neu erzeugt, passt der Schlüssel in installierten Apps nicht mehr –
+dann sperren sich alle Apps, bis eine neue Version mit dem neuen Schlüssel installiert ist.
+
+In der App: Einstellungen → System & Info → **Lizenz** zeigt Geräte-ID, Status und den QR-Code zur Aktivierung.
+Ohne Internet läuft die App mit dem zuletzt bestätigten Status bis zu 30 Tage weiter.
+
 ## Sichern
 
 Der Ordner `/mnt/user/appdata/avio-server` enthält:
@@ -50,7 +69,7 @@ Der Ordner `/mnt/user/appdata/avio-server` enthält:
   eigene Anzahl Tage, für 1 bis 20 Geräte pro Code. Die Laufzeit beginnt erst bei der Aktivierung.
   Wird ein zweiter Code auf einem Gerät mit noch laufender Lizenz aktiviert, hängt er sich hinten an.
 - Der Kunde gibt Geräte-ID und Code auf `/aktivieren` ein (oder scannt den QR-Code in der App).
-- Die Antworten an die App sind mit Ed25519 signiert. Die App prüft die Signatur mit dem öffentlichen Schlüssel
+- Die Antworten an die App sind signiert (ECDSA P-256). Die App prüft die Signatur mit dem öffentlichen Schlüssel
   (Admin-Panel → Einstellungen), damit niemand einen eigenen „Lizenzserver“ vortäuschen kann.
 
 ## Sicherheit
@@ -71,6 +90,5 @@ npm test
 
 - **Bezahlung:** Lizenzen werden noch von Hand im Admin-Panel erstellt. Ein Shop (PayPal, Stripe, Digistore …)
   kann später angebunden werden und Codes automatisch erzeugen und per E-Mail verschicken.
-- **App:** Die Anbindung in der App (Geräte-ID, Lizenzseite mit QR-Code, Sperre nach Ablauf) ist der nächste Schritt.
 - **Impressum:** Für eine Website mit Verkauf ist in Deutschland ein Impressum Pflicht (`impressum.html` neben
   `datenschutz.html` ablegen; Vorlage unter `docs/impressum.html`).

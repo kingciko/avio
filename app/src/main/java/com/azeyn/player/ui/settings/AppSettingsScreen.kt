@@ -361,9 +361,14 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             color = Az.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
 
         Section("Lizenz")
+        if (com.azeyn.player.data.License.enabled) {
+            com.azeyn.player.ui.LicenseCard(Modifier.padding(vertical = 6.dp))
+        } else {
+            Text(tr("In dieser Testversion ist die Lizenzprüfung ausgeschaltet."), color = Az.Muted, fontSize = 13.sp)
+        }
         Text(
             tr("Lizenzen (monatlich, jährlich, Lifetime) werden ausschließlich auf der AVIO-Website gekauft und verwaltet. ") +
-                "Es gibt keine In-App-Käufe.",
+                tr("Es gibt keine In-App-Käufe."),
             color = Az.Muted, fontSize = 13.sp
         )
 

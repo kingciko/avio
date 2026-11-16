@@ -1,4 +1,4 @@
-// Passwords (scrypt), random codes and the Ed25519 key that signs device status.
+// Passwords (scrypt), random codes and the ECDSA key that signs device status.
 import {
   randomBytes, scryptSync, timingSafeEqual, createHash, generateKeyPairSync,
   createPrivateKey, createPublicKey, sign
@@ -56,19 +56,23 @@ export function normaliseDeviceId(input) {
   return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
 }
 
-/** Loads the signing key from DATA_DIR, or creates it on first start. */
+/**
+ * Loads the signing key (ECDSA P-256, checkable on every Android version)
+ * from DATA_DIR, or creates it on first start.
+ */
 export function loadSigningKey(dataDir) {
   const file = join(dataDir, 'signing-key.pem');
   if (!existsSync(file)) {
-    const { privateKey } = generateKeyPairSync('ed25519');
+    const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
     writeFileSync(file, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
   }
   const privateKey = createPrivateKey(readFileSync(file));
   const publicKey = createPublicKey(privateKey);
-  // Raw 32-byte public key (base64) – this one is built into the app.
-  const raw = publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64');
+  // Public key as base64 X.509/SPKI – this one is built into the app.
+  const spki = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
   return {
-    publicKeyRaw: raw,
-    sign: (text) => sign(null, Buffer.from(text, 'utf8'), privateKey).toString('base64')
+    publicKeyRaw: spki,
+    // DER-encoded ECDSA signature = what Java's "SHA256withECDSA" expects.
+    sign: (text) => sign('sha256', Buffer.from(text, 'utf8'), privateKey).toString('base64')
   };
 }

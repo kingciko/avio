@@ -37,6 +37,8 @@ android {
         // TMDB key or read token for cast photos and actors' titles (empty = not used).
         buildConfigField("String", "TMDB_KEY", "\"" + (System.getenv("TMDB_API_KEY") ?: "") + "\"")
         buildConfigField("String", "OPENSUBTITLES_KEY", "\"" + (System.getenv("OPENSUBTITLES_API_KEY") ?: "") + "\"")
+        buildConfigField("String", "LICENSE_PUBLIC_KEY", "\"" + (System.getenv("LICENSE_PUBLIC_KEY") ?: "").trim() + "\"")
+        buildConfigField("String", "LICENSE_URL", "\"" + (System.getenv("LICENSE_URL")?.takeIf { it.isNotBlank() } ?: "https://avio.cko.pp.ua") + "\"")
         buildConfigField("String", "SPORTSDB_KEY", "\"" + (System.getenv("SPORTSDB_KEY") ?: "3") + "\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

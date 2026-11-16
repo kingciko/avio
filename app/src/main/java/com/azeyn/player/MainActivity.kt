@@ -126,6 +126,7 @@ class MainActivity : ComponentActivity() {
         com.azeyn.player.ui.ImageSetup.install(applicationContext)
         com.azeyn.player.data.AppLog.init(applicationContext)
         com.azeyn.player.data.AppLog.i("App", "Start · Version " + com.azeyn.player.BuildConfig.VERSION_NAME)
+        com.azeyn.player.data.License.load(this)
         setContent {
             // Intro once per app start (not again after rotation), if enabled.
             var showIntro by androidx.compose.runtime.saveable.rememberSaveable {
@@ -138,9 +139,22 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.ui.platform.LocalDensity provides
                     androidx.compose.ui.unit.Density(base.density * factor, base.fontScale)
             ) {
+                // Licence: check at start and twice a day while the app runs.
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        com.azeyn.player.data.License.check(this@MainActivity)
+                        kotlinx.coroutines.delay(com.azeyn.player.data.License.CHECK_INTERVAL_MS)
+                    }
+                }
                 Box(Modifier.fillMaxSize().background(Color(0xFF101826))) {
-                    if (showIntro) com.azeyn.player.ui.IntroScreen(onFinished = { showIntro = false })
-                    else AzeynApp()
+                    when {
+                        showIntro -> com.azeyn.player.ui.IntroScreen(onFinished = { showIntro = false })
+                        com.azeyn.player.data.License.locked -> com.azeyn.player.ui.LicenseLock(onExit = { finish() })
+                        else -> {
+                            AzeynApp()
+                            com.azeyn.player.ui.LicenseMessageBanner(Modifier.align(Alignment.TopCenter))
+                        }
+                    }
                 }
             }
         }
