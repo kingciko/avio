@@ -366,6 +366,17 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
             color = Az.Muted, fontSize = 13.sp
         )
 
+        Section("Rechtliches")
+        var licensesPanel by remember { mutableStateOf(false) }
+        var privacyPanel by remember { mutableStateOf(false) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ChoiceTile("Datenschutz", "Was AVIO speichert und anfragt") { privacyPanel = true }
+            ChoiceTile("Open-Source-Lizenzen", "Verwendete Komponenten") { licensesPanel = true }
+        }
+        com.azeyn.player.ui.TmdbAttribution(Modifier.padding(top = 10.dp))
+        if (licensesPanel) com.azeyn.player.ui.LicensesPanel(onDismiss = { licensesPanel = false })
+        if (privacyPanel) com.azeyn.player.ui.PrivacyPanel(onDismiss = { privacyPanel = false })
+
             }
         }
 
