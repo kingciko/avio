@@ -1,0 +1,24 @@
+# AVIO server for Unraid with the Compose Manager plugin ("Compose" section on the Docker tab).
+#
+# 1. Copy the folder "avio-server" (from the ZIP) to /mnt/user/appdata/avio-server-src
+# 2. Docker tab → Compose → "ADD NEW STACK", name: avio-server
+# 3. Stack → "EDIT STACK" → "COMPOSE FILE": paste this file, save
+# 4. "COMPOSE UP"; the first admin password is in the stack log
+services:
+  avio:
+    build: /mnt/user/appdata/avio-server-src
+    image: avio-server:local
+    container_name: avio-server
+    restart: unless-stopped
+    environment:
+      PUBLIC_ORIGIN: "https://avio.cko.pp.ua"
+      TRUST_PROXY: "1"
+      ADMIN_USER: "admin"
+      ADMIN_PASSWORD: ""          # empty → random password in the log on first start
+      TZ: "Europe/Berlin"
+    volumes:
+      # Database + signing key. Back this folder up (signing-key.pem above all).
+      - /mnt/user/appdata/avio-server:/data
+    ports:
+      # nginx (its own container) reaches the server via the Unraid IP: 192.168.2.111:8090
+      - "8090:8090"
