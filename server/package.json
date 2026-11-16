@@ -1,0 +1,13 @@
+{
+  "name": "avio-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AVIO activation website, device API and admin panel",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  }
+}

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>AVIO Admin</title>
+<link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+
+<!-- Login -->
+<div id="login" class="login-box" hidden>
+  <form class="card" id="loginForm">
+    <div class="brand mb"><img src="/assets/logo.svg" alt=""><b>AVIO</b></div>
+    <h1 class="h-md mb">Admin-Anmeldung</h1>
+    <div class="field"><label for="lu">Benutzer</label><input id="lu" autocomplete="username" required></div>
+    <div class="field"><label for="lp">Passwort</label><input id="lp" type="password" autocomplete="current-password" required></div>
+    <div id="loginError" class="notice bad" hidden></div>
+    <button class="btn primary full" type="submit">Anmelden</button>
+  </form>
+</div>
+
+<!-- Panel -->
+<div id="panel" class="admin-shell" hidden>
+  <aside class="side">
+    <a class="brand" href="/"><img src="/assets/logo.svg" alt=""><b>AVIO</b></a>
+    <nav id="tabs">
+      <button data-tab="overview" class="on">Übersicht</button>
+      <button data-tab="licenses">Lizenzen</button>
+      <button data-tab="devices">Geräte</button>
+      <button data-tab="settings">Einstellungen</button>
+      <button data-tab="log">Protokoll</button>
+      <button data-tab="account">Konto</button>
+    </nav>
+    <div class="who"><span id="who"></span> · <a href="#" id="logout">Abmelden</a></div>
+  </aside>
+
+  <main class="main">
+    <!-- Overview -->
+    <section data-view="overview">
+      <h2>Übersicht</h2>
+      <div class="grid" id="kpis"></div>
+      <div class="card mt">
+        <h3 class="h-sm mb">Letzte Ereignisse</h3>
+        <div class="table-wrap"><table><tbody id="recent"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- Licences -->
+    <section data-view="licenses" hidden>
+      <h2>Lizenzen</h2>
+      <div class="card mb">
+        <h3 class="h-sm mb">Neue Lizenzen erstellen</h3>
+        <form id="newLicense" class="row">
+          <div class="field"><label for="nlPlan">Laufzeit</label>
+            <select id="nlPlan">
+              <option value="month">1 Monat (30 Tage)</option>
+              <option value="year" selected>1 Jahr (365 Tage)</option>
+              <option value="lifetime">Lifetime</option>
+              <option value="days">Eigene Anzahl Tage</option>
+            </select></div>
+          <div class="field" id="nlDaysField" hidden><label for="nlDays">Tage</label><input id="nlDays" type="number" min="1" max="3650" value="14"></div>
+          <div class="field"><label for="nlCount">Anzahl Codes</label><input id="nlCount" type="number" min="1" max="500" value="1"></div>
+          <div class="field"><label for="nlDevices">Geräte pro Code</label><input id="nlDevices" type="number" min="1" max="20" value="1"></div>
+          <div class="field"><label for="nlCustomer">Kunde (optional)</label><input id="nlCustomer" maxlength="120"></div>
+          <div class="field"><label for="nlNote">Notiz (optional)</label><input id="nlNote" maxlength="500"></div>
+          <div class="field grow-0"><button class="btn primary" type="submit">Erstellen</button></div>
+        </form>
+        <div id="newCodes" hidden>
+          <p class="muted">Neue Codes – zum Kopieren anklicken:</p>
+          <div class="codes mono" id="newCodesList"></div>
+          <button class="btn small mt-sm" id="copyAll">Alle kopieren</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <input id="lq" placeholder="Suchen: Code, Kunde, Notiz, Geräte-ID">
+        <select id="lstate">
+          <option value="">Alle</option><option value="unused">Unbenutzt</option><option value="active">Aktiv</option>
+          <option value="expired">Abgelaufen</option><option value="revoked">Gesperrt</option>
+        </select>
+        <a class="btn small" href="/api/admin/licenses.csv">CSV-Export</a>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Code</th><th>Status</th><th>Laufzeit</th><th>Läuft bis</th><th>Geräte</th><th>Kunde / Notiz</th><th>Erstellt</th><th></th></tr></thead>
+        <tbody id="licenseRows"></tbody>
+      </table></div>
+    </section>
+
+    <!-- Devices -->
+    <section data-view="devices" hidden>
+      <h2>Geräte</h2>
+      <div class="toolbar">
+        <input id="dq" placeholder="Suchen: Geräte-ID, Modell, Code, Kunde, Notiz">
+        <select id="dstate">
+          <option value="">Alle</option><option value="active">Aktiv</option><option value="trial">Testphase</option>
+          <option value="expired">Abgelaufen</option><option value="blocked">Gesperrt</option>
+        </select>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Geräte-ID</th><th>Status</th><th>Bis</th><th>Lizenz</th><th>Modell</th><th>Version</th><th>Zuletzt online</th><th>Notiz</th><th></th></tr></thead>
+        <tbody id="deviceRows"></tbody>
+      </table></div>
+    </section>
+
+    <!-- Settings -->
+    <section data-view="settings" hidden>
+      <h2>Einstellungen</h2>
+      <form id="settingsForm" class="card">
+        <div class="field"><label for="sTrial">Testphase für neue Geräte (Tage, 0 = keine)</label><input id="sTrial" type="number" min="0" max="90"></div>
+        <div class="field"><label for="sShop">Shop-Adresse (Link „Lizenz kaufen“, https://…)</label><input id="sShop" placeholder="https://"></div>
+        <div class="field"><label for="sContact">Kontakt auf der Aktivierungsseite (z. B. E-Mail)</label><input id="sContact" maxlength="200"></div>
+        <div class="field"><label for="sMessage">Nachricht an alle Apps (Banner, leer = keine)</label><textarea id="sMessage" maxlength="500"></textarea></div>
+        <button class="btn primary" type="submit">Speichern</button>
+      </form>
+      <div class="card">
+        <h3 class="h-sm mb">Öffentlicher Signaturschlüssel</h3>
+        <p class="muted">Die App prüft damit, dass Lizenzantworten wirklich von diesem Server kommen. Dieser Schlüssel wird in die App eingebaut.</p>
+        <div class="codes mono" id="publicKey"></div>
+      </div>
+    </section>
+
+    <!-- Log -->
+    <section data-view="log" hidden>
+      <h2>Protokoll</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Zeit</th><th>Ereignis</th><th>Details</th></tr></thead>
+        <tbody id="logRows"></tbody>
+      </table></div>
+    </section>
+
+    <!-- Account -->
+    <section data-view="account" hidden>
+      <h2>Konto</h2>
+      <form id="pwForm" class="card narrow-card">
+        <div class="field"><label for="pwCur">Aktuelles Passwort</label><input id="pwCur" type="password" autocomplete="current-password" required></div>
+        <div class="field"><label for="pwNew">Neues Passwort (mind. 10 Zeichen)</label><input id="pwNew" type="password" autocomplete="new-password" minlength="10" required></div>
+        <div id="pwMsg" class="notice" hidden></div>
+        <button class="btn primary" type="submit">Passwort ändern</button>
+      </form>
+    </section>
+  </main>
+</div>
+
+<!-- Small input dialog (extend, trial, note …) -->
+<dialog id="ask">
+  <form method="dialog" id="askForm">
+    <h3 class="h-sm mb" id="askTitle"></h3>
+    <div class="field"><label for="askInput" id="askLabel"></label><input id="askInput"></div>
+    <div class="row end">
+      <button class="btn" value="cancel" type="submit">Abbrechen</button>
+      <button class="btn primary" value="ok" type="submit">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Action menu for one row -->
+<dialog id="menu">
+  <h3 class="h-sm mb mono" id="menuTitle"></h3>
+  <div class="menu-list" id="menuList"></div>
+  <div class="row end mt"><button class="btn" id="menuClose" type="button">Schließen</button></div>
+</dialog>
+
+<script src="/assets/admin.js"></script>
+</body>
+</html>

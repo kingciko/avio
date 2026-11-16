@@ -1,0 +1,141 @@
+// Device registration, licence status and activation – the part the app and
+// the public activation page talk to.
+import { HttpError } from './http.js';
+import { getSettings, logEvent } from './db.js';
+import { normaliseCode, normaliseDeviceId, sha256 } from './crypto.js';
+
+const DAY = 86_400_000;
+
+export const PLANS = {
+  month: { label: 'Monat', days: 30 },
+  year: { label: 'Jahr', days: 365 },
+  lifetime: { label: 'Lifetime', days: null },
+  days: { label: 'Tage', days: null }          // free number of days (e.g. gifts, tests)
+};
+
+/** Current state of a licence: unused | active | expired | revoked. */
+export function licenseState(lic, now = Date.now()) {
+  if (!lic) return null;
+  if (lic.revoked) return 'revoked';
+  if (!lic.activated_at) return 'unused';
+  if (lic.expires_at != null && lic.expires_at <= now) return 'expired';
+  return 'active';
+}
+
+/** State of a device for the app: active | trial | expired | blocked. */
+export function deviceState(db, device, now = Date.now()) {
+  if (device.blocked) return { state: 'blocked', until: null, plan: null };
+  const lic = device.license_id ? db.prepare('SELECT * FROM licenses WHERE id = ?').get(device.license_id) : null;
+  const ls = licenseState(lic, now);
+  if (ls === 'active') return { state: 'active', until: lic.expires_at ?? null, plan: lic.plan };
+  if (device.trial_until > now) return { state: 'trial', until: device.trial_until, plan: null };
+  return { state: 'expired', until: lic?.expires_at ?? device.trial_until, plan: lic?.plan ?? null };
+}
+
+/** Signed status for the app; the app checks the signature with the built-in public key. */
+export function signedStatus(db, signer, device) {
+  const now = Date.now();
+  const s = deviceState(db, device, now);
+  const settings = getSettings(db);
+  const payload = JSON.stringify({
+    v: 1,
+    device_id: device.device_id,
+    state: s.state,
+    until: s.until,
+    plan: s.plan,
+    server_time: now,
+    message: settings.app_message || null
+  });
+  return { payload, sig: signer.sign(payload) };
+}
+
+/**
+ * Called by the app on start and about once a day. Registers new devices
+ * (and starts the trial), checks the device secret for known ones.
+ */
+export function hello(db, signer, body) {
+  const deviceId = normaliseDeviceId(body.device_id);
+  const secret = String(body.device_secret || '');
+  if (!deviceId || secret.length < 32 || secret.length > 128) throw new HttpError(400, 'bad_device');
+  const model = String(body.model || '').slice(0, 80) || null;
+  const version = String(body.app_version || '').slice(0, 30) || null;
+  const now = Date.now();
+  let device = db.prepare('SELECT * FROM devices WHERE device_id = ?').get(deviceId);
+  if (!device) {
+    const trialDays = Math.max(0, parseInt(getSettings(db).trial_days, 10) || 0);
+    db.prepare(`INSERT INTO devices(device_id, secret_hash, model, app_version, first_seen, last_seen, trial_until)
+                VALUES(?, ?, ?, ?, ?, ?, ?)`)
+      .run(deviceId, sha256(secret), model, version, now, now, now + trialDays * DAY);
+    logEvent(db, 'device_new', `${deviceId} · ${model || '?'} · ${version || '?'}`);
+    device = db.prepare('SELECT * FROM devices WHERE device_id = ?').get(deviceId);
+  } else {
+    // After "reset_secret" in the admin panel the next app to report takes the id over.
+    if (device.secret_hash === '') {
+      db.prepare('UPDATE devices SET secret_hash = ? WHERE id = ?').run(sha256(secret), device.id);
+      logEvent(db, 'device_reclaimed', deviceId);
+    } else if (device.secret_hash !== sha256(secret)) {
+      // Someone else using a known id: refuse without telling anything.
+      throw new HttpError(403, 'device_mismatch');
+    }
+    db.prepare('UPDATE devices SET model = ?, app_version = ?, last_seen = ? WHERE id = ?')
+      .run(model, version, now, device.id);
+    device = db.prepare('SELECT * FROM devices WHERE id = ?').get(device.id);
+  }
+  return signedStatus(db, signer, device);
+}
+
+/** Public status for the activation page (no secrets, no licence code). */
+export function publicStatus(db, rawDeviceId) {
+  const deviceId = normaliseDeviceId(rawDeviceId);
+  if (!deviceId) throw new HttpError(400, 'bad_device');
+  const device = db.prepare('SELECT * FROM devices WHERE device_id = ?').get(deviceId);
+  if (!device) throw new HttpError(404, 'device_unknown');
+  const s = deviceState(db, device);
+  return { device_id: deviceId, state: s.state, until: s.until, plan: s.plan, model: device.model };
+}
+
+/**
+ * Binds a licence code to a device. Unused codes start running now – or, when
+ * the device still has running time from an earlier licence, after that.
+ */
+export function activate(db, body) {
+  const deviceId = normaliseDeviceId(body.device_id);
+  if (!deviceId) throw new HttpError(400, 'bad_device');
+  const code = normaliseCode(body.code);
+  if (!code) throw new HttpError(400, 'bad_code');
+  const now = Date.now();
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const device = db.prepare('SELECT * FROM devices WHERE device_id = ?').get(deviceId);
+    if (!device) throw new HttpError(404, 'device_unknown');
+    if (device.blocked) throw new HttpError(403, 'device_blocked');
+    const lic = db.prepare('SELECT * FROM licenses WHERE code = ?').get(code);
+    if (!lic) throw new HttpError(404, 'invalid_code');
+    const state = licenseState(lic, now);
+    if (state === 'revoked') throw new HttpError(403, 'invalid_code');
+    if (state === 'expired') throw new HttpError(403, 'code_expired');
+
+    if (device.license_id !== lic.id) {
+      const used = db.prepare('SELECT COUNT(*) AS n FROM devices WHERE license_id = ?').get(lic.id).n;
+      if (used >= lic.max_devices) throw new HttpError(409, 'code_in_use');
+    }
+
+    if (state === 'unused') {
+      let start = now;
+      const current = device.license_id && device.license_id !== lic.id
+        ? db.prepare('SELECT * FROM licenses WHERE id = ?').get(device.license_id) : null;
+      if (licenseState(current, now) === 'active' && current.expires_at) start = Math.max(now, current.expires_at);
+      const days = lic.duration_days;
+      db.prepare('UPDATE licenses SET activated_at = ?, expires_at = ? WHERE id = ?')
+        .run(now, days == null ? null : start + days * DAY, lic.id);
+    }
+    db.prepare('UPDATE devices SET license_id = ? WHERE id = ?').run(lic.id, device.id);
+    logEvent(db, 'activate', `${deviceId} ← ${code}`);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+  return publicStatus(db, deviceId);
+}

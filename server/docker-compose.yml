@@ -1,0 +1,21 @@
+# AVIO server on Unraid (or any Docker host).
+# Start:   docker compose up -d --build
+# Logs:    docker compose logs -f avio   (the first admin password is printed there)
+services:
+  avio:
+    build: .
+    container_name: avio-server
+    restart: unless-stopped
+    environment:
+      PUBLIC_ORIGIN: "https://avio.cko.pp.ua"
+      TRUST_PROXY: "1"
+      ADMIN_USER: "admin"
+      # Optional: fixed first password. Leave empty → a random one is printed in the log.
+      ADMIN_PASSWORD: ""
+    volumes:
+      # Database and signing key. BACK THIS FOLDER UP – without signing-key.pem
+      # already installed apps can no longer verify the server.
+      - /mnt/user/appdata/avio-server:/data
+    ports:
+      # Only reachable from the host itself; nginx forwards to it.
+      - "127.0.0.1:8090:8090"

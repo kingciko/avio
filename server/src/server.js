@@ -1,0 +1,166 @@
+// AVIO server: activation page, app API and admin panel in one small process.
+// No third-party packages – only Node.js 22 built-ins.
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { openDb } from './db.js';
+import { loadSigningKey } from './crypto.js';
+import { HttpError, send, readJson, parseCookies, clientIp, isHttps, RateLimiter, sendStatic } from './http.js';
+import { hello, publicStatus, activate } from './licensing.js';
+import * as admin from './admin.js';
+import { getSettings } from './db.js';
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+const PUBLIC = join(ROOT, 'public');
+
+export function createApp(options = {}) {
+  const dataDir = options.dataDir || process.env.DATA_DIR || join(ROOT, 'data');
+  const trustProxy = (options.trustProxy ?? process.env.TRUST_PROXY ?? '1') !== '0';
+  const publicOrigin = options.publicOrigin ?? process.env.PUBLIC_ORIGIN ?? '';   // e.g. https://avio.cko.pp.ua
+  const db = openDb(dataDir);
+  const signer = loadSigningKey(dataDir);
+  const generated = admin.ensureAdmin(db, process.env.ADMIN_USER, process.env.ADMIN_PASSWORD);
+  if (generated) {
+    console.log('==================================================================');
+    console.log(` Erster Admin angelegt: Benutzer "${process.env.ADMIN_USER || 'admin'}", Passwort: ${generated}`);
+    console.log(' Bitte nach dem ersten Login unter "Konto" ändern.');
+    console.log('==================================================================');
+  }
+
+  const limits = {
+    hello: new RateLimiter(60, 60_000),
+    activate: new RateLimiter(12, 10 * 60_000),
+    status: new RateLimiter(60, 60_000),
+    login: new RateLimiter(8, 15 * 60_000),
+    admin: new RateLimiter(600, 60_000)
+  };
+
+  function requireAdmin(req) {
+    const a = admin.sessionAdmin(db, parseCookies(req)[admin.SESSION_COOKIE]);
+    if (!a) throw new HttpError(401, 'login_required');
+    return a;
+  }
+
+  // Admin writes must come from our own pages (CSRF protection on top of SameSite=Strict).
+  function checkOrigin(req) {
+    if (req.method === 'GET') return;
+    const origin = req.headers.origin;
+    const host = req.headers['x-forwarded-host'] || req.headers.host;
+    const ok = !origin || origin === publicOrigin || origin === `https://${host}` || origin === `http://${host}`;
+    if (!ok || req.headers['x-avio'] !== '1') throw new HttpError(403, 'bad_origin');
+  }
+
+  function cookie(req, value, maxAge) {
+    const secure = isHttps(req, trustProxy) || publicOrigin.startsWith('https://') ? '; Secure' : '';
+    return `${admin.SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
+  }
+
+  async function route(req, res) {
+    const url = new URL(req.url, 'http://local');
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+    const ip = clientIp(req, trustProxy);
+    const m = req.method;
+
+    // ---------- pages
+    if (m === 'GET' || m === 'HEAD') {
+      if (path === '/') return sendStatic(res, PUBLIC, 'index.html');
+      if (path === '/aktivieren' || path === '/activate') return sendStatic(res, PUBLIC, 'aktivieren.html');
+      if (path === '/admin') return sendStatic(res, PUBLIC, 'admin.html');
+      if (path.startsWith('/assets/')) return sendStatic(res, PUBLIC, path.slice(1));
+      if (path === '/healthz') return send(res, 200, { ok: true });
+    }
+
+    // ---------- app API
+    if (path === '/api/v1/device/hello' && m === 'POST') {
+      limits.hello.check(ip);
+      return send(res, 200, hello(db, signer, await readJson(req)));
+    }
+    if (path === '/api/v1/public-key' && m === 'GET') {
+      return send(res, 200, { alg: 'ed25519', key: signer.publicKeyRaw });
+    }
+
+    // ---------- activation page API
+    if (path === '/api/v1/info' && m === 'GET') {
+      const s = getSettings(db);
+      return send(res, 200, { shop_url: s.shop_url || null, contact: s.contact || null, trial_days: Number(s.trial_days) });
+    }
+    if (path === '/api/v1/status' && m === 'GET') {
+      limits.status.check(ip);
+      return send(res, 200, publicStatus(db, url.searchParams.get('device')));
+    }
+    if (path === '/api/v1/activate' && m === 'POST') {
+      limits.activate.check(ip);
+      return send(res, 200, activate(db, await readJson(req)));
+    }
+
+    // ---------- admin API
+    if (path.startsWith('/api/admin/')) {
+      limits.admin.check(ip);
+      checkOrigin(req);
+      const sub = path.slice('/api/admin/'.length);
+
+      if (sub === 'login' && m === 'POST') {
+        limits.login.check(ip);
+        const r = admin.login(db, await readJson(req));
+        limits.login.reset(ip);
+        return send(res, 200, { username: r.username }, { 'Set-Cookie': cookie(req, r.token, r.maxAge) });
+      }
+      if (sub === 'logout' && m === 'POST') {
+        admin.logout(db, parseCookies(req)[admin.SESSION_COOKIE]);
+        return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, '', 0) });
+      }
+      const who = requireAdmin(req);
+      if (sub === 'me' && m === 'GET') return send(res, 200, who);
+      if (sub === 'password' && m === 'POST') {
+        admin.changePassword(db, who, await readJson(req));
+        return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, '', 0) });
+      }
+      if (sub === 'stats' && m === 'GET') return send(res, 200, admin.stats(db));
+      if (sub === 'licenses' && m === 'GET') return send(res, 200, admin.listLicenses(db, Object.fromEntries(url.searchParams)));
+      if (sub === 'licenses' && m === 'POST') return send(res, 200, { codes: admin.createLicenses(db, await readJson(req)) });
+      if (sub === 'licenses.csv' && m === 'GET') {
+        return send(res, 200, admin.licensesCsv(db), {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="avio-lizenzen-${new Date().toISOString().slice(0, 10)}.csv"`
+        });
+      }
+      let match = sub.match(/^licenses\/(\d+)$/);
+      if (match && m === 'PATCH') return send(res, 200, admin.updateLicense(db, Number(match[1]), await readJson(req)));
+      if (match && m === 'DELETE') { admin.deleteLicense(db, Number(match[1])); return send(res, 200, { ok: true }); }
+      if (sub === 'devices' && m === 'GET') return send(res, 200, admin.listDevices(db, Object.fromEntries(url.searchParams)));
+      match = sub.match(/^devices\/(\d+)$/);
+      if (match && m === 'PATCH') { admin.updateDevice(db, Number(match[1]), await readJson(req)); return send(res, 200, { ok: true }); }
+      if (match && m === 'DELETE') { admin.deleteDevice(db, Number(match[1])); return send(res, 200, { ok: true }); }
+      if (sub === 'settings' && m === 'GET') return send(res, 200, admin.readSettings(db, signer.publicKeyRaw));
+      if (sub === 'settings' && m === 'PUT') { admin.writeSettings(db, await readJson(req)); return send(res, 200, { ok: true }); }
+      if (sub === 'events' && m === 'GET') return send(res, 200, admin.events(db, Number(url.searchParams.get('limit'))));
+    }
+
+    throw new HttpError(404, 'not_found');
+  }
+
+  const server = createServer(async (req, res) => {
+    try {
+      await route(req, res);
+    } catch (e) {
+      if (e instanceof HttpError) {
+        const headers = e.status === 429 ? { 'Retry-After': e.message } : {};
+        if (!res.headersSent) send(res, e.status, { error: e.code }, headers);
+      } else {
+        console.error(new Date().toISOString(), req.method, req.url, e);
+        if (!res.headersSent) send(res, 500, { error: 'server_error' });
+      }
+    }
+  });
+  return { server, db, signer };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const port = Number(process.env.PORT || 8090);
+  const host = process.env.HOST || '0.0.0.0';
+  const { server } = createApp();
+  server.listen(port, host, () => console.log(`AVIO-Server läuft auf http://${host}:${port}`));
+  const stop = () => server.close(() => process.exit(0));
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
+}

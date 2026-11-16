@@ -1,0 +1,76 @@
+# AVIO-Server – Aktivierung und Admin-Panel
+
+Ein kleiner Server für `avio.cko.pp.ua`:
+
+| Adresse | Was |
+|---|---|
+| `/` | Startseite |
+| `/aktivieren` | Aktivierungsseite (Geräte-ID + Lizenzcode), 7 Sprachen; `?d=GERÄTE-ID` füllt die ID vor (QR-Code der App) |
+| `/admin` | Admin-Panel: Lizenzen erstellen/verlängern/sperren, Geräte verwalten, Testphase, Einstellungen, Protokoll |
+| `/api/v1/…` | Schnittstelle für die App und die Aktivierungsseite |
+
+`latest.json`, die APKs, `datenschutz.html` und `impressum.html` liefert nginx weiterhin direkt aus.
+
+**Technik:** Node.js 22 ohne fremde Pakete (nur eingebaute Module), SQLite-Datenbank, Seiten in HTML/CSS/JavaScript.
+Alles liegt in einem Docker-Container, die Daten in einem Ordner.
+
+## Einrichten auf Unraid
+
+1. Ordner `server/` aus dem Repository auf den Unraid-Server kopieren, z. B. nach `/mnt/user/appdata/avio-server-src`.
+2. In `docker-compose.yml` bei Bedarf `ADMIN_PASSWORD` setzen (sonst wird beim ersten Start ein Passwort erzeugt).
+3. Starten (Unraid-Terminal):
+   ```bash
+   cd /mnt/user/appdata/avio-server-src
+   docker compose up -d --build
+   docker compose logs avio
+   ```
+   Im Log steht beim ersten Start das Admin-Passwort.
+4. nginx anpassen: Inhalt von `nginx/avio.conf` in die bestehende Konfiguration für `avio.cko.pp.ua` übernehmen.
+   `root` muss auf den Ordner zeigen, in dem heute `latest.json` liegt. Läuft nginx selbst als Container
+   (z. B. Nginx Proxy Manager oder SWAG), statt `127.0.0.1:8090` die Unraid-IP mit Port 8090 eintragen und
+   in `docker-compose.yml` die Port-Zeile auf `"8090:8090"` ändern.
+5. nginx neu laden. Der Cloudflare-Tunnel bleibt unverändert, er zeigt weiter auf nginx.
+6. `https://avio.cko.pp.ua/admin` öffnen, anmelden, unter **Konto** das Passwort ändern.
+
+## Sichern
+
+Der Ordner `/mnt/user/appdata/avio-server` enthält:
+
+- `avio.db` – Lizenzen, Geräte, Einstellungen
+- `signing-key.pem` – **geheimer Schlüssel**. Damit unterschreibt der Server die Lizenzantworten. Der passende
+  öffentliche Schlüssel wird in die App eingebaut. Geht diese Datei verloren, erkennen bereits installierte Apps
+  den Server nicht mehr. Unbedingt mitsichern und niemandem geben.
+
+## So funktioniert die Lizenzierung
+
+- Die App erzeugt beim ersten Start eine **Geräte-ID** (z. B. `K7Q2-9XFA-3MDP`) und ein geheimes Gerätepasswort.
+  Sie meldet sich damit beim Server; neue Geräte bekommen automatisch die **Testphase** (Standard 7 Tage, im
+  Admin-Panel einstellbar).
+- Gekaufte **Lizenzcodes** (`AVIO-XXXX-XXXX-XXXX`) erstellst du im Admin-Panel: 1 Monat, 1 Jahr, Lifetime oder
+  eigene Anzahl Tage, für 1 bis 20 Geräte pro Code. Die Laufzeit beginnt erst bei der Aktivierung.
+  Wird ein zweiter Code auf einem Gerät mit noch laufender Lizenz aktiviert, hängt er sich hinten an.
+- Der Kunde gibt Geräte-ID und Code auf `/aktivieren` ein (oder scannt den QR-Code in der App).
+- Die Antworten an die App sind mit Ed25519 signiert. Die App prüft die Signatur mit dem öffentlichen Schlüssel
+  (Admin-Panel → Einstellungen), damit niemand einen eigenen „Lizenzserver“ vortäuschen kann.
+
+## Sicherheit
+
+- Admin-Passwort mit scrypt gespeichert, Sitzungs-Cookie `HttpOnly`, `Secure`, `SameSite=Strict`, 12 Stunden gültig.
+- Schutz vor Durchprobieren: Anmeldung 8 Versuche / 15 Min., Aktivierung 12 / 10 Min. pro IP.
+- Strenge Content-Security-Policy, keine fremden Skripte, keine Cookies für Besucher.
+- Optional: Admin-Panel nur aus dem Heimnetz – siehe Kommentar in `nginx/avio.conf`.
+
+## Tests
+
+```bash
+cd server
+npm test
+```
+
+## Noch offen
+
+- **Bezahlung:** Lizenzen werden noch von Hand im Admin-Panel erstellt. Ein Shop (PayPal, Stripe, Digistore …)
+  kann später angebunden werden und Codes automatisch erzeugen und per E-Mail verschicken.
+- **App:** Die Anbindung in der App (Geräte-ID, Lizenzseite mit QR-Code, Sperre nach Ablauf) ist der nächste Schritt.
+- **Impressum:** Für eine Website mit Verkauf ist in Deutschland ein Impressum Pflicht (`impressum.html` neben
+  `datenschutz.html` ablegen; Vorlage unter `docs/impressum.html`).
