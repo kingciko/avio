@@ -3,11 +3,14 @@
 # 1. Copy the folder "avio-server" (from the ZIP) to /mnt/user/appdata/avio-server-src
 # 2. Docker tab → Compose → "ADD NEW STACK", name: avio-server
 # 3. Stack → "EDIT STACK" → "COMPOSE FILE": paste this file, save
-# 4. "COMPOSE UP"; the first admin password is in the stack log
+# 4. Once in the Unraid terminal:  mkdir -p /mnt/user/appdata/avio-server && chown -R 99:100 /mnt/user/appdata/avio-server
+# 5. "COMPOSE UP"; the first admin password is in the stack log
 services:
   avio:
     build: /mnt/user/appdata/avio-server-src
     image: avio-server:local
+    pull_policy: build           # built locally, never pulled from Docker Hub
+    user: "99:100"               # Unraid default user nobody:users (owns the data folder)
     container_name: avio-server
     restart: unless-stopped
     environment:
