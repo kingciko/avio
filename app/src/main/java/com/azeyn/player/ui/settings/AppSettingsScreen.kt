@@ -325,6 +325,7 @@ fun AppSettingsScreen(onOpenPlaylists: () -> Unit, onDataRefreshed: () -> Unit, 
         ServerLoginSection(com.azeyn.player.data.MediaServerType.JELLYFIN) { message = it }
         ServerLoginSection(com.azeyn.player.data.MediaServerType.EMBY) { message = it }
         PlexSection { message = it }
+        OpenSubtitlesSection { message = it }
 
             }
             SettingsCategory.SYSTEM -> {
@@ -862,6 +863,32 @@ private fun PlexSection(onMessage: (String) -> Unit) {
                 com.azeyn.player.data.MediaServers.disconnect(context, com.azeyn.player.data.MediaServerType.PLEX)
                 onMessage(tr("Plex entfernt."))
             }
+        }
+    }
+}
+
+
+/** Account / API key for subtitles from OpenSubtitles.com (all optional). */
+@Composable
+private fun OpenSubtitlesSection(onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    val client = com.azeyn.player.data.OpenSubtitlesClient
+    var key by remember { mutableStateOf(client.ownKey(context)) }
+    var user by remember { mutableStateOf(client.user(context)) }
+    var pass by remember { mutableStateOf("") }
+    Section("Online-Untertitel (OpenSubtitles)")
+    Text(
+        tr("Im Player unter Untertitel → „Online suchen“. Ohne Konto sind wenige Downloads pro Tag möglich, mit kostenlosem OpenSubtitles.com-Konto mehr. Ein eigener API-Schlüssel ist nur nötig, wenn die App keinen mitbringt."),
+        color = Az.Muted, fontSize = 13.sp
+    )
+    com.azeyn.player.ui.TvTextField(user, { user = it }, "Benutzername", keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
+    com.azeyn.player.ui.TvTextField(pass, { pass = it }, if (client.hasPassword(context)) "Passwort (gespeichert – neu eingeben zum Ändern)" else "Passwort", password = true)
+    com.azeyn.player.ui.TvTextField(key, { key = it }, "Eigener API-Schlüssel (optional)", keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.azeyn.player.ui.TvPill("Speichern") {
+            client.save(context, key, user, pass.takeIf { it.isNotBlank() } ?: if (user.isBlank()) "" else null)
+            pass = ""
+            onMessage(tr(if (client.available(context)) "OpenSubtitles gespeichert." else "Kein API-Schlüssel – Online-Untertitel sind aus."))
         }
     }
 }

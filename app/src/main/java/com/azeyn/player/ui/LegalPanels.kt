@@ -197,7 +197,7 @@ fun PrivacyPanel(onDismiss: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("Datenschutz"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(tr("AVIO hat kein Konto, keine Werbung und kein Tracking. Playlists, Favoriten und Verlauf bleiben auf diesem Gerät, Zugangsdaten werden dort verschlüsselt gespeichert."), color = Az.Muted, fontSize = 14.sp)
-                Text(tr("Für Zusatzfunktionen fragt die App diese Dienste direkt an: TMDB (Filminfos, Poster), YouTube (Trailer), epgshare01 (Zusatz-EPG), Open-Meteo (Wetter), TheIntroDB (Intro überspringen) und Plex (Anmeldung). Dabei sieht der jeweilige Dienst deine IP-Adresse."), color = Az.Muted, fontSize = 14.sp)
+                Text(tr("Für Zusatzfunktionen fragt die App diese Dienste direkt an: TMDB (Filminfos, Poster), YouTube (Trailer), epgshare01 (Zusatz-EPG), Open-Meteo (Wetter), OpenSubtitles (Untertitel), TheIntroDB (Intro überspringen) und Plex (Anmeldung). Dabei sieht der jeweilige Dienst deine IP-Adresse."), color = Az.Muted, fontSize = 14.sp)
                 Text(tr("Vollständige Datenschutzerklärung:"), color = Az.Muted, fontSize = 12.sp)
                 Text(PRIVACY_URL, color = Az.Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))

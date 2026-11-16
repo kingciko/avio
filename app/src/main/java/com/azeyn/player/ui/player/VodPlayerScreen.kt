@@ -112,7 +112,10 @@ data class PlayerEntry(
 
 private class TrackOption(val label: String, val group: Tracks.Group?, val trackIndex: Int, val selected: Boolean)
 
-private enum class Sheet { AUDIO, SUBTITLES, SPEED, EPISODES, INFO }
+private enum class Sheet { AUDIO, SUBTITLES, ONLINE_SUBS, SPEED, EPISODES, INFO }
+
+/** Marker index of the "search online" entry in the subtitle sheet. */
+private const val ONLINE_SEARCH = -2
 
 private enum class Area { NONE, PROGRESS, BUTTONS }
 
@@ -195,6 +198,11 @@ fun VodPlayerScreen(
     var audioOptions by remember { mutableStateOf<List<TrackOption>>(emptyList()) }
     var textOptions by remember { mutableStateOf<List<TrackOption>>(emptyList()) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
+    // Subtitles loaded from OpenSubtitles for the current title.
+    var onlineResults by remember(entry.streamUrl) { mutableStateOf<List<com.azeyn.player.data.OnlineSubtitle>?>(null) }
+    var onlineStatus by remember(entry.streamUrl) { mutableStateOf<String?>(null) }
+    val sideSubtitles = remember(entry.streamUrl) { mutableListOf<MediaItem.SubtitleConfiguration>() }
+    val onlineAvailable = remember { com.azeyn.player.data.OpenSubtitlesClient.available(context) }
     var area by remember { mutableStateOf(Area.NONE) }
     var isFavorite by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
@@ -375,7 +383,8 @@ fun VodPlayerScreen(
                 audioOptions = trackOptions(tracks, C.TRACK_TYPE_AUDIO, "Spur")
                 val text = trackOptions(tracks, C.TRACK_TYPE_TEXT, "Untertitel")
                 val noneSelected = text.none { it.selected }
-                textOptions = listOf(TrackOption("Aus", null, -1, noneSelected)) + text
+                textOptions = listOf(TrackOption("Aus", null, -1, noneSelected)) + text +
+                    (if (onlineAvailable) listOf(TrackOption("🔎 Online suchen (OpenSubtitles)", null, ONLINE_SEARCH, false)) else emptyList())
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -496,6 +505,13 @@ fun VodPlayerScreen(
                 Area.BUTTONS -> playFocus.requestFocus()
                 Area.NONE -> rootFocus.requestFocus()
             }
+        }
+    }
+    // Results replace the "searching" line: keep the focus in the list.
+    LaunchedEffect(onlineResults, onlineStatus) {
+        if (sheet == Sheet.ONLINE_SUBS) {
+            withFrameNanos { }
+            runCatching { sheetFocus.requestFocus() }
         }
     }
     LaunchedEffect(sheet) {
@@ -735,6 +751,7 @@ fun VodPlayerScreen(
             val heading = when (open) {
                 Sheet.AUDIO -> "Tonspur"
                 Sheet.SUBTITLES -> "Untertitel"
+                Sheet.ONLINE_SUBS -> "Online-Untertitel"
                 Sheet.SPEED -> "Geschwindigkeit"
                 Sheet.EPISODES -> "Folgen"
                 Sheet.INFO -> "Informationen"
@@ -742,6 +759,18 @@ fun VodPlayerScreen(
             val options: List<TrackOption> = when (open) {
                 Sheet.AUDIO -> audioOptions
                 Sheet.SUBTITLES -> textOptions
+                Sheet.ONLINE_SUBS -> onlineResults?.map { sub ->
+                    TrackOption(
+                        listOfNotNull(
+                            sub.language.uppercase(Locale.ROOT),
+                            sub.release.take(60),
+                            "⬇ " + sub.downloads,
+                            if (sub.hearingImpaired) "HI" else null,
+                            if (sub.machineTranslated) "KI" else null
+                        ).joinToString(" · "),
+                        null, -1, false
+                    )
+                } ?: listOf(TrackOption(onlineStatus ?: "Suche läuft …", null, -1, false))
                 Sheet.SPEED -> Speeds.map { TrackOption("${formatSpeed(it)}×", null, -1, it == speed) }
                 Sheet.EPISODES -> queue.mapIndexed { i, e ->
                     TrackOption(listOfNotNull(e.meta, e.episodeTitle).joinToString(" · ").ifBlank { e.title }, null, -1, i == index)
@@ -770,11 +799,55 @@ fun VodPlayerScreen(
                                         speed = Speeds[i]
                                         player.setPlaybackSpeed(speed)
                                     }
-                                    Sheet.AUDIO, Sheet.SUBTITLES -> applyTrack(player, open, option)
+                                    Sheet.SUBTITLES -> if (option.trackIndex == ONLINE_SEARCH) {
+                                        onlineResults = null
+                                        onlineStatus = null
+                                        scope.launch {
+                                            com.azeyn.player.data.OpenSubtitlesClient.search(
+                                                context, entry.title, entry.tmdbId, entry.season, entry.episode,
+                                                com.azeyn.player.data.OpenSubtitlesClient.languages()
+                                            ).onSuccess { list ->
+                                                onlineResults = list.takeIf { it.isNotEmpty() }
+                                                if (list.isEmpty()) onlineStatus = "Keine Untertitel gefunden."
+                                            }.onFailure { onlineStatus = "OpenSubtitles nicht erreichbar." }
+                                        }
+                                    } else applyTrack(player, open, option)
+                                    Sheet.ONLINE_SUBS -> onlineResults?.getOrNull(i)?.let { sub ->
+                                        flash("Untertitel wird geladen …")
+                                        scope.launch {
+                                            com.azeyn.player.data.OpenSubtitlesClient.download(context, sub).onSuccess { file ->
+                                                val config = MediaItem.SubtitleConfiguration.Builder(android.net.Uri.fromFile(file))
+                                                    .setMimeType(androidx.media3.common.MimeTypes.APPLICATION_SUBRIP)
+                                                    .setLanguage(sub.language)
+                                                    .setLabel("OpenSubtitles · " + sub.language.uppercase(Locale.ROOT))
+                                                    .setId("os_" + sub.fileId)
+                                                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                                                    .build()
+                                                sideSubtitles.removeAll { it.id == config.id }
+                                                sideSubtitles.add(config)
+                                                val pos = player.currentPosition
+                                                player.setMediaItem(
+                                                    MediaItem.Builder().setUri(currentUrl).setSubtitleConfigurations(sideSubtitles.toList()).build(),
+                                                    pos
+                                                )
+                                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                                    .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                                                    .setPreferredTextLanguage(sub.language)
+                                                    .build()
+                                                player.prepare()
+                                                player.playWhenReady = true
+                                                flash("Untertitel geladen")
+                                            }.onFailure {
+                                                flash(if (it.message == "LIMIT") "Tageslimit von OpenSubtitles erreicht" else "Untertitel konnte nicht geladen werden")
+                                            }
+                                        }
+                                    }
+                                    Sheet.AUDIO -> applyTrack(player, open, option)
                                     Sheet.EPISODES -> playIndex(i)
                                     Sheet.INFO -> Unit
                                 }
-                                sheet = null
+                                sheet = if (open == Sheet.SUBTITLES && option.trackIndex == ONLINE_SEARCH) Sheet.ONLINE_SUBS else null
                             },
                             modifier = if (i == target) Modifier.focusRequester(sheetFocus) else Modifier,
                             selected = option.selected
