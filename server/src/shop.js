@@ -4,7 +4,10 @@
 // Stripe confirms the payment by calling our webhook; only then a licence is
 // created and activated on the device. No third-party packages: the Stripe
 // API is called with fetch and the webhook signature is checked by hand.
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
+
+// Fixed API version, so a dashboard upgrade cannot change the payloads under us.
+const STRIPE_VERSION = '2025-03-31.basil';
 import { HttpError } from './http.js';
 import { getSettings, logEvent } from './db.js';
 import { newLicenseCode } from './crypto.js';
@@ -36,7 +39,13 @@ async function stripe(path, params) {
   const { secretKey } = shopConfig();
   const res = await fetch('https://api.stripe.com/v1/' + path, {
     method: 'POST',
-    headers: { Authorization: 'Bearer ' + secretKey, 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: {
+      Authorization: 'Bearer ' + secretKey,
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'Stripe-Version': STRIPE_VERSION,
+      // A retried request must not create a second checkout.
+      'Idempotency-Key': randomUUID()
+    },
     body: new URLSearchParams(params).toString()
   });
   const body = await res.json().catch(() => ({}));
@@ -128,8 +137,9 @@ function fulfil(db, session) {
       break;
     } catch (e) { if (!String(e.message).includes('UNIQUE')) throw e; }
   }
-  db.prepare("UPDATE orders SET status = 'paid', paid_at = ?, email = ?, license_code = ? WHERE id = ?")
-    .run(Date.now(), email, code, order.id);
+  const paymentIntent = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id || null;
+  db.prepare("UPDATE orders SET status = 'paid', paid_at = ?, email = ?, license_code = ?, payment_intent = ? WHERE id = ?")
+    .run(Date.now(), email, code, paymentIntent, order.id);
   logEvent(db, 'order_paid', `${order.device_id} · ${order.plan} · ${(order.amount / 100).toFixed(2)} ${order.currency.toUpperCase()}`);
   try {
     activate(db, { device_id: order.device_id, code });
@@ -139,13 +149,33 @@ function fulfil(db, session) {
   }
 }
 
+/** Refund or chargeback: the licence bought with this payment is revoked. */
+function revokeForPayment(db, paymentIntent, reason) {
+  if (!paymentIntent) return;
+  const order = db.prepare('SELECT * FROM orders WHERE payment_intent = ?').get(paymentIntent);
+  if (!order || order.status === reason) return;
+  db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(reason, order.id);
+  if (order.license_code) db.prepare('UPDATE licenses SET revoked = 1 WHERE code = ?').run(order.license_code);
+  logEvent(db, 'order_' + reason, `${order.device_id} · ${order.license_code || '–'}`);
+}
+
 /** Stripe webhook: only signed events are processed. */
 export function webhook(db, raw, signature) {
   const { webhookSecret } = shopConfig();
   if (!verifySignature(raw, signature, webhookSecret)) throw new HttpError(400, 'bad_signature');
   let event;
   try { event = JSON.parse(raw.toString('utf8')); } catch { throw new HttpError(400, 'bad_json'); }
-  const session = event?.data?.object;
+  const object = event?.data?.object;
+  if (event.type === 'charge.refunded' && object?.object === 'charge') {
+    // Only a full refund revokes the licence.
+    if (object.refunded) revokeForPayment(db, object.payment_intent, 'refunded');
+    return { ok: true };
+  }
+  if (event.type === 'charge.dispute.created' && object?.object === 'dispute') {
+    revokeForPayment(db, object.payment_intent, 'disputed');
+    return { ok: true };
+  }
+  const session = object;
   if (!session || session.object !== 'checkout.session') return { ignored: true };
   switch (event.type) {
     case 'checkout.session.completed':

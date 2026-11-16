@@ -61,10 +61,12 @@ sofort auf dem Gerät aktiviert – ohne dein Zutun. Bei Banküberweisungen komm
 
 Einrichten:
 1. Konto auf stripe.com anlegen und verifizieren. Unter **Settings → Payment methods** die gewünschten Zahlarten einschalten.
-2. **Developers → API keys**: den *Secret key* (`sk_live_…`, zum Testen `sk_test_…`) in `docker-compose.yml` bei `STRIPE_SECRET_KEY` eintragen.
+2. **Developers → API keys**: am besten einen **eingeschränkten Schlüssel** (*Restricted key*, `rk_…`) anlegen, der nur
+   „Checkout Sessions: Write“ darf, und ihn in `docker-compose.yml` bei `STRIPE_SECRET_KEY` eintragen. Zum Testen den
+   Testmodus-Schlüssel verwenden. Den Schlüssel nie in Chats, E-Mails oder ins Git-Repository kopieren.
 3. **Developers → Webhooks → Add endpoint**: URL `https://avio.cko.pp.ua/api/v1/stripe/webhook`, Ereignisse
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
-   `checkout.session.expired`. Den *Signing secret* (`whsec_…`) bei `STRIPE_WEBHOOK_SECRET` eintragen.
+   `checkout.session.expired`, `charge.refunded`, `charge.dispute.created` (Erstattung/Rückbuchung sperrt die Lizenz). Den *Signing secret* (`whsec_…`) bei `STRIPE_WEBHOOK_SECRET` eintragen.
 4. Stack neu starten. Im Admin-Panel unter **Einstellungen** die Preise eintragen (leer = nicht im Angebot).
 5. Mit `sk_test_…` und der Stripe-Testkarte `4242 4242 4242 4242` einen Testkauf machen; danach auf `sk_live_…` umstellen
    (dafür einen eigenen Live-Webhook anlegen).

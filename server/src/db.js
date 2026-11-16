@@ -80,6 +80,8 @@ export function openDb(dataDir) {
   if (!cols.includes('key_hash')) db.exec('ALTER TABLE devices ADD COLUMN key_hash TEXT');
   if (!cols.includes('enc_key')) db.exec('ALTER TABLE devices ADD COLUMN enc_key TEXT');
   if (!cols.includes('key_fails')) db.exec('ALTER TABLE devices ADD COLUMN key_fails INTEGER NOT NULL DEFAULT 0');
+  const orderCols = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
+  if (!orderCols.includes('payment_intent')) db.exec('ALTER TABLE orders ADD COLUMN payment_intent TEXT');
   if (!cols.includes('key_locked_until')) db.exec('ALTER TABLE devices ADD COLUMN key_locked_until INTEGER NOT NULL DEFAULT 0');
   return db;
 }

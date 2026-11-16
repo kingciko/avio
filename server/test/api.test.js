@@ -243,6 +243,15 @@ test('shop: checkout via (mocked) Stripe, signed webhook activates the licence o
     assert.equal(app.db.prepare("SELECT COUNT(*) AS n FROM licenses WHERE note LIKE 'Shop%'").get().n, 1);
     const orders = (await adminCall('GET', 'orders')).body;
     assert.equal(orders[0].email, 'kunde@example.org');
+
+    // Full refund → licence revoked, device falls back.
+    app.db.prepare("UPDATE orders SET payment_intent = 'pi_test_1' WHERE session_id = 'cs_test_123'").run();
+    const refund = JSON.stringify({ type: 'charge.refunded', data: { object: { object: 'charge', refunded: true, payment_intent: 'pi_test_1' } } });
+    const ts2 = Math.floor(Date.now() / 1000);
+    const sig2 = `t=${ts2},v1=` + createHmac('sha256', 'whsec_test').update(`${ts2}.${refund}`).digest('hex');
+    assert.equal((await realFetch(base + '/api/v1/stripe/webhook', { method: 'POST', headers: { 'Stripe-Signature': sig2 }, body: refund })).status, 200);
+    assert.equal((await adminCall('GET', 'orders')).body[0].status, 'refunded');
+    assert.notEqual((await p('GET', 'me')).body.state, 'active');
   } finally {
     globalThis.fetch = realFetch;
   }

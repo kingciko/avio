@@ -18,7 +18,8 @@ const EVENT = {
   portal_send: 'Kundenportal: an Gerät gesendet', inbox_delivered: 'Vom Gerät abgeholt',
   order_started: 'Bestellung begonnen', order_paid: 'Zahlung eingegangen', order_failed: 'Zahlung fehlgeschlagen',
   order_mismatch: 'Zahlung: Betrag passt nicht', order_unknown: 'Zahlung zu unbekannter Bestellung',
-  order_activation_failed: 'Bezahlt, aber Aktivierung fehlgeschlagen'
+  order_activation_failed: 'Bezahlt, aber Aktivierung fehlgeschlagen',
+  order_refunded: 'Erstattet – Lizenz gesperrt', order_disputed: 'Rückbuchung – Lizenz gesperrt'
 };
 const ERRORS = {
   login_failed: 'Benutzer oder Passwort falsch.', too_many_requests: 'Zu viele Versuche – bitte kurz warten.',
@@ -302,7 +303,7 @@ function deviceRow(d) {
 
 // ---------- orders
 
-const ORDER = { open: 'Offen', paid: 'Bezahlt', failed: 'Fehlgeschlagen', expired: 'Abgelaufen' };
+const ORDER = { open: 'Offen', paid: 'Bezahlt', failed: 'Fehlgeschlagen', expired: 'Abgelaufen', refunded: 'Erstattet', disputed: 'Rückbuchung' };
 loaders.orders = async () => {
   try {
     const [rows, info] = await Promise.all([api('orders?' + new URLSearchParams({ q: $('oq').value })),
