@@ -52,6 +52,18 @@ export async function readJson(req, limit = 32 * 1024) {
   }
 }
 
+/** Raw request body (for webhook signatures, which cover the exact bytes). */
+export async function readRaw(req, limit = 256 * 1024) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw new HttpError(413, 'too_large');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 export function parseCookies(req) {
   const out = {};
   for (const part of (req.headers.cookie || '').split(';')) {

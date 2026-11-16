@@ -58,7 +58,18 @@
         <div class="field grow-0"><button class="btn primary" type="submit" data-t="activate">Aktivieren</button></div>
       </form>
       <div id="actMsg" class="notice" hidden></div>
-      <p class="muted small-print" id="shopLine" hidden><a id="shop" href="#" data-t="buy">Lizenz kaufen</a></p>
+
+    </section>
+
+    <section class="card" id="shopCard" hidden>
+      <h2 class="h-sm mb" data-t="shopTitle">Lizenz kaufen</h2>
+      <div class="plans" id="plans"></div>
+      <p class="muted small-print" id="priceNote"></p>
+      <label class="check"><input type="checkbox" id="waiver">
+        <span data-t="waiver">Ich möchte, dass die Lizenz sofort aktiviert wird, und weiß, dass mein Widerrufsrecht damit erlischt.</span></label>
+      <button class="btn primary" id="buy" type="button" data-t="buyNow">Weiter zur Zahlung</button>
+      <div id="shopMsg" class="notice" hidden></div>
+      <p class="muted small-print" data-t="payHint">Bezahlung über Stripe: Karte, Apple Pay, Google Pay, PayPal, Revolut Pay, Klarna u. a. Die Lizenz wird nach Zahlungseingang automatisch auf diesem Gerät aktiviert.</p>
     </section>
 
     <section class="card" id="sendCard">

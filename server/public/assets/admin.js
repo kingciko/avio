@@ -15,13 +15,17 @@ const EVENT = {
   device_reset_secret: 'Gerät freigegeben (Neuinstallation)', device_reclaimed: 'Gerät neu verknüpft',
   device_deleted: 'Gerät gelöscht', settings_changed: 'Einstellungen geändert',
   portal_login: 'Kundenportal: Anmeldung', portal_locked: 'Kundenportal: gesperrt (zu viele Fehlversuche)',
-  portal_send: 'Kundenportal: an Gerät gesendet', inbox_delivered: 'Vom Gerät abgeholt'
+  portal_send: 'Kundenportal: an Gerät gesendet', inbox_delivered: 'Vom Gerät abgeholt',
+  order_started: 'Bestellung begonnen', order_paid: 'Zahlung eingegangen', order_failed: 'Zahlung fehlgeschlagen',
+  order_mismatch: 'Zahlung: Betrag passt nicht', order_unknown: 'Zahlung zu unbekannter Bestellung',
+  order_activation_failed: 'Bezahlt, aber Aktivierung fehlgeschlagen'
 };
 const ERRORS = {
   login_failed: 'Benutzer oder Passwort falsch.', too_many_requests: 'Zu viele Versuche – bitte kurz warten.',
   wrong_password: 'Das aktuelle Passwort stimmt nicht.', password_too_short: 'Das neue Passwort ist zu kurz.',
   bad_days: 'Ungültige Anzahl Tage.', bad_url: 'Die Shop-Adresse muss mit https:// beginnen.',
-  lifetime: 'Lifetime-Lizenzen laufen ohnehin unbegrenzt.', bad_plan: 'Ungültige Laufzeit.'
+  lifetime: 'Lifetime-Lizenzen laufen ohnehin unbegrenzt.', bad_plan: 'Ungültige Laufzeit.',
+  bad_price: 'Ungültiger Preis (z. B. 14.99).', bad_currency: 'Währung als 3 Buchstaben, z. B. eur.'
 };
 
 // ---------- helpers
@@ -296,6 +300,29 @@ function deviceRow(d) {
   );
 }
 
+// ---------- orders
+
+const ORDER = { open: 'Offen', paid: 'Bezahlt', failed: 'Fehlgeschlagen', expired: 'Abgelaufen' };
+loaders.orders = async () => {
+  try {
+    const [rows, info] = await Promise.all([api('orders?' + new URLSearchParams({ q: $('oq').value })),
+      fetch('/api/v1/info').then((r) => r.json())]);
+    const st = $('shopState');
+    st.hidden = info.shop && info.shop.enabled;
+    st.textContent = 'Der Shop ist aus. Er geht an, sobald STRIPE_SECRET_KEY und STRIPE_WEBHOOK_SECRET im Container gesetzt sind und unter Einstellungen mindestens ein Preis eingetragen ist.';
+    $('orderRows').replaceChildren(...(rows.length ? rows.map((o) => el('tr', {},
+      el('td', {}, fmtTime(o.created_at)),
+      el('td', {}, el('span', { class: 'badge ' + (o.status === 'paid' ? 'active' : o.status === 'open' ? 'trial' : 'expired') }, ORDER[o.status] || o.status)),
+      el('td', {}, PLAN[o.plan] || o.plan),
+      el('td', {}, (o.amount / 100).toFixed(2) + ' ' + o.currency.toUpperCase()),
+      el('td', { class: 'mono' }, o.device_id),
+      el('td', {}, o.email || '–'),
+      el('td', { class: 'mono' }, o.license_code || '–')
+    )) : [el('tr', {}, el('td', { colspan: 7, class: 'muted' }, 'Noch keine Bestellungen.'))]));
+  } catch (e) { fail(e); }
+};
+$('oq').addEventListener('input', debounce(() => loaders.orders()));
+
 // ---------- settings
 
 loaders.settings = async () => {
@@ -305,6 +332,8 @@ loaders.settings = async () => {
     $('sShop').value = s.shop_url;
     $('sContact').value = s.contact;
     $('sMessage').value = s.app_message;
+    $('pMonth').value = s.price_month; $('pYear').value = s.price_year; $('pLife').value = s.price_lifetime;
+    $('pCur').value = s.currency; $('pNote').value = s.price_note;
     $('publicKey').textContent = s.public_key;
   } catch (e) { fail(e); }
 };
@@ -312,7 +341,9 @@ $('settingsForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
     await api('settings', { method: 'PUT', body: {
-      trial_days: $('sTrial').value, shop_url: $('sShop').value, contact: $('sContact').value, app_message: $('sMessage').value
+      trial_days: $('sTrial').value, shop_url: $('sShop').value, contact: $('sContact').value, app_message: $('sMessage').value,
+      price_month: $('pMonth').value, price_year: $('pYear').value, price_lifetime: $('pLife').value,
+      currency: $('pCur').value, price_note: $('pNote').value
     } });
     toast('Gespeichert');
   } catch (err) { fail(err); }

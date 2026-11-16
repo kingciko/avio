@@ -3,6 +3,11 @@
 // encrypted envelope and deletes it once the app picked it up.
 const T = {
   de: {
+    shopTitle: 'Lizenz kaufen', buyNow: 'Weiter zur Zahlung', p_month: '1 Monat', p_year: '1 Jahr', p_lifetime: 'Lifetime',
+    waiver: 'Ich möchte, dass die Lizenz sofort aktiviert wird, und weiß, dass mein Widerrufsrecht damit erlischt.',
+    payHint: 'Bezahlung über Stripe: Karte, Apple Pay, Google Pay, PayPal, Revolut Pay, Klarna u. a. Die Lizenz wird nach Zahlungseingang automatisch auf diesem Gerät aktiviert.',
+    paying: 'Zahlung wird bestätigt …', paid: 'Zahlung eingegangen – die Lizenz ist auf diesem Gerät aktiv. Lizenzcode:', pendingPay: 'Die Zahlung ist noch in Bearbeitung (z. B. Banküberweisung). Die Lizenz wird aktiviert, sobald das Geld eingegangen ist.',
+    canceled: 'Zahlung abgebrochen.', e_waiver_required: 'Bitte das Häkchen setzen.', e_payment_unavailable: 'Die Zahlung ist gerade nicht möglich. Bitte später erneut versuchen.', e_shop_closed: 'Der Shop ist gerade geschlossen.', e_failed: 'Die Zahlung ist fehlgeschlagen.',
     title: 'Kundenportal', logout: 'Abmelden', login: 'Anmelden', deviceId: 'Geräte-ID', deviceKey: 'Device Key',
     loginIntro: 'Geräte-ID und Device Key findest du in der App unter Einstellungen → System & Info → Lizenz.',
     device: 'Gerät', tooOld: 'Bitte aktualisiere AVIO auf dem Gerät und starte es einmal – dann kannst du hier Playlists senden.',
@@ -25,6 +30,11 @@ const T = {
     e_device_blocked: 'Dieses Gerät ist gesperrt.', e_other: 'Das hat nicht geklappt. Bitte später erneut versuchen.'
   },
   en: {
+    shopTitle: 'Buy a licence', buyNow: 'Continue to payment', p_month: '1 month', p_year: '1 year', p_lifetime: 'Lifetime',
+    waiver: 'I want the licence to be activated immediately and understand that I thereby lose my right of withdrawal.',
+    payHint: 'Payment via Stripe: card, Apple Pay, Google Pay, PayPal, Revolut Pay, Klarna and more. The licence is activated on this device automatically once the payment arrives.',
+    paying: 'Confirming payment …', paid: 'Payment received – the licence is active on this device. Licence code:', pendingPay: 'The payment is still being processed (e.g. bank transfer). The licence is activated as soon as the money arrives.',
+    canceled: 'Payment cancelled.', e_waiver_required: 'Please tick the box.', e_payment_unavailable: 'Payment is not possible right now. Please try again later.', e_shop_closed: 'The shop is closed right now.', e_failed: 'The payment failed.',
     title: 'Customer portal', logout: 'Sign out', login: 'Sign in', deviceId: 'Device ID', deviceKey: 'Device key',
     loginIntro: 'You find the device ID and device key in the app under Settings → System & info → Licence.',
     device: 'Device', tooOld: 'Please update AVIO on the device and start it once – then you can send playlists here.',
@@ -47,6 +57,11 @@ const T = {
     e_device_blocked: 'This device is blocked.', e_other: 'That did not work. Please try again later.'
   },
   tr: {
+    shopTitle: 'Lisans satın al', buyNow: 'Ödemeye geç', p_month: '1 ay', p_year: '1 yıl', p_lifetime: 'Ömür boyu',
+    waiver: 'Lisansın hemen etkinleştirilmesini istiyorum ve bununla cayma hakkımın sona erdiğini biliyorum.',
+    payHint: 'Ödeme Stripe üzerinden: kart, Apple Pay, Google Pay, PayPal, Revolut Pay, Klarna vb. Ödeme ulaşınca lisans bu cihazda otomatik etkinleşir.',
+    paying: 'Ödeme onaylanıyor …', paid: 'Ödeme alındı – lisans bu cihazda etkin. Lisans kodu:', pendingPay: 'Ödeme hâlâ işleniyor (örn. banka havalesi). Para ulaşınca lisans etkinleşir.',
+    canceled: 'Ödeme iptal edildi.', e_waiver_required: 'Lütfen kutucuğu işaretle.', e_payment_unavailable: 'Şu anda ödeme yapılamıyor. Lütfen daha sonra tekrar dene.', e_shop_closed: 'Mağaza şu anda kapalı.', e_failed: 'Ödeme başarısız oldu.',
     title: 'Müşteri portalı', logout: 'Çıkış', login: 'Giriş', deviceId: 'Cihaz kimliği', deviceKey: 'Cihaz anahtarı',
     loginIntro: 'Cihaz kimliğini ve cihaz anahtarını uygulamada Ayarlar → Sistem ve bilgi → Lisans altında bulursun.',
     device: 'Cihaz', tooOld: 'Lütfen cihazdaki AVIO’yu güncelle ve bir kez başlat – sonra buradan liste gönderebilirsin.',
@@ -69,6 +84,11 @@ const T = {
     e_device_blocked: 'Bu cihaz engellendi.', e_other: 'Olmadı. Lütfen daha sonra tekrar dene.'
   },
   ar: {
+    shopTitle: 'شراء ترخيص', buyNow: 'متابعة الدفع', p_month: 'شهر واحد', p_year: 'سنة واحدة', p_lifetime: 'مدى الحياة',
+    waiver: 'أريد تفعيل الترخيص فورًا وأعلم أن حقي في الانسحاب ينتهي بذلك.',
+    payHint: 'الدفع عبر Stripe: بطاقة، Apple Pay، Google Pay، PayPal، Revolut Pay، Klarna وغيرها. يُفعّل الترخيص تلقائيًا على هذا الجهاز بعد وصول الدفع.',
+    paying: 'جارٍ تأكيد الدفع …', paid: 'تم استلام الدفع – الترخيص مفعّل على هذا الجهاز. رمز الترخيص:', pendingPay: 'الدفع قيد المعالجة (مثل التحويل البنكي). سيُفعّل الترخيص فور وصول المبلغ.',
+    canceled: 'تم إلغاء الدفع.', e_waiver_required: 'يرجى تحديد المربع.', e_payment_unavailable: 'الدفع غير ممكن حاليًا. يرجى المحاولة لاحقًا.', e_shop_closed: 'المتجر مغلق حاليًا.', e_failed: 'فشل الدفع.',
     title: 'بوابة العملاء', logout: 'تسجيل الخروج', login: 'تسجيل الدخول', deviceId: 'معرّف الجهاز', deviceKey: 'مفتاح الجهاز',
     loginIntro: 'تجد معرّف الجهاز ومفتاح الجهاز في التطبيق ضمن الإعدادات ← النظام والمعلومات ← الترخيص.',
     device: 'الجهاز', tooOld: 'يرجى تحديث AVIO على الجهاز وتشغيله مرة – بعدها يمكنك إرسال القوائم من هنا.',
@@ -91,6 +111,11 @@ const T = {
     e_device_blocked: 'هذا الجهاز محظور.', e_other: 'لم ينجح ذلك. يرجى المحاولة لاحقًا.'
   },
   fr: {
+    shopTitle: 'Acheter une licence', buyNow: 'Continuer vers le paiement', p_month: '1 mois', p_year: '1 an', p_lifetime: 'À vie',
+    waiver: 'Je souhaite que la licence soit activée immédiatement et je sais que je perds ainsi mon droit de rétractation.',
+    payHint: 'Paiement via Stripe : carte, Apple Pay, Google Pay, PayPal, Revolut Pay, Klarna, etc. La licence est activée automatiquement sur cet appareil dès réception du paiement.',
+    paying: 'Confirmation du paiement …', paid: 'Paiement reçu – la licence est active sur cet appareil. Code de licence :', pendingPay: 'Le paiement est en cours de traitement (p. ex. virement). La licence sera activée dès réception.',
+    canceled: 'Paiement annulé.', e_waiver_required: 'Veuillez cocher la case.', e_payment_unavailable: 'Le paiement n’est pas possible pour le moment. Réessayez plus tard.', e_shop_closed: 'La boutique est fermée pour le moment.', e_failed: 'Le paiement a échoué.',
     title: 'Espace client', logout: 'Déconnexion', login: 'Connexion', deviceId: 'ID de l’appareil', deviceKey: 'Clé de l’appareil',
     loginIntro: 'L’ID et la clé de l’appareil se trouvent dans l’app sous Paramètres → Système et infos → Licence.',
     device: 'Appareil', tooOld: 'Mettez AVIO à jour sur l’appareil et lancez-le une fois – vous pourrez ensuite envoyer des playlists ici.',
@@ -113,6 +138,11 @@ const T = {
     e_device_blocked: 'Cet appareil est bloqué.', e_other: 'Cela n’a pas fonctionné. Réessayez plus tard.'
   },
   es: {
+    shopTitle: 'Comprar licencia', buyNow: 'Continuar al pago', p_month: '1 mes', p_year: '1 año', p_lifetime: 'De por vida',
+    waiver: 'Quiero que la licencia se active de inmediato y sé que con ello pierdo mi derecho de desistimiento.',
+    payHint: 'Pago con Stripe: tarjeta, Apple Pay, Google Pay, PayPal, Revolut Pay, Klarna y más. La licencia se activa automáticamente en este dispositivo al recibir el pago.',
+    paying: 'Confirmando el pago …', paid: 'Pago recibido: la licencia está activa en este dispositivo. Código de licencia:', pendingPay: 'El pago aún se está procesando (p. ej. transferencia). La licencia se activará en cuanto llegue el dinero.',
+    canceled: 'Pago cancelado.', e_waiver_required: 'Marca la casilla.', e_payment_unavailable: 'Ahora mismo no se puede pagar. Inténtalo más tarde.', e_shop_closed: 'La tienda está cerrada ahora mismo.', e_failed: 'El pago ha fallado.',
     title: 'Portal de clientes', logout: 'Cerrar sesión', login: 'Iniciar sesión', deviceId: 'ID del dispositivo', deviceKey: 'Clave del dispositivo',
     loginIntro: 'El ID y la clave del dispositivo están en la app en Ajustes → Sistema e info → Licencia.',
     device: 'Dispositivo', tooOld: 'Actualiza AVIO en el dispositivo e inícialo una vez; luego podrás enviar listas desde aquí.',
@@ -135,6 +165,11 @@ const T = {
     e_device_blocked: 'Este dispositivo está bloqueado.', e_other: 'No ha funcionado. Inténtalo más tarde.'
   },
   it: {
+    shopTitle: 'Acquista licenza', buyNow: 'Vai al pagamento', p_month: '1 mese', p_year: '1 anno', p_lifetime: 'A vita',
+    waiver: 'Desidero che la licenza venga attivata subito e so che in questo modo perdo il diritto di recesso.',
+    payHint: 'Pagamento con Stripe: carta, Apple Pay, Google Pay, PayPal, Revolut Pay, Klarna e altri. La licenza si attiva automaticamente su questo dispositivo al ricevimento del pagamento.',
+    paying: 'Conferma del pagamento …', paid: 'Pagamento ricevuto: la licenza è attiva su questo dispositivo. Codice di licenza:', pendingPay: 'Il pagamento è ancora in elaborazione (es. bonifico). La licenza verrà attivata appena arriva il denaro.',
+    canceled: 'Pagamento annullato.', e_waiver_required: 'Spunta la casella.', e_payment_unavailable: 'Al momento non è possibile pagare. Riprova più tardi.', e_shop_closed: 'Il negozio è chiuso al momento.', e_failed: 'Il pagamento non è riuscito.',
     title: 'Area clienti', logout: 'Esci', login: 'Accedi', deviceId: 'ID dispositivo', deviceKey: 'Chiave dispositivo',
     loginIntro: 'ID e chiave del dispositivo si trovano nell’app in Impostazioni → Sistema e info → Licenza.',
     device: 'Dispositivo', tooOld: 'Aggiorna AVIO sul dispositivo e avvialo una volta, poi potrai inviare playlist da qui.',
@@ -179,7 +214,7 @@ function applyLanguage() {
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
   document.title = 'AVIO · ' + t('title');
   $('lang').value = lang;
-  if (me) render();
+  if (me) { render(); renderShop(); }
 }
 
 function fmt12(v) {
@@ -278,7 +313,79 @@ function render() {
 }
 
 async function load() {
-  try { me = await api('me'); render(); } catch (e) { if (e.message !== 'login_required') showLogin(); }
+  try { me = await api('me'); render(); } catch (e) { if (e.message !== 'login_required') showLogin(); return; }
+  loadShop();
+  if (paidSession) watchPayment(paidSession);
+  else if (canceled) notice($('shopMsg'), false, t('canceled'));
+  if (paidSession || canceled) history.replaceState(null, '', location.pathname);
+}
+
+// ---------- shop
+
+let shop = null;
+let chosenPlan = null;
+
+function money(amount, currency) {
+  return new Intl.NumberFormat(lang, { style: 'currency', currency: currency.toUpperCase() }).format(amount / 100);
+}
+
+function renderShop() {
+  if (!shop || !shop.enabled) { $('shopCard').hidden = true; return; }
+  $('shopCard').hidden = false;
+  if (!shop.plans.some((p) => p.plan === chosenPlan)) chosenPlan = (shop.plans.find((p) => p.plan === 'year') || shop.plans[0]).plan;
+  $('plans').replaceChildren(...shop.plans.map((p) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'plan' + (p.plan === chosenPlan ? ' on' : '');
+    const name = document.createElement('b');
+    name.textContent = t('p_' + p.plan);
+    const price = document.createElement('div');
+    price.className = 'price';
+    price.textContent = money(p.amount, shop.currency);
+    b.append(name, price);
+    b.addEventListener('click', () => { chosenPlan = p.plan; renderShop(); });
+    return b;
+  }));
+  $('priceNote').textContent = shop.note || '';
+}
+
+async function loadShop() {
+  try { shop = await api('shop'); } catch { shop = null; }
+  renderShop();
+}
+
+$('buy').addEventListener('click', async () => {
+  const msg = $('shopMsg');
+  if (!$('waiver').checked) return notice(msg, false, t('e_waiver_required'));
+  $('buy').disabled = true;
+  try {
+    const r = await api('checkout', { method: 'POST', body: { plan: chosenPlan, waiver: true } });
+    location.href = r.url;
+  } catch (err) {
+    notice(msg, false, errText(err.message));
+    $('buy').disabled = false;
+  }
+});
+
+async function watchPayment(session) {
+  const msg = $('shopMsg');
+  $('shopCard').hidden = false;
+  msg.className = 'notice info';
+  msg.textContent = t('paying');
+  msg.hidden = false;
+  for (let i = 0; i < 40; i++) {
+    let o;
+    try { o = await api('order?session=' + encodeURIComponent(session)); } catch { o = null; }
+    if (o && o.status === 'paid') {
+      me = await api('me'); render(); renderShop();
+      notice(msg, true, `${t('paid')} ${o.license_code}`);
+      return;
+    }
+    if (o && (o.status === 'failed' || o.status === 'expired')) return notice(msg, false, t('e_failed'));
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  msg.className = 'notice info';
+  msg.textContent = t('pendingPay');
 }
 
 // ---------- events
@@ -374,8 +481,7 @@ lang = pickLanguage();
 applyLanguage();
 const params = new URLSearchParams(location.search);
 if (params.get('d')) $('lid').value = fmt12(params.get('d'));
-fetch('/api/v1/info').then((r) => r.json()).then((info) => {
-  if (info.shop_url) { $('shop').href = info.shop_url; $('shopLine').hidden = false; }
-}).catch(() => {});
+const paidSession = params.get('paid');
+const canceled = params.get('canceled');
 if (params.get('d') && params.get('k')) doLogin(params.get('d'), params.get('k'));
 else load();

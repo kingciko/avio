@@ -183,3 +183,67 @@ test('customer portal: device key login, encrypted inbox, pickup deletes', async
   for (let i = 0; i < 11; i++) last = await portalCall('POST', 'login', { device_id: 'PQRS-TUVW-XYZ2', device_key: 'AAAA-AAAA-AAAA' });
   assert.equal(last.status, 429);
 });
+
+test('shop: checkout via (mocked) Stripe, signed webhook activates the licence once', async () => {
+  const { createHmac } = await import('node:crypto');
+  process.env.STRIPE_SECRET_KEY = 'sk_test_dummy';
+  process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test';
+  const realFetch = globalThis.fetch;
+  let stripeParams = null;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith('https://api.stripe.com/')) {
+      stripeParams = new URLSearchParams(init.body);
+      return new Response(JSON.stringify({ id: 'cs_test_123', url: 'https://checkout.stripe.com/c/pay/cs_test_123' }), { status: 200 });
+    }
+    return realFetch(url, init);
+  };
+  try {
+    // Admin sets prices.
+    const set = await adminCall('PUT', 'settings', { price_year: '14,99', currency: 'EUR' });
+    assert.equal(set.status, 200);
+    // Customer in the portal (device from the portal test, which hit the login limits on purpose).
+    app.limits.portalLogin.hits.clear();
+    const login = await call('POST', '/api/portal/login', { device_id: 'PQRS-TUVW-XYZ2', device_key: 'KKKK-2222-MMMM' }, { 'X-Avio': '1' });
+    // The portal test locked this device on purpose; unlock for this test.
+    if (login.status !== 200) {
+      app.db.prepare("UPDATE devices SET key_locked_until = 0, key_fails = 0 WHERE device_id = 'PQRS-TUVW-XYZ2'").run();
+    }
+    const login2 = login.status === 200 ? login
+      : await call('POST', '/api/portal/login', { device_id: 'PQRS-TUVW-XYZ2', device_key: 'KKKK-2222-MMMM' }, { 'X-Avio': '1' });
+    const c = login2.headers.get('set-cookie').split(';')[0];
+    assert.match(login2.headers.get('set-cookie'), /SameSite=Lax/);
+    const p = (method, path, body) => call(method, '/api/portal/' + path, body, { 'X-Avio': '1', Cookie: c });
+
+    const offers = (await p('GET', 'shop')).body;
+    assert.equal(offers.enabled, true);
+    assert.deepEqual(offers.plans.map((x) => [x.plan, x.amount]), [['year', 1499]]);
+    assert.equal((await p('POST', 'checkout', { plan: 'year' })).body.error, 'waiver_required');
+    const co = await p('POST', 'checkout', { plan: 'year', waiver: true });
+    assert.equal(co.body.url, 'https://checkout.stripe.com/c/pay/cs_test_123');
+    assert.equal(stripeParams.get('line_items[0][price_data][unit_amount]'), '1499');
+    assert.equal(stripeParams.get('client_reference_id'), 'PQRS-TUVW-XYZ2');
+    assert.equal((await p('GET', 'order?session=cs_test_123')).body.status, 'open');
+
+    const event = JSON.stringify({ type: 'checkout.session.completed', data: { object: {
+      object: 'checkout.session', id: 'cs_test_123', payment_status: 'paid', amount_total: 1499, currency: 'eur',
+      customer_details: { email: 'kunde@example.org' } } } });
+    const ts = Math.floor(Date.now() / 1000);
+    const sign = (secret) => `t=${ts},v1=` + createHmac('sha256', secret).update(`${ts}.${event}`).digest('hex');
+    const hook = (sig) => realFetch(base + '/api/v1/stripe/webhook', { method: 'POST', headers: { 'Stripe-Signature': sig }, body: event });
+    assert.equal((await hook(sign('wrong'))).status, 400);
+    assert.equal((await hook(sign('whsec_test'))).status, 200);
+    assert.equal((await hook(sign('whsec_test'))).status, 200);   // duplicate delivery
+
+    const order = (await p('GET', 'order?session=cs_test_123')).body;
+    assert.equal(order.status, 'paid');
+    assert.match(order.license_code, /^AVIO-/);
+    const me = (await p('GET', 'me')).body;
+    assert.equal(me.state, 'active');
+    assert.equal(Math.round((me.until - Date.now()) / 86400000), 365);
+    assert.equal(app.db.prepare("SELECT COUNT(*) AS n FROM licenses WHERE note LIKE 'Shop%'").get().n, 1);
+    const orders = (await adminCall('GET', 'orders')).body;
+    assert.equal(orders[0].email, 'kunde@example.org');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

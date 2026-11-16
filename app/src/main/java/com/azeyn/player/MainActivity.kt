@@ -151,6 +151,10 @@ class MainActivity : ComponentActivity() {
                     kotlinx.coroutines.delay(5_000)
                     while (true) {
                         com.azeyn.player.data.PortalInbox.sync(this@MainActivity)
+                        // During the trial a purchase in the portal should show up quickly.
+                        if (com.azeyn.player.data.License.enabled &&
+                            com.azeyn.player.data.License.state != com.azeyn.player.data.License.State.ACTIVE
+                        ) com.azeyn.player.data.License.check(this@MainActivity)
                         kotlinx.coroutines.delay(3 * 60_000L)
                     }
                 }

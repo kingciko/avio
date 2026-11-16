@@ -18,6 +18,10 @@ services:
       TRUST_PROXY: "1"
       ADMIN_USER: "admin"
       ADMIN_PASSWORD: ""          # empty → random password in the log on first start
+      # Shop (Stripe). Empty = shop off. Keys from dashboard.stripe.com → Developers.
+      STRIPE_SECRET_KEY: ""
+      STRIPE_WEBHOOK_SECRET: ""
+      STRIPE_AUTOMATIC_TAX: "0"
       TZ: "Europe/Berlin"
     volumes:
       # Database + signing key. Back this folder up (signing-key.pem above all).

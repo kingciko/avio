@@ -59,6 +59,21 @@ export function openDb(dataDir) {
       kind TEXT NOT NULL, label TEXT NOT NULL, blob TEXT NOT NULL, created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS inbox_device ON inbox(device_id);
+    -- Shop orders (Stripe Checkout). A paid order creates and activates a licence.
+    CREATE TABLE IF NOT EXISTS orders (
+      id INTEGER PRIMARY KEY,
+      session_id TEXT NOT NULL UNIQUE,
+      device_id TEXT NOT NULL,
+      plan TEXT NOT NULL,
+      amount INTEGER NOT NULL,          -- smallest unit (cents)
+      currency TEXT NOT NULL,
+      status TEXT NOT NULL,             -- open | paid | failed | expired
+      email TEXT,
+      license_code TEXT,
+      created_at INTEGER NOT NULL,
+      paid_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS orders_device ON orders(device_id);
   `);
   // Columns added after the first release.
   const cols = db.prepare('PRAGMA table_info(devices)').all().map((c) => c.name);
@@ -73,7 +88,13 @@ export const DEFAULT_SETTINGS = {
   trial_days: '7',
   app_message: '',          // banner shown in the app ("" = none)
   shop_url: '',             // where to buy a licence; linked on the activation page
-  contact: ''               // contact shown on the activation page
+  contact: '',              // contact shown on the activation page
+  // Shop: prices in the shop currency ("4.99"); empty = plan not offered.
+  price_month: '',
+  price_year: '',
+  price_lifetime: '',
+  currency: 'eur',
+  price_note: 'inkl. MwSt.' // shown under the prices (e.g. "Kleinunternehmer, keine MwSt. nach § 19 UStG")
 };
 
 export function getSettings(db) {

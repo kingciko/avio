@@ -241,6 +241,15 @@ export function writeSettings(db, body) {
       value = String(n);
     }
     if (key === 'shop_url' && value && !/^https:\/\/\S+$/.test(value)) throw new HttpError(400, 'bad_url');
+    if (key.startsWith('price_') && key !== 'price_note' && value) {
+      const n = Number(value.replace(',', '.'));
+      if (!(n >= 0.5 && n <= 10000)) throw new HttpError(400, 'bad_price');
+      value = n.toFixed(2);
+    }
+    if (key === 'currency') {
+      value = value.toLowerCase();
+      if (!/^[a-z]{3}$/.test(value)) throw new HttpError(400, 'bad_currency');
+    }
     setSetting(db, key, value.slice(0, 500));
   }
   logEvent(db, 'settings_changed', null);

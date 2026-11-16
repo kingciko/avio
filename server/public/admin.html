@@ -30,6 +30,7 @@
       <button data-tab="overview" class="on">Übersicht</button>
       <button data-tab="licenses">Lizenzen</button>
       <button data-tab="devices">Geräte</button>
+      <button data-tab="orders">Bestellungen</button>
       <button data-tab="settings">Einstellungen</button>
       <button data-tab="log">Protokoll</button>
       <button data-tab="account">Konto</button>
@@ -104,6 +105,17 @@
       </table></div>
     </section>
 
+    <!-- Orders -->
+    <section data-view="orders" hidden>
+      <h2>Bestellungen</h2>
+      <div id="shopState" class="notice info" hidden></div>
+      <div class="toolbar"><input id="oq" placeholder="Suchen: Geräte-ID, E-Mail, Lizenzcode"></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Datum</th><th>Status</th><th>Laufzeit</th><th>Betrag</th><th>Geräte-ID</th><th>E-Mail</th><th>Lizenzcode</th></tr></thead>
+        <tbody id="orderRows"></tbody>
+      </table></div>
+    </section>
+
     <!-- Settings -->
     <section data-view="settings" hidden>
       <h2>Einstellungen</h2>
@@ -111,6 +123,14 @@
         <div class="field"><label for="sTrial">Testphase für neue Geräte (Tage, 0 = keine)</label><input id="sTrial" type="number" min="0" max="90"></div>
         <div class="field"><label for="sShop">Shop-Adresse (Link „Lizenz kaufen“, https://…)</label><input id="sShop" placeholder="https://"></div>
         <div class="field"><label for="sContact">Kontakt auf der Aktivierungsseite (z. B. E-Mail)</label><input id="sContact" maxlength="200"></div>
+        <h3 class="h-sm mb mt">Shop-Preise (leer = nicht im Angebot)</h3>
+        <div class="row">
+          <div class="field"><label for="pMonth">1 Monat</label><input id="pMonth" inputmode="decimal" placeholder="z. B. 2.99"></div>
+          <div class="field"><label for="pYear">1 Jahr</label><input id="pYear" inputmode="decimal" placeholder="z. B. 14.99"></div>
+          <div class="field"><label for="pLife">Lifetime</label><input id="pLife" inputmode="decimal" placeholder="z. B. 29.99"></div>
+          <div class="field"><label for="pCur">Währung</label><input id="pCur" maxlength="3" placeholder="eur"></div>
+        </div>
+        <div class="field"><label for="pNote">Hinweis unter den Preisen</label><input id="pNote" maxlength="200" placeholder="inkl. MwSt."></div>
         <div class="field"><label for="sMessage">Nachricht an alle Apps (Banner, leer = keine)</label><textarea id="sMessage" maxlength="500"></textarea></div>
         <button class="btn primary" type="submit">Speichern</button>
       </form>

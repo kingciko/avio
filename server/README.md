@@ -52,6 +52,25 @@ dann sperren sich alle Apps, bis eine neue Version mit dem neuen Schlüssel inst
 In der App: Einstellungen → System & Info → **Lizenz** zeigt Geräte-ID, Status und den QR-Code zur Aktivierung.
 Ohne Internet läuft die App mit dem zuletzt bestätigten Status bis zu 30 Tage weiter.
 
+## Shop (Stripe)
+
+Kunden kaufen im Kundenportal (`/portal`). Bezahlt wird auf der Zahlungsseite von Stripe; welche Zahlarten erscheinen,
+stellst du im Stripe-Dashboard ein (Karte, Apple Pay, Google Pay, PayPal, Revolut Pay, Klarna, SEPA …).
+Nach Zahlungseingang schickt Stripe einen signierten **Webhook** an den Server. Erst dann wird die Lizenz erzeugt und
+sofort auf dem Gerät aktiviert – ohne dein Zutun. Bei Banküberweisungen kommt die Bestätigung später, auch das läuft automatisch.
+
+Einrichten:
+1. Konto auf stripe.com anlegen und verifizieren. Unter **Settings → Payment methods** die gewünschten Zahlarten einschalten.
+2. **Developers → API keys**: den *Secret key* (`sk_live_…`, zum Testen `sk_test_…`) in `docker-compose.yml` bei `STRIPE_SECRET_KEY` eintragen.
+3. **Developers → Webhooks → Add endpoint**: URL `https://avio.cko.pp.ua/api/v1/stripe/webhook`, Ereignisse
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
+   `checkout.session.expired`. Den *Signing secret* (`whsec_…`) bei `STRIPE_WEBHOOK_SECRET` eintragen.
+4. Stack neu starten. Im Admin-Panel unter **Einstellungen** die Preise eintragen (leer = nicht im Angebot).
+5. Mit `sk_test_…` und der Stripe-Testkarte `4242 4242 4242 4242` einen Testkauf machen; danach auf `sk_live_…` umstellen
+   (dafür einen eigenen Live-Webhook anlegen).
+
+Optional: `STRIPE_AUTOMATIC_TAX: "1"` berechnet die Umsatzsteuer automatisch (Stripe Tax muss im Dashboard aktiv sein).
+
 ## Sichern
 
 Der Ordner `/mnt/user/appdata/avio-server` enthält:

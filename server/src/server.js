@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { openDb } from './db.js';
 import { loadSigningKey } from './crypto.js';
-import { HttpError, send, readJson, parseCookies, clientIp, isHttps, RateLimiter, sendStatic } from './http.js';
+import { HttpError, send, readJson, readRaw, parseCookies, clientIp, isHttps, RateLimiter, sendStatic } from './http.js';
 import { hello, publicStatus, activate, inboxFor, inboxAck } from './licensing.js';
 import * as portal from './portal.js';
+import * as shop from './shop.js';
 import * as admin from './admin.js';
 import { getSettings } from './db.js';
 
@@ -36,6 +37,7 @@ export function createApp(options = {}) {
     portalLogin: new RateLimiter(10, 15 * 60_000),
     portal: new RateLimiter(120, 60_000),
     inbox: new RateLimiter(60, 60_000),
+    checkout: new RateLimiter(20, 10 * 60_000),
     admin: new RateLimiter(600, 60_000)
   };
 
@@ -58,7 +60,11 @@ export function createApp(options = {}) {
     // Secure only over https (via Cloudflare/nginx); direct calls in the home
     // network (http://192.168.x.x:8090) would otherwise lose the cookie.
     const secure = isHttps(req, trustProxy) ? '; Secure' : '';
-    return `${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
+    // The portal cookie must survive the redirect back from the payment page
+    // (a cross-site navigation), so it is "Lax"; writes are still protected by
+    // the X-Avio header + origin check.
+    const sameSite = name === portal.PORTAL_COOKIE ? 'Lax' : 'Strict';
+    return `${name}=${value}; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=${maxAge}${secure}`;
   }
 
   async function route(req, res) {
@@ -90,6 +96,9 @@ export function createApp(options = {}) {
       limits.inbox.check(ip);
       return send(res, 200, inboxAck(db, await readJson(req)));
     }
+    if (path === '/api/v1/stripe/webhook' && m === 'POST') {
+      return send(res, 200, shop.webhook(db, await readRaw(req), req.headers['stripe-signature']));
+    }
     if (path === '/api/v1/public-key' && m === 'GET') {
       return send(res, 200, { alg: 'ecdsa-p256-sha256', key: signer.publicKeyRaw });
     }
@@ -97,7 +106,8 @@ export function createApp(options = {}) {
     // ---------- activation page API
     if (path === '/api/v1/info' && m === 'GET') {
       const s = getSettings(db);
-      return send(res, 200, { shop_url: s.shop_url || null, contact: s.contact || null, trial_days: Number(s.trial_days) });
+      return send(res, 200, { shop_url: s.shop_url || null, contact: s.contact || null, trial_days: Number(s.trial_days),
+        shop: shop.offers(db) });
     }
     if (path === '/api/v1/status' && m === 'GET') {
       limits.status.check(ip);
@@ -131,6 +141,13 @@ export function createApp(options = {}) {
         return send(res, 200, portal.portalMe(db, db.prepare('SELECT * FROM devices WHERE id = ?').get(device.id)));
       }
       if (sub === 'inbox' && m === 'POST') return send(res, 200, portal.portalSend(db, device, await readJson(req)));
+      if (sub === 'shop' && m === 'GET') return send(res, 200, shop.offers(db));
+      if (sub === 'checkout' && m === 'POST') {
+        limits.checkout.check(ip);
+        const origin = publicOrigin || `https://${req.headers['x-forwarded-host'] || req.headers.host}`;
+        return send(res, 200, await shop.checkout(db, device, await readJson(req), origin));
+      }
+      if (sub === 'order' && m === 'GET') return send(res, 200, shop.orderStatus(db, device, url.searchParams.get('session')));
       const match = sub.match(/^inbox\/(\d+)$/);
       if (match && m === 'DELETE') return send(res, 200, portal.portalDelete(db, device, Number(match[1])));
     }
@@ -175,6 +192,7 @@ export function createApp(options = {}) {
       if (match && m === 'DELETE') { admin.deleteDevice(db, Number(match[1])); return send(res, 200, { ok: true }); }
       if (sub === 'settings' && m === 'GET') return send(res, 200, admin.readSettings(db, signer.publicKeyRaw));
       if (sub === 'settings' && m === 'PUT') { admin.writeSettings(db, await readJson(req)); return send(res, 200, { ok: true }); }
+      if (sub === 'orders' && m === 'GET') return send(res, 200, shop.listOrders(db, Object.fromEntries(url.searchParams)));
       if (sub === 'events' && m === 'GET') return send(res, 200, admin.events(db, Number(url.searchParams.get('limit'))));
     }
 
@@ -194,7 +212,7 @@ export function createApp(options = {}) {
       }
     }
   });
-  return { server, db, signer };
+  return { server, db, signer, limits };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
