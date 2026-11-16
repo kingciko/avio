@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { openDb } from './db.js';
 import { loadSigningKey } from './crypto.js';
 import { HttpError, send, readJson, readRaw, parseCookies, clientIp, isHttps, RateLimiter, sendStatic } from './http.js';
-import { hello, publicStatus, activate, inboxFor, inboxAck } from './licensing.js';
+import { hello, publicStatus, activate, inboxFor, inboxAck, signedDevice } from './licensing.js';
 import * as portal from './portal.js';
 import * as shop from './shop.js';
 import * as admin from './admin.js';
@@ -84,17 +84,19 @@ export function createApp(options = {}) {
     }
 
     // ---------- app API
-    if (path === '/api/v1/device/hello' && m === 'POST') {
-      limits.hello.check(ip);
-      return send(res, 200, hello(db, signer, await readJson(req)));
-    }
-    if (path === '/api/v1/device/inbox' && m === 'POST') {
-      limits.inbox.check(ip);
-      return send(res, 200, inboxFor(db, await readJson(req)));
-    }
-    if (path === '/api/v1/device/inbox/ack' && m === 'POST') {
-      limits.inbox.check(ip);
-      return send(res, 200, inboxAck(db, await readJson(req)));
+    // App calls: signed (new apps) or with the device secret (first contact / old apps).
+    if ((path === '/api/v1/device/hello' || path === '/api/v1/device/inbox' || path === '/api/v1/device/inbox/ack') && m === 'POST') {
+      (path === '/api/v1/device/hello' ? limits.hello : limits.inbox).check(ip);
+      const raw = await readRaw(req, 32 * 1024);
+      let body = {};
+      if (raw.length) {
+        try { body = JSON.parse(raw.toString('utf8')); } catch { throw new HttpError(400, 'bad_json'); }
+        if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'bad_json');
+      }
+      const signed = signedDevice(db, req, raw, path);
+      if (path === '/api/v1/device/hello') return send(res, 200, hello(db, signer, body, signed));
+      if (path === '/api/v1/device/inbox') return send(res, 200, inboxFor(db, body, signed));
+      return send(res, 200, inboxAck(db, body, signed));
     }
     if (path === '/api/v1/stripe/webhook' && m === 'POST') {
       return send(res, 200, shop.webhook(db, await readRaw(req), req.headers['stripe-signature']));
@@ -188,7 +190,7 @@ export function createApp(options = {}) {
       if (match && m === 'DELETE') { admin.deleteLicense(db, Number(match[1])); return send(res, 200, { ok: true }); }
       if (sub === 'devices' && m === 'GET') return send(res, 200, admin.listDevices(db, Object.fromEntries(url.searchParams)));
       match = sub.match(/^devices\/(\d+)$/);
-      if (match && m === 'PATCH') { admin.updateDevice(db, Number(match[1]), await readJson(req)); return send(res, 200, { ok: true }); }
+      if (match && m === 'PATCH') return send(res, 200, admin.updateDevice(db, Number(match[1]), await readJson(req)) || { ok: true });
       if (match && m === 'DELETE') { admin.deleteDevice(db, Number(match[1])); return send(res, 200, { ok: true }); }
       if (sub === 'settings' && m === 'GET') return send(res, 200, admin.readSettings(db, signer.publicKeyRaw));
       if (sub === 'settings' && m === 'PUT') { admin.writeSettings(db, await readJson(req)); return send(res, 200, { ok: true }); }

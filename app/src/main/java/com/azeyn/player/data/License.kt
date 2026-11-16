@@ -125,6 +125,72 @@ object License {
         return secret
     }
 
+    // ---------- request signatures
+    //
+    // An ECDSA P-256 key in the Android Keystore (it cannot be read out of the
+    // device). The public key is registered once together with the secret;
+    // afterwards requests are signed and the secret is no longer sent.
+
+    private const val SIGN_ALIAS = "avio.device.sign.v1"
+
+    private fun signingKey(): java.security.KeyStore.PrivateKeyEntry? = runCatching {
+        val store = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getEntry(SIGN_ALIAS, null) as? java.security.KeyStore.PrivateKeyEntry)?.let { return@runCatching it }
+        val generator = java.security.KeyPairGenerator.getInstance(
+            android.security.keystore.KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore"
+        )
+        generator.initialize(
+            android.security.keystore.KeyGenParameterSpec.Builder(
+                SIGN_ALIAS, android.security.keystore.KeyProperties.PURPOSE_SIGN
+            )
+                .setAlgorithmParameterSpec(java.security.spec.ECGenParameterSpec("secp256r1"))
+                .setDigests(android.security.keystore.KeyProperties.DIGEST_SHA256)
+                .build()
+        )
+        generator.generateKeyPair()
+        store.getEntry(SIGN_ALIAS, null) as? java.security.KeyStore.PrivateKeyEntry
+    }.onFailure { AppLog.w("License", "Keystore-Schlüssel nicht verfügbar: ${it.javaClass.simpleName}") }.getOrNull()
+
+    private fun signPublicKey(): String? = signingKey()?.certificate?.publicKey?.encoded
+        ?.let { Base64.encodeToString(it, Base64.NO_WRAP) }
+
+    /** True once the server stored our public key: then requests are signed. */
+    private fun signRegistered(context: Context) = prefs(context).getBoolean("sign_registered", false)
+
+    /**
+     * Builds a POST to the AVIO server. Signed when the key is registered,
+     * otherwise with the device secret (first contact) and the public key.
+     */
+    internal fun authorizedPost(context: Context, path: String, fields: JSONObject): Request {
+        val entry = if (signRegistered(context)) signingKey() else null
+        if (entry == null) {
+            fields.put("device_id", deviceId(context)).put("device_secret", deviceSecret(context))
+            signPublicKey()?.let { fields.put("sign_key", it) }
+        }
+        val raw = fields.toString()
+        val builder = Request.Builder().url(serverUrl + path)
+            .header("User-Agent", "AVIO/" + BuildConfig.VERSION_NAME)
+            .post(raw.toRequestBody(json))
+        if (entry != null) {
+            val ts = System.currentTimeMillis().toString()
+            val nonce = ByteArray(18).also { SecureRandom().nextBytes(it) }
+                .let { Base64.encodeToString(it, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING) }
+            val bodyHash = java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+            val message = listOf("POST", path, deviceId(context), ts, nonce, bodyHash).joinToString("\n")
+            val signature = Signature.getInstance("SHA256withECDSA").run {
+                initSign(entry.privateKey)
+                update(message.toByteArray(Charsets.UTF_8))
+                sign()
+            }
+            builder.header("X-Avio-Device", deviceId(context))
+                .header("X-Avio-Time", ts)
+                .header("X-Avio-Nonce", nonce)
+                .header("X-Avio-Signature", Base64.encodeToString(signature, Base64.NO_WRAP))
+        }
+        return builder.build()
+    }
+
     /** Address of the activation page with this device filled in (for the QR code). */
     fun activationUrl(context: Context): String = "$serverUrl/aktivieren?d=" + deviceId(context)
 
@@ -144,19 +210,22 @@ object License {
         if (!enabled) return@withContext true
         checking = true
         try {
-            val body = JSONObject()
-                .put("device_id", deviceId(context))
-                .put("device_secret", deviceSecret(context))
+            val fields = JSONObject()
                 .put("model", (Build.MANUFACTURER + " " + Build.MODEL).trim().take(80))
                 .put("app_version", BuildConfig.VERSION_NAME)
                 .put("device_key", deviceKey(context))
                 .put("enc_key", PortalInbox.publicKey(context))
-                .toString().toRequestBody(json)
-            val request = Request.Builder().url("$serverUrl/api/v1/device/hello")
-                .header("User-Agent", "AVIO/" + BuildConfig.VERSION_NAME)
-                .post(body).build()
+            val request = authorizedPost(context, "/api/v1/device/hello", fields)
             http.newCall(request).execute().use { response ->
                 val text = response.body.string()
+                if (response.code == 401 && text.contains("signature_required")) {
+                    // The server already has our key (e.g. app data restored): sign from now on.
+                    if (!signRegistered(context) && signingKey() != null) {
+                        prefs(context).edit().putBoolean("sign_registered", true).apply()
+                    }
+                    AppLog.w("License", "Server verlangt signierte Anfragen")
+                    return@withContext false
+                }
                 if (response.code == 403 && text.contains("device_mismatch")) {
                     AppLog.w("License", "Server kennt diese Geräte-ID mit anderem Schlüssel")
                     return@withContext false
@@ -167,7 +236,9 @@ object License {
                 val sig = o.getString("sig")
                 if (!verify(payload, sig)) { AppLog.w("License", "Signatur ungültig – Antwort verworfen"); return@withContext false }
                 val now = System.currentTimeMillis()
-                prefs(context).edit().putString("payload", payload).putString("sig", sig).putLong("last_contact", now).apply()
+                val signedAuth = runCatching { JSONObject(payload).optBoolean("signed_auth") }.getOrDefault(false)
+                prefs(context).edit().putString("payload", payload).putString("sig", sig).putLong("last_contact", now)
+                    .putBoolean("sign_registered", signedAuth && signingKey() != null).apply()
                 lastContact = now
                 apply(context, payload, fromCache = false)
                 AppLog.i("License", "Status: $state" + (until?.let { " bis " + java.util.Date(it) } ?: ""))

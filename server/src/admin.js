@@ -2,7 +2,7 @@
 import { HttpError } from './http.js';
 import { getSettings, setSetting, logEvent, DEFAULT_SETTINGS } from './db.js';
 import { hashPassword, verifyPassword, sha256, randomToken, newLicenseCode, normaliseCode } from './crypto.js';
-import { PLANS, licenseState, deviceState } from './licensing.js';
+import { PLANS, licenseState, deviceState, activate } from './licensing.js';
 
 const DAY = 86_400_000;
 const SESSION_MS = 12 * 3600_000;
@@ -209,9 +209,39 @@ export function updateDevice(db, id, body) {
     case 'note':
       db.prepare('UPDATE devices SET note = ? WHERE id = ?').run(String(body.note || '').trim().slice(0, 500) || null, id);
       break;
+    case 'grant': {
+      // A licence made by the admin and put straight on this device.
+      const plan = String(body.plan || '');
+      if (!(plan in PLANS)) throw new HttpError(400, 'bad_plan');
+      let days = PLANS[plan].days;
+      if (plan === 'days') {
+        days = parseInt(body.days, 10);
+        if (!(days >= 1 && days <= 3650)) throw new HttpError(400, 'bad_days');
+      }
+      let code;
+      for (;;) {
+        code = newLicenseCode();
+        try {
+          db.prepare(`INSERT INTO licenses(code, plan, duration_days, max_devices, customer, note, created_at)
+                      VALUES(?, ?, ?, 1, NULL, ?, ?)`)
+            .run(code, plan, days, String(body.note || 'Vom Admin vergeben').slice(0, 500), Date.now());
+          break;
+        } catch (e) { if (!String(e.message).includes('UNIQUE')) throw e; }
+      }
+      activate(db, { device_id: dev.device_id, code });
+      logEvent(db, 'device_grant', `${dev.device_id} ← ${code}`);
+      return { code };
+    }
+    case 'assign': {
+      // An existing (self-made) code is activated on this device.
+      const code = normaliseCode(body.code);
+      if (!code) throw new HttpError(400, 'bad_code');
+      activate(db, { device_id: dev.device_id, code });
+      return { code };
+    }
     case 'reset_secret':
       // Lets a reinstalled app (new secret) take over the same id on its next start.
-      db.prepare("UPDATE devices SET secret_hash = '' WHERE id = ?").run(id);
+      db.prepare("UPDATE devices SET secret_hash = '', sign_key = NULL WHERE id = ?").run(id);
       break;
     default: throw new HttpError(400, 'bad_action');
   }

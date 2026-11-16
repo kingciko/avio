@@ -19,14 +19,18 @@ const EVENT = {
   order_started: 'Bestellung begonnen', order_paid: 'Zahlung eingegangen', order_failed: 'Zahlung fehlgeschlagen',
   order_mismatch: 'Zahlung: Betrag passt nicht', order_unknown: 'Zahlung zu unbekannter Bestellung',
   order_activation_failed: 'Bezahlt, aber Aktivierung fehlgeschlagen',
-  order_refunded: 'Erstattet – Lizenz gesperrt', order_disputed: 'Rückbuchung – Lizenz gesperrt'
+  order_refunded: 'Erstattet – Lizenz gesperrt', order_disputed: 'Rückbuchung – Lizenz gesperrt',
+  device_grant: 'Lizenz vom Admin vergeben'
 };
 const ERRORS = {
   login_failed: 'Benutzer oder Passwort falsch.', too_many_requests: 'Zu viele Versuche – bitte kurz warten.',
   wrong_password: 'Das aktuelle Passwort stimmt nicht.', password_too_short: 'Das neue Passwort ist zu kurz.',
   bad_days: 'Ungültige Anzahl Tage.', bad_url: 'Die Shop-Adresse muss mit https:// beginnen.',
   lifetime: 'Lifetime-Lizenzen laufen ohnehin unbegrenzt.', bad_plan: 'Ungültige Laufzeit.',
-  bad_price: 'Ungültiger Preis (z. B. 14.99).', bad_currency: 'Währung als 3 Buchstaben, z. B. eur.'
+  bad_price: 'Ungültiger Preis (z. B. 14.99).', bad_currency: 'Währung als 3 Buchstaben, z. B. eur.',
+  bad_code: 'Der Code sieht so aus: AVIO-XXXX-XXXX-XXXX.', invalid_code: 'Diesen Code gibt es nicht oder er ist gesperrt.',
+  code_expired: 'Dieser Code ist abgelaufen.', code_in_use: 'Dieser Code ist schon auf der maximalen Anzahl an Geräten.',
+  device_blocked: 'Das Gerät ist gesperrt – erst entsperren.'
 };
 
 // ---------- helpers
@@ -267,7 +271,32 @@ function deviceRow(d) {
     if (question && !confirmAction(question)) return;
     try { await api('devices/' + d.id, { method: 'PATCH', body }); loaders.devices(); } catch (e) { fail(e); }
   };
+  const grant = (plan, label) => [label, async () => {
+    let days;
+    if (plan === 'days') {
+      days = await ask('Lizenz vergeben', `Wie viele Tage für ${d.device_id}?`, '30', 'number');
+      if (!days) return;
+    } else if (!confirmAction(`${d.device_id} eine neue Lizenz „${label.replace('Lizenz vergeben: ', '')}“ geben?`)) return;
+    try {
+      const r = await api('devices/' + d.id, { method: 'PATCH', body: { action: 'grant', plan, days } });
+      toast('Lizenz vergeben: ' + r.code);
+      loaders.devices();
+    } catch (e) { fail(e); }
+  }];
   const items = [
+    grant('month', 'Lizenz vergeben: 1 Monat'),
+    grant('year', 'Lizenz vergeben: 1 Jahr'),
+    grant('lifetime', 'Lizenz vergeben: Lifetime'),
+    grant('days', 'Lizenz vergeben: eigene Tage …'),
+    ['Vorhandenen Code zuweisen …', async () => {
+      const code = await ask('Code zuweisen', `Lizenzcode für ${d.device_id}`, 'AVIO-');
+      if (!code) return;
+      try {
+        const r = await api('devices/' + d.id, { method: 'PATCH', body: { action: 'assign', code } });
+        toast('Zugewiesen: ' + r.code);
+        loaders.devices();
+      } catch (e) { fail(e); }
+    }],
     ['Testphase setzen …', async () => {
       const days = await ask('Testphase', `Testphase für ${d.device_id} ab heute – wie viele Tage? (0 = beenden)`, '7', 'number');
       if (days !== null) act({ action: 'trial', days });

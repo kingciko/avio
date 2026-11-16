@@ -256,3 +256,52 @@ test('shop: checkout via (mocked) Stripe, signed webhook activates the licence o
     globalThis.fetch = realFetch;
   }
 });
+
+test('signed app requests: register key, then no secret needed; replay and bare secret refused', async () => {
+  const { generateKeyPairSync, sign, createHash, randomBytes } = await import('node:crypto');
+  const keys = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const signKey = keys.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  const SECRET3 = 's'.repeat(40);
+  const ID = 'MNPQ-2345-6789';
+  // First contact: secret + public key.
+  const first = await call('POST', '/api/v1/device/hello', { device_id: ID, device_secret: SECRET3, sign_key: signKey });
+  assert.equal(JSON.parse(first.body.payload).signed_auth, true);
+  // The bare secret no longer works.
+  assert.equal((await call('POST', '/api/v1/device/hello', { device_id: ID, device_secret: SECRET3 })).status, 401);
+
+  const signed = async (path, bodyObj, overrides = {}) => {
+    const raw = JSON.stringify(bodyObj);
+    const ts = String(overrides.ts ?? Date.now());
+    const nonce = overrides.nonce ?? randomBytes(16).toString('base64url');
+    const msg = ['POST', path, ID, ts, nonce, createHash('sha256').update(raw).digest('hex')].join('\n');
+    const sig = sign('sha256', Buffer.from(msg), keys.privateKey).toString('base64');
+    const res = await fetch(base + path, { method: 'POST', body: raw, headers: { 'Content-Type': 'application/json',
+      'X-Avio-Device': ID, 'X-Avio-Time': ts, 'X-Avio-Nonce': nonce, 'X-Avio-Signature': overrides.sig ?? sig } });
+    return { status: res.status, body: await res.json() };
+  };
+  const ok = await signed('/api/v1/device/hello', { model: 'Shield' });
+  assert.equal(ok.status, 200);
+  assert.equal(JSON.parse(ok.body.payload).device_id, ID);
+  assert.equal((await signed('/api/v1/device/inbox', {})).status, 200);
+  // Replay of the same nonce, old timestamp, wrong signature.
+  const nonce = randomBytes(16).toString('base64url');
+  assert.equal((await signed('/api/v1/device/hello', {}, { nonce })).status, 200);
+  assert.equal((await signed('/api/v1/device/hello', {}, { nonce })).status, 401);
+  assert.equal((await signed('/api/v1/device/hello', {}, { ts: Date.now() - 10 * 60_000 })).status, 401);
+  assert.equal((await signed('/api/v1/device/hello', {}, { sig: Buffer.alloc(70).toString('base64') })).status, 403);
+});
+
+test('admin can grant a licence to a device directly and assign an existing code', async () => {
+  const dev = (await adminCall('GET', 'devices?q=MNPQ-2345-6789')).body[0];
+  const granted = await adminCall('PATCH', 'devices/' + dev.id, { action: 'grant', plan: 'days', days: 10 });
+  assert.match(granted.body.code, /^AVIO-/);
+  let now = (await adminCall('GET', 'devices?q=MNPQ-2345-6789')).body[0];
+  assert.equal(now.state, 'active');
+  assert.equal(Math.round((now.until - Date.now()) / 86400000), 10);
+  const code = (await adminCall('POST', 'licenses', { plan: 'lifetime', count: 1 })).body.codes[0];
+  const assigned = await adminCall('PATCH', 'devices/' + dev.id, { action: 'assign', code });
+  assert.equal(assigned.body.code, code);
+  now = (await adminCall('GET', 'devices?q=MNPQ-2345-6789')).body[0];
+  assert.equal(now.license_code, code);
+  assert.equal(now.until, null);
+});

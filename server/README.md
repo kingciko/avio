@@ -96,6 +96,11 @@ Der Ordner `/mnt/user/appdata/avio-server` enthält:
 
 ## Sicherheit
 
+- Die App unterschreibt ihre Anfragen mit einem Schlüssel aus dem Android-Keystore (ECDSA P-256, nicht auslesbar).
+  Das Geräte-Kennwort wird nur beim allerersten Kontakt geschickt; danach lehnt der Server Anfragen ohne gültige
+  Signatur ab. Zeitstempel (± 5 Min.) und Einmal-Nonce verhindern, dass mitgeschnittene Anfragen wiederholt werden.
+  Nach einer Neuinstallation: Admin-Panel → Geräte → Aktionen → „Für Neuinstallation freigeben“.
+
 - Admin-Passwort mit scrypt gespeichert, Sitzungs-Cookie `HttpOnly`, `Secure`, `SameSite=Strict`, 12 Stunden gültig.
 - Schutz vor Durchprobieren: Anmeldung 8 Versuche / 15 Min., Aktivierung 12 / 10 Min. pro IP.
 - Strenge Content-Security-Policy, keine fremden Skripte, keine Cookies für Besucher.

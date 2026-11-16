@@ -3,6 +3,61 @@
 import { HttpError } from './http.js';
 import { getSettings, logEvent } from './db.js';
 import { normaliseCode, normaliseDeviceId, normaliseDeviceKey, sha256 } from './crypto.js';
+import { createPublicKey, verify as verifySig, createHash as createHashRaw } from 'node:crypto';
+
+// ---------- request signatures of the app
+//
+// The app keeps an ECDSA P-256 key in the Android Keystore (it never leaves
+// the device). It registers the public key once (together with the device
+// secret, over TLS); afterwards every request carries a signature over
+// method, path, device id, time, a random nonce and the body hash – the
+// secret is no longer sent, and a recorded request cannot be replayed.
+const MAX_SKEW_MS = 5 * 60_000;
+const seenNonces = new Map();
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, until] of seenNonces) if (until < now) seenNonces.delete(k);
+}, 60_000).unref();
+
+function validSignKey(value) {
+  const v = String(value || '');
+  if (!/^[A-Za-z0-9+/=]{80,200}$/.test(v)) return null;
+  try {
+    const key = createPublicKey({ key: Buffer.from(v, 'base64'), format: 'der', type: 'spki' });
+    return key.asymmetricKeyType === 'ec' && key.asymmetricKeyDetails?.namedCurve === 'prime256v1' ? v : null;
+  } catch { return null; }
+}
+
+/**
+ * Checks a signed request. Returns the device, null when the request is not
+ * signed (caller decides about the secret fallback), or throws.
+ */
+export function signedDevice(db, req, raw, path) {
+  const deviceId = normaliseDeviceId(req.headers['x-avio-device']);
+  const sig = req.headers['x-avio-signature'];
+  if (!deviceId || !sig) return null;
+  const ts = Number(req.headers['x-avio-time']);
+  const nonce = String(req.headers['x-avio-nonce'] || '');
+  if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > MAX_SKEW_MS) throw new HttpError(401, 'bad_time');
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(nonce)) throw new HttpError(401, 'bad_signature');
+  const device = db.prepare('SELECT * FROM devices WHERE device_id = ?').get(deviceId);
+  if (!device || !device.sign_key) throw new HttpError(403, 'device_mismatch');
+  const message = [req.method, path, deviceId, String(ts), nonce, sha256Buffer(raw)].join('\n');
+  let ok = false;
+  try {
+    const key = createPublicKey({ key: Buffer.from(device.sign_key, 'base64'), format: 'der', type: 'spki' });
+    ok = verifySig('sha256', Buffer.from(message, 'utf8'), key, Buffer.from(String(sig), 'base64'));
+  } catch { ok = false; }
+  if (!ok) throw new HttpError(403, 'device_mismatch');
+  const nonceKey = deviceId + ':' + nonce;
+  if (seenNonces.has(nonceKey)) throw new HttpError(401, 'replay');
+  seenNonces.set(nonceKey, ts + MAX_SKEW_MS * 2);
+  return device;
+}
+
+function sha256Buffer(buf) {
+  return createHashRaw('sha256').update(buf).digest('hex');
+}
 
 const DAY = 86_400_000;
 
@@ -45,7 +100,8 @@ export function signedStatus(db, signer, device) {
     plan: s.plan,
     server_time: now,
     message: settings.app_message || null,
-    inbox: db.prepare('SELECT COUNT(*) AS n FROM inbox WHERE device_id = ?').get(device.id).n
+    inbox: db.prepare('SELECT COUNT(*) AS n FROM inbox WHERE device_id = ?').get(device.id).n,
+    signed_auth: !!device.sign_key
   });
   return { payload, sig: signer.sign(payload) };
 }
@@ -54,13 +110,17 @@ export function signedStatus(db, signer, device) {
  * Called by the app on start and about once a day. Registers new devices
  * (and starts the trial), checks the device secret for known ones.
  */
-export function hello(db, signer, body) {
-  const deviceId = normaliseDeviceId(body.device_id);
-  const secret = String(body.device_secret || '');
-  if (!deviceId || secret.length < 32 || secret.length > 128) throw new HttpError(400, 'bad_device');
+export function hello(db, signer, body, signed = null) {
   const model = String(body.model || '').slice(0, 80) || null;
   const version = String(body.app_version || '').slice(0, 30) || null;
   const now = Date.now();
+  if (signed) {
+    db.prepare('UPDATE devices SET model = ?, app_version = ?, last_seen = ? WHERE id = ?').run(model, version, now, signed.id);
+    return finishHello(db, signer, body, db.prepare('SELECT * FROM devices WHERE id = ?').get(signed.id));
+  }
+  const deviceId = normaliseDeviceId(body.device_id);
+  const secret = String(body.device_secret || '');
+  if (!deviceId || secret.length < 32 || secret.length > 128) throw new HttpError(400, 'bad_device');
   let device = db.prepare('SELECT * FROM devices WHERE device_id = ?').get(deviceId);
   if (!device) {
     const trialDays = Math.max(0, parseInt(getSettings(db).trial_days, 10) || 0);
@@ -77,11 +137,24 @@ export function hello(db, signer, body) {
     } else if (device.secret_hash !== sha256(secret)) {
       // Someone else using a known id: refuse without telling anything.
       throw new HttpError(403, 'device_mismatch');
+    } else if (device.sign_key) {
+      // This device signs its requests: the bare secret is no longer enough.
+      throw new HttpError(401, 'signature_required');
     }
     db.prepare('UPDATE devices SET model = ?, app_version = ?, last_seen = ? WHERE id = ?')
       .run(model, version, now, device.id);
     device = db.prepare('SELECT * FROM devices WHERE id = ?').get(device.id);
   }
+  // First signing key of this device (trust on first use, protected by the secret).
+  const signKey = validSignKey(body.sign_key);
+  if (signKey && !device.sign_key) {
+    db.prepare('UPDATE devices SET sign_key = ? WHERE id = ?').run(signKey, device.id);
+    device = db.prepare('SELECT * FROM devices WHERE id = ?').get(device.id);
+  }
+  return finishHello(db, signer, body, device);
+}
+
+function finishHello(db, signer, body, device) {
   // Device key (for the customer portal) and the app's public key for
   // end-to-end encrypted items – both made by the app, only hashes/public parts stored.
   const key = normaliseDeviceKey(body.device_key);
@@ -97,25 +170,27 @@ export function hello(db, signer, body) {
 }
 
 /** Authenticates the app itself (device id + secret) for inbox calls. */
-export function deviceBySecret(db, body) {
+export function deviceBySecret(db, body, signed = null) {
+  if (signed) return signed;
   const deviceId = normaliseDeviceId(body.device_id);
   const secret = String(body.device_secret || '');
   if (!deviceId || secret.length < 32) throw new HttpError(400, 'bad_device');
   const device = db.prepare('SELECT * FROM devices WHERE device_id = ?').get(deviceId);
   if (!device || !device.secret_hash || device.secret_hash !== sha256(secret)) throw new HttpError(403, 'device_mismatch');
+  if (device.sign_key) throw new HttpError(401, 'signature_required');
   return device;
 }
 
 /** Items waiting for this app (still encrypted). */
-export function inboxFor(db, body) {
-  const device = deviceBySecret(db, body);
+export function inboxFor(db, body, signed = null) {
+  const device = deviceBySecret(db, body, signed);
   db.prepare('DELETE FROM inbox WHERE created_at < ?').run(Date.now() - DAY);
   return db.prepare('SELECT id, kind, label, blob, created_at FROM inbox WHERE device_id = ? ORDER BY id').all(device.id);
 }
 
 /** The app confirms what it imported; those rows are deleted. */
-export function inboxAck(db, body) {
-  const device = deviceBySecret(db, body);
+export function inboxAck(db, body, signed = null) {
+  const device = deviceBySecret(db, body, signed);
   const ids = Array.isArray(body.ids) ? body.ids.map(Number).filter(Number.isInteger).slice(0, 100) : [];
   const del = db.prepare('DELETE FROM inbox WHERE id = ? AND device_id = ?');
   let n = 0;

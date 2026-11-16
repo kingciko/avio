@@ -90,11 +90,8 @@ object PortalInbox {
         withContext(Dispatchers.IO) {
             if (!License.enabled) return@withContext 0
             val app = context.applicationContext
-            val auth = JSONObject()
-                .put("device_id", License.deviceId(app))
-                .put("device_secret", License.deviceSecret(app))
             val items = runCatching {
-                post("/api/v1/device/inbox", auth.toString())?.let { JSONArray(it) }
+                post(app, "/api/v1/device/inbox", JSONObject())?.let { JSONArray(it) }
             }.getOrNull() ?: return@withContext 0
             if (items.length() == 0) return@withContext 0
             val done = JSONArray()
@@ -111,7 +108,7 @@ object PortalInbox {
                 // Done either way: a broken item would otherwise come back forever.
                 done.put(id)
             }
-            runCatching { post("/api/v1/device/inbox/ack", JSONObject(auth.toString()).put("ids", done).toString()) }
+            runCatching { post(app, "/api/v1/device/inbox/ack", JSONObject().put("ids", done)) }
             if (names.isNotEmpty()) {
                 version++
                 lastMessage = names.joinToString(", ")
@@ -121,10 +118,8 @@ object PortalInbox {
         }
     }
 
-    private fun post(path: String, body: String): String? {
-        val request = Request.Builder().url(License.serverUrl + path)
-            .header("User-Agent", "AVIO/" + BuildConfig.VERSION_NAME)
-            .post(body.toRequestBody(json)).build()
+    private fun post(context: Context, path: String, fields: JSONObject): String? {
+        val request = License.authorizedPost(context, path, fields)
         http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) { AppLog.w("Portal", "HTTP ${response.code} für $path"); return null }
             return response.body.string()
