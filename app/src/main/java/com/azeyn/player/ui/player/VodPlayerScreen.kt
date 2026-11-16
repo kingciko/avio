@@ -118,6 +118,9 @@ private enum class Area { NONE, PROGRESS, BUTTONS }
 
 private val FitLabels = listOf("Original", "Zoom", "Strecken")
 private val Speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+/** Indicator after a double tap; [tick] makes repeated taps restart it. */
+private data class TapSeek(val forward: Boolean, val tick: Int)
+
 private const val FORWARD_MS = 30_000L
 private const val BACK_MS = 10_000L
 private const val PAUSE_SCREEN_MS = 5_000L
@@ -263,6 +266,13 @@ fun VodPlayerScreen(
             ?: (position + com.azeyn.player.data.IntroStore.DEFAULT_SKIP_MS))
     }
     val canSkipIntro = skip != null
+
+    var tapSeek by remember { mutableStateOf<TapSeek?>(null) }
+    val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    var tapSeekTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tapSeekTick) {
+        if (tapSeekTick > 0) { delay(700); tapSeek = null }
+    }
 
     fun seekBy(deltaMs: Long) {
         val max = if (duration > 0) duration else Long.MAX_VALUE
@@ -517,13 +527,32 @@ fun VodPlayerScreen(
             .focusRequester(rootFocus)
             .focusable()
             .pointerInput(Unit) {
-                detectTapGestures(onTap = {
-                    when {
-                        pauseScreen -> { pauseScreen = false; showControls() }
-                        controls -> controls = false
-                        else -> showControls()
+                detectTapGestures(
+                    onTap = {
+                        when {
+                            pauseScreen -> { pauseScreen = false; showControls() }
+                            controls -> controls = false
+                            else -> showControls()
+                        }
+                    },
+                    // Double tap: left third 10 s back, right third 30 s forward
+                    // (respecting RTL), middle play/pause.
+                    onDoubleTap = { offset ->
+                        val third = size.width / 3f
+                        val rtl = isRtl
+                        val leftSide = offset.x < third
+                        val rightSide = offset.x > size.width - third
+                        val forward = if (rtl) leftSide else rightSide
+                        val back = if (rtl) rightSide else leftSide
+                        pauseScreen = false
+                        when {
+                            forward -> { seekBy(FORWARD_MS); tapSeek = TapSeek(true, tapSeekTick + 1) }
+                            back -> { seekBy(-BACK_MS); tapSeek = TapSeek(false, tapSeekTick + 1) }
+                            else -> { if (player.isPlaying) player.pause() else player.play(); showControls() }
+                        }
+                        if (forward || back) tapSeekTick++
                     }
-                })
+                )
             }
     ) {
         AndroidView(
@@ -540,6 +569,22 @@ fun VodPlayerScreen(
             },
             update = { view -> view.resizeMode = resizeModes[resizeIndex] }
         )
+
+        tapSeek?.let { seek ->
+            Box(
+                Modifier
+                    .align(if (seek.forward) Alignment.CenterEnd else Alignment.CenterStart)
+                    .padding(horizontal = 48.dp)
+                    .size(120.dp)
+                    .background(Color.Black.copy(alpha = 0.45f), androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (seek.forward) "» +${FORWARD_MS / 1000} s" else "« −${BACK_MS / 1000} s",
+                    color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
 
         if (buffering && errorText == null) {
             CircularProgressIndicator(color = Az.Cyan, modifier = Modifier.align(Alignment.Center))
