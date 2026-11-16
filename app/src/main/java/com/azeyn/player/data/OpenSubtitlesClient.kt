@@ -161,6 +161,23 @@ object OpenSubtitlesClient {
             .replace(Regex("[\\[(]\\d{4}[\\])]"), "")
             .trim()
 
-    /** Languages to search: app language first, then English. */
-    fun languages(): String = listOf(AppLanguage.code(), "en").distinct().joinToString(",")
+    /** Languages offered in the settings (OpenSubtitles codes and native names). */
+    val languageChoices = listOf(
+        "de" to "Deutsch", "en" to "English", "tr" to "Türkçe", "ar" to "العربية", "fr" to "Français",
+        "es" to "Español", "it" to "Italiano", "nl" to "Nederlands", "pl" to "Polski", "pt-pt" to "Português",
+        "pt-br" to "Português (BR)", "ru" to "Русский", "el" to "Ελληνικά", "ro" to "Română", "hr" to "Hrvatski",
+        "sr" to "Srpski", "bs" to "Bosanski", "sq" to "Shqip", "ku" to "Kurdî", "fa" to "فارسی"
+    )
+
+    /** Languages chosen in the settings; empty = automatic. */
+    fun chosenLanguages(context: Context): List<String> =
+        (prefs(context).getString("os_langs", "") ?: "").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+    fun setChosenLanguages(context: Context, codes: List<String>) {
+        prefs(context).edit().putString("os_langs", codes.joinToString(",")).apply()
+    }
+
+    /** Languages to search: the chosen ones, else app language and English. */
+    fun languages(context: Context): String =
+        chosenLanguages(context).ifEmpty { listOf(AppLanguage.code(), "en").distinct() }.joinToString(",")
 }

@@ -881,6 +881,24 @@ private fun OpenSubtitlesSection(onMessage: (String) -> Unit) {
         tr("Im Player unter Untertitel → „Online suchen“. Ohne Konto sind wenige Downloads pro Tag möglich, mit kostenlosem OpenSubtitles.com-Konto mehr. Ein eigener API-Schlüssel ist nur nötig, wenn die App keinen mitbringt."),
         color = Az.Muted, fontSize = 13.sp
     )
+    Text(tr("Gesuchte Sprachen"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+    Text(tr("Nichts gewählt = automatisch (App-Sprache und Englisch). Mehrere Sprachen möglich."), color = Az.Muted, fontSize = 12.sp)
+    var langs by remember { mutableStateOf(client.chosenLanguages(context)) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChoiceTile("Automatisch", selected = langs.isEmpty()) {
+            langs = emptyList(); client.setChosenLanguages(context, langs)
+        }
+    }
+    client.languageChoices.chunked(5).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { (code, name) ->
+                ChoiceTile(name, selected = code in langs) {
+                    langs = if (code in langs) langs - code else langs + code
+                    client.setChosenLanguages(context, langs)
+                }
+            }
+        }
+    }
     com.azeyn.player.ui.TvTextField(user, { user = it }, "Benutzername", keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
     com.azeyn.player.ui.TvTextField(pass, { pass = it }, if (client.hasPassword(context)) "Passwort (gespeichert – neu eingeben zum Ändern)" else "Passwort", password = true)
     com.azeyn.player.ui.TvTextField(key, { key = it }, "Eigener API-Schlüssel (optional)", keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)

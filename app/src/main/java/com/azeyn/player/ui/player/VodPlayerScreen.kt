@@ -805,7 +805,7 @@ fun VodPlayerScreen(
                                         scope.launch {
                                             com.azeyn.player.data.OpenSubtitlesClient.search(
                                                 context, entry.title, entry.tmdbId, entry.season, entry.episode,
-                                                com.azeyn.player.data.OpenSubtitlesClient.languages()
+                                                com.azeyn.player.data.OpenSubtitlesClient.languages(context)
                                             ).onSuccess { list ->
                                                 onlineResults = list.takeIf { it.isNotEmpty() }
                                                 if (list.isEmpty()) onlineStatus = "Keine Untertitel gefunden."
