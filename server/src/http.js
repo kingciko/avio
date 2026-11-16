@@ -127,7 +127,9 @@ export async function sendStatic(res, root, relPath, cache = true) {
   res.writeHead(200, {
     ...SECURITY_HEADERS,
     'Content-Type': TYPES[extname(file)] || 'application/octet-stream',
-    'Cache-Control': cache && !file.endsWith('.html') ? 'public, max-age=3600' : 'no-cache'
+    // Scripts, styles and pages are revalidated every time, so a server update
+    // is visible at once; fonts and images may be cached for a day.
+    'Cache-Control': cache && /\.(ttf|svg|png|webp|ico)$/.test(file) ? 'public, max-age=86400' : 'no-cache'
   });
   res.end(data);
 }
