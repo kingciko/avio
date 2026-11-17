@@ -70,8 +70,6 @@ private val OssEntries = listOf(
     OssEntry("android-youtube-player", "© Pierfrancesco Soffritti", "MIT", "MIT.txt",
         "https://github.com/PierfrancescoSoffritti/android-youtube-player"),
     OssEntry("OkHttp", "© Square, Inc.", "Apache 2.0", "Apache-2.0.txt", "https://github.com/square/okhttp"),
-    OssEntry("ARVIO (Ideen für die Sport-Erkennung)", "© ProdigyV21", "Apache 2.0", "Apache-2.0.txt",
-        "https://github.com/ProdigyV21/ARVIO"),
     OssEntry("Coil", "© Coil Contributors", "Apache 2.0", "Apache-2.0.txt", "https://github.com/coil-kt/coil"),
     OssEntry("ZXing", "© ZXing authors", "Apache 2.0", "Apache-2.0.txt", "https://github.com/zxing/zxing"),
     OssEntry("Kotlin & kotlinx.coroutines", "© JetBrains s.r.o.", "Apache 2.0", "Apache-2.0.txt",

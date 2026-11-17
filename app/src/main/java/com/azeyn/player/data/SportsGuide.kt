@@ -13,8 +13,8 @@ import java.util.Locale
 /**
  * Sport events from the playlist's own programme guide.
  *
- * The idea follows ARVIO (Apache-2.0): instead of guessing which channel shows
- * a match, the guide of sports channels is read, every programme is classified
+ * Instead of guessing which channel shows a match, the guide of sports
+ * channels is read, every programme is classified
  * (which sport, is it really a match and not highlights/news), and the same
  * match on several channels (HD/UHD/backup, different providers) becomes one
  * event with all its channels.
