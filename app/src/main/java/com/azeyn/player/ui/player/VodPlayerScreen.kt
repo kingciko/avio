@@ -196,7 +196,9 @@ fun VodPlayerScreen(
     var resizeIndex by remember { mutableIntStateOf(0) }
     var speed by remember { mutableFloatStateOf(1f) }
     var audioOptions by remember { mutableStateOf<List<TrackOption>>(emptyList()) }
-    var textOptions by remember { mutableStateOf<List<TrackOption>>(emptyList()) }
+    var textOptions by remember {
+        mutableStateOf(listOf(TrackOption("Aus", null, -1, true), TrackOption("🔎 Online suchen (OpenSubtitles)", null, ONLINE_SEARCH, false)))
+    }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     // Subtitles loaded from OpenSubtitles for the current title.
     var onlineResults by remember(entry.streamUrl) { mutableStateOf<List<com.azeyn.player.data.OnlineSubtitle>?>(null) }
@@ -383,8 +385,9 @@ fun VodPlayerScreen(
                 audioOptions = trackOptions(tracks, C.TRACK_TYPE_AUDIO, "Spur")
                 val text = trackOptions(tracks, C.TRACK_TYPE_TEXT, "Untertitel")
                 val noneSelected = text.none { it.selected }
+                // The online search is always offered; without an API key it explains where to enter one.
                 textOptions = listOf(TrackOption("Aus", null, -1, noneSelected)) + text +
-                    (if (onlineAvailable) listOf(TrackOption("🔎 Online suchen (OpenSubtitles)", null, ONLINE_SEARCH, false)) else emptyList())
+                    TrackOption("🔎 Online suchen (OpenSubtitles)", null, ONLINE_SEARCH, false)
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -799,7 +802,10 @@ fun VodPlayerScreen(
                                         speed = Speeds[i]
                                         player.setPlaybackSpeed(speed)
                                     }
-                                    Sheet.SUBTITLES -> if (option.trackIndex == ONLINE_SEARCH) {
+                                    Sheet.SUBTITLES -> if (option.trackIndex == ONLINE_SEARCH && !onlineAvailable) {
+                                        onlineResults = null
+                                        onlineStatus = "Kein OpenSubtitles-Schlüssel – unter Einstellungen → Mediathek → Online-Untertitel eintragen."
+                                    } else if (option.trackIndex == ONLINE_SEARCH) {
                                         onlineResults = null
                                         onlineStatus = null
                                         scope.launch {

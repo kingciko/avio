@@ -65,7 +65,9 @@ object UpdateChecker {
     const val DEFAULT_URL = "https://avio.cko.pp.ua/latest.json"
 
     /** Own address from the settings, else the AVIO update server. */
-    private fun url(context: Context): String = customUrl(context).ifBlank { DEFAULT_URL }
+    /** Always the AVIO update server (an own address can no longer be set). */
+    @Suppress("UNUSED_PARAMETER")
+    private fun url(context: Context): String = DEFAULT_URL
 
     fun setUrl(context: Context, value: String?) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply {

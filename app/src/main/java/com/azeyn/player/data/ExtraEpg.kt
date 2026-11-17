@@ -84,8 +84,9 @@ object ExtraEpg {
         .readTimeout(120, TimeUnit.SECONDS)
         .build()
 
-    fun enabled(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("enabled", true)
+    /** Always on: fills only channels without programme data from the provider. */
+    @Suppress("UNUSED_PARAMETER")
+    fun enabled(context: Context): Boolean = true
 
     fun setEnabled(context: Context, on: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("enabled", on).apply()

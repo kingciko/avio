@@ -23,9 +23,6 @@ object AccentSetting {
         "Orange" to Color(0xFFFF8A00)
     )
 
-    /** Free choice: a full colour wheel in 24 steps. */
-    val palette: List<Color> = (0 until 24).map { i -> Color.hsv(i * 15f, 0.9f, 1f) }
-
     var color by mutableStateOf(presets.first().second)
         private set
 

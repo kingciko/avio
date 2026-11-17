@@ -125,20 +125,18 @@ internal fun BackupSettings(onMessage: (String) -> Unit) {
     Text(
         tr("Sichert Einstellungen, Playlists, Mediaserver, Favoriten, Jugendschutz und Erinnerungen in eine Datei – ") +
             "geschützt mit deinem Passwort, auch auf einem anderen Gerät wiederherstellbar.",
-        color = Az.Muted, fontSize = 13.sp
+        color = Az.Muted, fontSize = 12.sp
     )
-    TvTextField(password, { password = it }, "Passwort für die Sicherung (mind. 4 Zeichen)", Modifier.padding(top = 4.dp),
+    TvTextField(password, { password = it }, "Passwort für die Sicherung (mind. 4 Zeichen)",
         password = true, keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-        ChoiceTile(if (busy) "Bitte warten …" else "Sichern", "In eine Datei") {
-            if (busy) return@ChoiceTile
-            if (password.length < 4) { onMessage(tr("Bitte zuerst ein Passwort (mind. 4 Zeichen) eingeben.")); return@ChoiceTile }
-            try { saveLauncher.launch(BackupManager.fileName()) } catch (_: android.content.ActivityNotFoundException) { saveToDownloads() }
-        }
-        ChoiceTile("Wiederherstellen", "Aus einer Datei") {
-            if (busy) return@ChoiceTile
-            if (password.length < 4) { onMessage(tr("Bitte das Passwort der Sicherung eingeben.")); return@ChoiceTile }
-            try { openLauncher.launch(arrayOf("*/*")) } catch (_: android.content.ActivityNotFoundException) { restoreFromDownloads() }
-        }
+    ActionField(if (busy) "Bitte warten …" else "Sichern", tr("In eine Datei")) {
+        if (busy) return@ActionField
+        if (password.length < 4) { onMessage(tr("Bitte zuerst ein Passwort (mind. 4 Zeichen) eingeben.")); return@ActionField }
+        try { saveLauncher.launch(BackupManager.fileName()) } catch (_: android.content.ActivityNotFoundException) { saveToDownloads() }
+    }
+    ActionField("Wiederherstellen", tr("Aus einer Datei")) {
+        if (busy) return@ActionField
+        if (password.length < 4) { onMessage(tr("Bitte das Passwort der Sicherung eingeben.")); return@ActionField }
+        try { openLauncher.launch(arrayOf("*/*")) } catch (_: android.content.ActivityNotFoundException) { restoreFromDownloads() }
     }
 }

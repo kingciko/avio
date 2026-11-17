@@ -502,8 +502,17 @@ private fun AzeynApp() {
                     selected == "Favoriten" -> FavoritesScreen(repository = FavoritesRepository(context.applicationContext))
                     selected == "Verlauf" -> PlaybackHistoryScreen()
                     selected == "Einstellungen" -> com.azeyn.player.ui.settings.AppSettingsScreen(
-                        onOpenPlaylists = { selected = "Playlists" },
                         onDataRefreshed = { refreshPlaylists++ },
+                        onAddPlaylist = { editingPlaylist = null; showAdd = true },
+                        onEditPlaylist = { item -> editingPlaylist = item; showAdd = true },
+                        onDeletePlaylist = { id ->
+                            scope.launch {
+                                runCatching { repository.remove(id) }
+                                    .onSuccess { refreshPlaylists++; statusMessage = tr("Playlist gelöscht.") }
+                                    .onFailure { statusMessage = it.message ?: tr("Löschen fehlgeschlagen.") }
+                            }
+                        },
+                        playlistsVersion = refreshPlaylists,
                         onBackdropChanged = { backdrop.reload(context) }
                     )
                     selected == "EPG" -> EpgScreen(repository)
