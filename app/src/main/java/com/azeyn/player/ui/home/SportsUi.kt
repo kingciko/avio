@@ -99,6 +99,12 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
                 modifier = if (live) Modifier.background(Az.Error, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp) else Modifier
             )
             Spacer(Modifier.weight(1f))
+            // League/tour logo when known, else the sport.
+            val leagueLogo = event.fixture?.leagueLogo
+            if (leagueLogo != null) {
+                NetImage(leagueLogo, Modifier.size(width = 34.dp, height = 20.dp))
+                Spacer(Modifier.width(6.dp))
+            }
             Text(event.sport.icon + " " + tr(event.sport.label), color = Az.Muted, fontSize = 11.sp, maxLines = 1)
         }
         val fixture = event.fixture

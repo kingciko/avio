@@ -151,7 +151,9 @@ export function fromSportsDb(e) {
     home: teams ? e.strHomeTeam : null, away: teams ? e.strAwayTeam : null, title: teams ? null : (e.strEvent || null),
     start, status, elapsed: null, score_home: num(e.intHomeScore), score_away: num(e.intAwayScore),
     home_logo: e.strHomeTeamBadge || null, away_logo: e.strAwayTeamBadge || null, league_logo: e.strLeagueBadge || null,
-    source: 'thesportsdb'
+    source: 'thesportsdb',
+    // Ids for looking up missing badges (not sent to the app).
+    _ids: { home: e.idHomeTeam || null, away: e.idAwayTeam || null, league: e.idLeague || null }
   };
 }
 
@@ -298,6 +300,7 @@ export function createMeta(db, dataDir, options = {}) {
         if (options.sportsDbDelay !== 0) await new Promise((r) => setTimeout(r, options.sportsDbDelay ?? (premium ? 700 : 2200)));
       }
     }
+    await fillBadges(list);
     // Premium: which TV channel shows which event (all countries).
     let tvCount = 0;
     if (premium) {
@@ -321,6 +324,37 @@ export function createMeta(db, dataDir, options = {}) {
     cachePut('tsdb-fixtures', { list, at: t });
     note('thesportsdb', { ok: t, error: errors ? `${errors} Fehler, zuletzt: ${lastError}` : null, fixtures: list.length,
       premium, tv: tvCount });
+  }
+
+  /**
+   * Team and league badges: the day lists often come without them, so they are
+   * looked up once per team/league and kept 30 days.
+   */
+  async function fillBadges(list) {
+    let budget = premium ? 250 : 25;
+    const lookup = async (kind, id) => {
+      if (!id) return null;
+      const key = `tsdb-badge:${kind}:${id}`;
+      const row = cacheGet(key);
+      if (row && now() - row.fetched_at < 30 * DAY) return row.value || null;
+      if (budget-- <= 0) return null;
+      let url = '';
+      try {
+        const { json } = await fetchJson(fetchImpl, v1(kind === 'team' ? `lookupteam.php?id=${encodeURIComponent(id)}` : `lookupleague.php?id=${encodeURIComponent(id)}`));
+        const o = (kind === 'team' ? json.teams : json.leagues)?.[0] || {};
+        url = o.strBadge || o.strTeamBadge || o.strLogo || '';
+      } catch { return null; }
+      cachePut(key, url);
+      if (options.sportsDbDelay !== 0) await new Promise((r) => setTimeout(r, options.sportsDbDelay ?? (premium ? 700 : 2200)));
+      return url || null;
+    };
+    for (const f of list) {
+      const ids = f._ids || {};
+      if (!f.home_logo && f.home) f.home_logo = await lookup('team', ids.home);
+      if (!f.away_logo && f.away) f.away_logo = await lookup('team', ids.away);
+      if (!f.league_logo) f.league_logo = await lookup('league', ids.league);
+      delete f._ids;
+    }
   }
 
   function sportsDbDue() {

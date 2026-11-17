@@ -24,12 +24,14 @@ test('premium TheSportsDB: TV channels attached, live score applied, API-Sports 
     }
     if (u.includes('eventsday.php') && u.includes('s=Soccer')) {
       return json({ events: [{ idEvent: '500', strSport: 'Soccer', strHomeTeam: 'Bayern Munich', strAwayTeam: 'Dortmund',
-        strLeague: 'German Bundesliga', strCountry: 'Germany', strTimestamp: iso }] });
+        strLeague: 'German Bundesliga', strCountry: 'Germany', strTimestamp: iso, idHomeTeam: '133664', idAwayTeam: '133650', idLeague: '4331' }] });
     }
     if (u.includes('eventsday.php') && u.includes('s=Golf')) {
-      return json({ events: [{ idEvent: '600', strSport: 'Golf', strEvent: 'RSM Classic', strLeague: 'PGA Tour', strTimestamp: iso }] });
+      return json({ events: [{ idEvent: '600', strSport: 'Golf', strEvent: 'RSM Classic', strLeague: 'PGA Tour', strTimestamp: iso, idLeague: '4425' }] });
     }
     if (u.includes('eventsday.php')) return json({ events: null });
+    if (u.includes('lookupteam.php')) return json({ teams: [{ strBadge: 'https://r2.thesportsdb.com/team/' + new URL(u).searchParams.get('id') + '.png' }] });
+    if (u.includes('lookupleague.php')) return json({ leagues: [{ strBadge: 'https://r2.thesportsdb.com/league/' + new URL(u).searchParams.get('id') + '.png' }] });
     if (u.includes('eventstv.php')) {
       return json({ tvevents: [
         { idEvent: '500', strChannel: 'Sky Sport Bundesliga 1', strCountry: 'Germany' },
@@ -58,5 +60,13 @@ test('premium TheSportsDB: TV channels attached, live score applied, API-Sports 
   assert.equal(golf.status, 'live');
   assert.equal(golf.tv[0].channel, 'Sky Sport Golf');
   assert.equal(meta.status().sportsdb_premium, true);
+  // Badges: API-Sports had none here, TheSportsDB's looked-up ones are used; golf gets its tour logo.
+  assert.equal(game.home_logo, 'https://r2.thesportsdb.com/team/133664.png');
+  assert.equal(golf.league_logo, 'https://r2.thesportsdb.com/league/4425.png');
+  assert.ok(!('_ids' in game) && !('_ids' in golf));
+  // Looked up once only.
+  const lookups = calls.filter((u) => u.includes('lookupteam')).length;
+  await meta.refreshSports();
+  assert.equal(calls.filter((u) => u.includes('lookupteam')).length, lookups);
   rmSync(dir, { recursive: true, force: true });
 });
