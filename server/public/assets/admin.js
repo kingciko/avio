@@ -353,6 +353,79 @@ loaders.orders = async () => {
 };
 $('oq').addEventListener('input', debounce(() => loaders.orders()));
 
+// ---------- sports data
+
+const SPORT_DE = {
+  FOOTBALL: 'Fußball', BASKETBALL: 'Basketball', ICE_HOCKEY: 'Eishockey', TENNIS: 'Tennis', AMERICAN_FOOTBALL: 'American Football',
+  MOTORSPORT: 'Motorsport', FIGHT: 'Kampfsport', HANDBALL: 'Handball', VOLLEYBALL: 'Volleyball', DARTS: 'Darts', SNOOKER: 'Snooker',
+  WINTER: 'Wintersport', CYCLING: 'Radsport', GOLF: 'Golf', RUGBY: 'Rugby', ATHLETICS: 'Leichtathletik', CRICKET: 'Cricket',
+  BASEBALL: 'Baseball', OTHER: 'Weiterer Sport'
+};
+const SPORT_STATUS = { live: ['Live', 'live'], scheduled: ['Geplant', 'trial'], finished: ['Beendet', 'unused'], cancelled: ['Abgesagt', 'expired'] };
+let sportsData = null;
+
+function logoImg(url) {
+  return url ? el('img', { src: url, alt: '', class: 'logo-sm', loading: 'lazy', referrerpolicy: 'no-referrer' }) : null;
+}
+
+function renderSports() {
+  if (!sportsData) return;
+  const q = $('spQ').value.trim().toLowerCase();
+  const sport = $('spSport').value, status = $('spStatus').value, source = $('spSource').value, tvOnly = $('spTv').value === '1';
+  const list = sportsData.fixtures.filter((f) =>
+    (!sport || f.sport === sport) && (!status || f.status === status) && (!source || f.source === source) &&
+    (!tvOnly || (f.tv && f.tv.length)) &&
+    (!q || [f.home, f.away, f.title, f.league, f.country, ...(f.tv || []).map((t) => t.channel)].filter(Boolean).join(' ').toLowerCase().includes(q)));
+  const rows = list.slice(0, 1500).map((f) => {
+    const st = SPORT_STATUS[f.status] || [f.status, ''];
+    const match = f.home
+      ? el('div', {}, el('div', { class: 'team-line' }, logoImg(f.home_logo), f.home), el('div', { class: 'team-line' }, logoImg(f.away_logo), f.away))
+      : el('div', {}, f.title || '–');
+    return el('tr', {},
+      el('td', {}, fmtTime(f.start)),
+      el('td', {}, SPORT_DE[f.sport] || f.sport),
+      el('td', {}, el('div', { class: 'team-line' }, logoImg(f.league_logo), f.league || '–'), f.country ? el('div', { class: 'muted' }, f.country) : null),
+      el('td', {}, match),
+      el('td', {}, el('span', { class: 'badge ' + st[1] }, st[0] + (f.status === 'live' && f.elapsed != null ? ` ${f.elapsed}'` : ''))),
+      el('td', { class: 'score' }, f.score_home != null && f.score_away != null ? `${f.score_home}:${f.score_away}` : '–'),
+      el('td', { class: 'tv-list' }, f.tv && f.tv.length ? f.tv.map((t) => t.channel + (t.country ? ` (${t.country})` : '')).join(', ') : '–'),
+      el('td', {}, f.source === 'api-sports' ? 'API-Sports' : 'TheSportsDB'));
+  });
+  $('sportsRows').replaceChildren(...(rows.length ? rows
+    : [el('tr', {}, el('td', { colspan: 8, class: 'muted' }, sportsData.fixtures.length ? 'Keine Treffer für diese Filter.' : 'Noch keine Sportdaten abgerufen. Schlüssel in der docker-compose.yml prüfen und „Jetzt neu abrufen“ drücken.'))]));
+  const bySport = {};
+  for (const f of sportsData.fixtures) bySport[f.sport] = (bySport[f.sport] || 0) + 1;
+  const live = sportsData.fixtures.filter((f) => f.status === 'live').length;
+  const withTv = sportsData.fixtures.filter((f) => f.tv && f.tv.length).length;
+  const st = sportsData.status || {};
+  $('sportsSummary').textContent = `${sportsData.fixtures.length} Spiele/Ereignisse · ${live} live · ${withTv} mit TV-Sender · angezeigt: ${list.length}` +
+    (list.length > 1500 ? ' (die ersten 1500)' : '') + ' · ' +
+    Object.entries(bySport).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${SPORT_DE[k] || k} ${n}`).join(', ') +
+    ` · API-Sports: ${st.api_sports ? 'an' : 'aus'} · TheSportsDB: ${st.sportsdb_premium ? 'Premium' : 'kostenlos'}` +
+    ` · Stand ${new Date(sportsData.generated).toLocaleTimeString('de-DE')}`;
+}
+
+loaders.sports = async () => {
+  try {
+    sportsData = await api('sports');
+    const sel = $('spSport');
+    const current = sel.value;
+    const sports = [...new Set(sportsData.fixtures.map((f) => f.sport))].sort((a, b) => (SPORT_DE[a] || a).localeCompare(SPORT_DE[b] || b));
+    sel.replaceChildren(el('option', { value: '' }, 'Alle Sportarten'), ...sports.map((k) => el('option', { value: k }, SPORT_DE[k] || k)));
+    sel.value = sports.includes(current) ? current : '';
+    renderSports();
+  } catch (e) { fail(e); }
+};
+for (const id of ['spSport', 'spStatus', 'spSource', 'spTv']) $(id).addEventListener('change', renderSports);
+$('spQ').addEventListener('input', debounce(renderSports));
+$('spRefresh').addEventListener('click', async () => {
+  try {
+    await api('meta/refresh', { method: 'POST', body: {} });
+    $('sportsSummary').textContent = 'Abruf läuft … die Liste lädt in ein paar Sekunden neu.';
+    setTimeout(() => loaders.sports(), 6000);
+  } catch (e) { fail(e); }
+});
+
 // ---------- settings
 
 loaders.settings = async () => {

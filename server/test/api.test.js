@@ -395,6 +395,13 @@ test('meta: sports, TMDB and EPG only for devices with trial/licence', async () 
   assert.equal(progs[0][2], 'Bayern & Dortmund');
   assert.equal((await call('POST', '/api/v1/meta/epg', { ...dev, country: 'XX' })).status, 400);
 
+  // Admin sees everything that was fetched.
+  const adm = await adminCall('GET', 'sports');
+  assert.equal(adm.status, 200);
+  assert.equal(adm.body.fixtures.length, 2);
+  assert.equal(adm.body.status.api_sports, true);
+  assert.equal((await call('GET', '/api/admin/sports')).status, 401);
+
   // Expired trial → no data.
   app.db.prepare('UPDATE devices SET trial_until = 0 WHERE device_id = ?').run(ID);
   assert.equal((await call('POST', '/api/v1/meta/sports', dev)).status, 402);

@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>AVIO Admin</title>
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=3">
+<link rel="stylesheet" href="/assets/style.css?v=4">
 </head>
 <body>
 
@@ -31,6 +31,7 @@
       <button data-tab="licenses">Lizenzen</button>
       <button data-tab="devices">Geräte</button>
       <button data-tab="orders">Bestellungen</button>
+      <button data-tab="sports">Sportdaten</button>
       <button data-tab="settings">Einstellungen</button>
       <button data-tab="log">Protokoll</button>
       <button data-tab="account">Konto</button>
@@ -116,6 +117,28 @@
       </table></div>
     </section>
 
+    <!-- Sports data the server fetched (API-Sports, TheSportsDB) -->
+    <section data-view="sports" hidden>
+      <h2>Sportdaten</h2>
+      <p class="muted">Alles, was der Server bei API-Sports und TheSportsDB abgerufen hat (heute und morgen). Die App zeigt davon nur Spiele, die sie im EPG oder über die TV-Liste einem Sender der Playlist zuordnen kann.</p>
+      <div id="sportsSummary" class="notice info"></div>
+      <div class="toolbar">
+        <input id="spQ" placeholder="Suchen: Mannschaft, Liga, Sender">
+        <select id="spSport"><option value="">Alle Sportarten</option></select>
+        <select id="spStatus">
+          <option value="">Alle Status</option><option value="live">Live</option><option value="scheduled">Geplant</option>
+          <option value="finished">Beendet</option><option value="cancelled">Abgesagt/verschoben</option>
+        </select>
+        <select id="spSource"><option value="">Alle Quellen</option><option value="api-sports">API-Sports</option><option value="thesportsdb">TheSportsDB</option></select>
+        <select id="spTv"><option value="">Mit und ohne TV</option><option value="1">Nur mit TV-Sender</option></select>
+        <button class="btn" type="button" id="spRefresh">Jetzt neu abrufen</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Anstoß</th><th>Sportart</th><th>Liga</th><th>Begegnung</th><th>Status</th><th>Stand</th><th>TV-Sender</th><th>Quelle</th></tr></thead>
+        <tbody id="sportsRows"></tbody>
+      </table></div>
+    </section>
+
     <!-- Settings -->
     <section data-view="settings" hidden>
       <h2>Einstellungen</h2>
@@ -191,6 +214,6 @@
   <div class="row end mt"><button class="btn" id="menuClose" type="button">Schließen</button></div>
 </dialog>
 
-<script src="/assets/admin.js?v=3"></script>
+<script src="/assets/admin.js?v=4"></script>
 </body>
 </html>

@@ -406,8 +406,8 @@ export function createMeta(db, dataDir, options = {}) {
     return sportsRunning;
   }
 
-  /** Fixtures from 4 h ago to 48 h ahead, API-Sports first. */
-  function sports() {
+  /** Fixtures from 4 h ago to 48 h ahead, API-Sports first. `all`: everything fetched (admin view). */
+  function sports({ all = false } = {}) {
     const t = now();
     const primary = [];
     for (const kind of cfg.apiSportsSports) {
@@ -422,7 +422,8 @@ export function createMeta(db, dataDir, options = {}) {
       return f;
     });
     const seen = new Set();
-    const inWindow = (f) => !seen.has(f.id) && seen.add(f.id) && f.start >= t - 4 * HOUR && f.start <= t + 48 * HOUR && f.status !== 'cancelled';
+    const inWindow = (f) => !seen.has(f.id) && seen.add(f.id) &&
+      (all || (f.start >= t - 4 * HOUR && f.start <= t + 48 * HOUR && f.status !== 'cancelled'));
     return { v: 1, generated: t, fixtures: mergeFixtures(primary.filter(inWindow), secondary.filter(inWindow)) };
   }
 

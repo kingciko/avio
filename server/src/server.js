@@ -235,6 +235,7 @@ export function createApp(options = {}) {
       if (sub === 'orders' && m === 'GET') return send(res, 200, shop.listOrders(db, Object.fromEntries(url.searchParams)));
       if (sub === 'events' && m === 'GET') return send(res, 200, admin.events(db, Number(url.searchParams.get('limit'))));
       if (sub === 'meta' && m === 'GET') return send(res, 200, meta.status());
+      if (sub === 'sports' && m === 'GET') return send(res, 200, { ...meta.sports({ all: true }), status: meta.status() });
       if (sub === 'meta/refresh' && m === 'POST') { meta.refreshSports().catch(() => {}); return send(res, 200, { ok: true }); }
     }
 
