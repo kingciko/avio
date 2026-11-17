@@ -81,7 +81,7 @@ Lizenz weiter (signierte Anfragen). Die API-Schlüssel stehen dadurch nicht mehr
 | Variable | Wofür |
 |---|---|
 | `APISPORTS_KEY` | api-sports.io: Spielpläne, Live-Stand und Logos für Fußball, Basketball, Eishockey, Handball, Volleyball, American Football |
-| `SPORTSDB_KEY` | TheSportsDB (Standard `123` = kostenloser Testschlüssel): Tennis, Motorsport, Kampfsport, Darts, Snooker, Radsport, Golf, Rugby … |
+| `SPORTSDB_KEY` | TheSportsDB (Standard `123` = kostenloser Testschlüssel): Tennis, Motorsport, Kampfsport, Darts, Snooker, Radsport, Golf, Rugby … Mit **Premium-Schlüssel** zusätzlich alle Sportarten, die **TV-Sender je Spiel** und Live-Stände (alle 3 Min., `SPORTSDB_LIVE_MINUTES`); Spielplan dann alle 2 h. |
 | `TMDB_API_KEY` | Film-/Serien-Infos, Besetzung, Trailer, Altersfreigaben (Cache 7 Tage) |
 | `SPORTS_COUNTRIES` | Länder/Wettbewerbe, die übernommen werden (API-Sports-Namen, z. B. `Germany,England,World,Europe`) |
 | `APISPORTS_SPORTS` | optional, Standard `football,basketball,hockey,handball,volleyball,american-football` |

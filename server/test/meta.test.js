@@ -1,0 +1,62 @@
+// TheSportsDB premium: TV channels per event and live scores.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openDb } from '../src/db.js';
+import { createMeta, metaConfig } from '../src/meta.js';
+
+test('premium TheSportsDB: TV channels attached, live score applied, API-Sports game gets the channels', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'avio-meta-'));
+  const db = openDb(dir);
+  const kickoff = Date.now() - 20 * 60_000;
+  const iso = new Date(kickoff).toISOString().slice(0, 19);
+  const calls = [];
+  const json = (v) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } });
+  const fetchImpl = async (url, init) => {
+    const u = String(url);
+    calls.push(u);
+    if (u.includes('api-sports.io')) {
+      return json({ errors: [], response: [{ fixture: { id: 9, date: new Date(kickoff).toISOString(), status: { short: '1H', elapsed: 20 } },
+        league: { name: 'Bundesliga', country: 'Germany' }, teams: { home: { name: 'Bayern München' }, away: { name: 'Borussia Dortmund' } },
+        goals: { home: 1, away: 0 } }] });
+    }
+    if (u.includes('eventsday.php') && u.includes('s=Soccer')) {
+      return json({ events: [{ idEvent: '500', strSport: 'Soccer', strHomeTeam: 'Bayern Munich', strAwayTeam: 'Dortmund',
+        strLeague: 'German Bundesliga', strCountry: 'Germany', strTimestamp: iso }] });
+    }
+    if (u.includes('eventsday.php') && u.includes('s=Golf')) {
+      return json({ events: [{ idEvent: '600', strSport: 'Golf', strEvent: 'RSM Classic', strLeague: 'PGA Tour', strTimestamp: iso }] });
+    }
+    if (u.includes('eventsday.php')) return json({ events: null });
+    if (u.includes('eventstv.php')) {
+      return json({ tvevents: [
+        { idEvent: '500', strChannel: 'Sky Sport Bundesliga 1', strCountry: 'Germany' },
+        { idEvent: '500', strChannel: 'Sky Sport Bundesliga 1', strCountry: 'Germany' },
+        { idEvent: '600', strChannel: 'Sky Sport Golf', strCountry: 'Germany' }
+      ] });
+    }
+    if (u.includes('/v2/json/livescore/all')) {
+      assert.equal(init.headers['X-API-KEY'], 'premiumkey');
+      return json({ livescore: [{ idEvent: '600', strStatus: 'In Progress', strProgress: 'R2', intHomeScore: null }] });
+    }
+    throw new Error('unexpected ' + u);
+  };
+  const meta = createMeta(db, dir, { fetch: fetchImpl, sportsDbDelay: 0,
+    config: { ...metaConfig({}), apiSportsKey: 'k', apiSportsSports: ['football'], countries: ['Germany'], sportsDbKey: 'premiumkey' } });
+  await meta.refreshSports();
+  // Premium asks TheSportsDB for football too (for the TV channels).
+  assert.ok(calls.some((u) => u.includes('s=Soccer')));
+  const { fixtures } = meta.sports();
+  assert.equal(fixtures.length, 2);
+  const game = fixtures.find((f) => f.sport === 'FOOTBALL');
+  assert.equal(game.source, 'api-sports');
+  assert.equal(game.score_home, 1);
+  assert.deepEqual(game.tv, [{ channel: 'Sky Sport Bundesliga 1', country: 'Germany' }]);
+  const golf = fixtures.find((f) => f.sport === 'GOLF');
+  assert.equal(golf.status, 'live');
+  assert.equal(golf.tv[0].channel, 'Sky Sport Golf');
+  assert.equal(meta.status().sportsdb_premium, true);
+  rmSync(dir, { recursive: true, force: true });
+});

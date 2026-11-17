@@ -24,7 +24,9 @@ data class Fixture(
     val scoreAway: Int?,
     val homeLogo: String?,
     val awayLogo: String?,
-    val leagueLogo: String?
+    val leagueLogo: String?,
+    /** TV channels that show it (TheSportsDB premium), e.g. "Sky Sport Bundesliga 1". */
+    val tv: List<String> = emptyList()
 ) {
     val hasTeams get() = !home.isNullOrBlank() && !away.isNullOrBlank()
     val live get() = status == "live"
@@ -59,7 +61,8 @@ object SportsFixtures {
                 home = o.str("home"), away = o.str("away"), title = o.str("title"), startMs = o.optLong("start"),
                 status = o.optString("status", "scheduled"), elapsed = o.int("elapsed"),
                 scoreHome = o.int("score_home"), scoreAway = o.int("score_away"),
-                homeLogo = o.str("home_logo"), awayLogo = o.str("away_logo"), leagueLogo = o.str("league_logo")
+                homeLogo = o.str("home_logo"), awayLogo = o.str("away_logo"), leagueLogo = o.str("league_logo"),
+                tv = o.optJSONArray("tv")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("channel")?.takeIf(String::isNotBlank) } }.orEmpty()
             )
         }
     }

@@ -117,4 +117,15 @@ class SportsGuideTest {
         // Golf at a time no round is played: no match.
         assertNull(FixtureMatcher.match(Sport.GOLF, "Golf: PGA Tour", null, kickoff + 20 * 3_600_000L, kickoff + 22 * 3_600_000L, list))
     }
+
+    @Test fun tvListingsFindThePlaylistChannel() {
+        val sky = LiveChannel("s1", "DE: Sky Sport Bundesliga 1 HD", null, "g", "http://x/s1", null, 0, null)
+        val other = LiveChannel("s2", "DE: Sky Sport News HD", null, "g", "http://x/s2", null, 0, null)
+        val game = fx("1", "Bayern München", "Borussia Dortmund").copy(tv = listOf("Sky Sport Bundesliga 1"))
+        // The provider's guide has nothing for it – the TV listing alone puts it on the right channel.
+        val out = SportsGuide.withFixtures(emptyList(), listOf(game), kickoff - 3_600_000L, listOf(sky, other))
+        assertEquals(1, out.size)
+        assertEquals(listOf("s1"), out[0].channels.map { it.key })
+        assertEquals(kickoff, out[0].startMs)
+    }
 }

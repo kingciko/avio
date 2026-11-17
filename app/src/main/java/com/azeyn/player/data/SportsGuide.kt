@@ -162,7 +162,7 @@ object SportsGuide {
             }
         }
         val fixtures = runCatching { SportsFixtures.load(force) }.getOrDefault(emptyList())
-        val events = withFixtures(index.events(), fixtures, now).sortedWith(compareByDescending<SportEvent> { it.isLive(now) }.thenBy { it.startMs }.thenBy { it.title })
+        val events = withFixtures(index.events(), fixtures, now, channels, end).sortedWith(compareByDescending<SportEvent> { it.isLive(now) }.thenBy { it.startMs }.thenBy { it.title })
         cache = playlistId to (now to events)
         events
     }
@@ -178,7 +178,13 @@ object SportsGuide {
      * Sports the schedule has nothing for at all (e.g. winter sports) are kept
      * only when the guide marks them live or they have not started yet.
      */
-    internal fun withFixtures(events: List<SportEvent>, fixtures: List<Fixture>, now: Long): List<SportEvent> {
+    internal fun withFixtures(
+        events: List<SportEvent>,
+        fixtures: List<Fixture>,
+        now: Long,
+        channels: List<LiveChannel> = emptyList(),
+        until: Long = now + 48 * 60 * 60_000L
+    ): List<SportEvent> {
         val unconfirmed = { e: SportEvent -> e.liveMarked || e.startMs > now }
         if (fixtures.isEmpty()) return events.filter(unconfirmed)
         val covered = fixtures.map { it.sport }.toSet()
@@ -202,6 +208,27 @@ object SportsGuide {
                 fixture = f
             )
             byFixture[f.id] = merged
+        }
+        // TV listings: the schedule knows the broadcaster, the playlist has that channel.
+        if (channels.isNotEmpty() && fixtures.any { it.tv.isNotEmpty() }) {
+            val byName = HashMap<String, MutableList<LiveChannel>>()
+            channels.forEach { c -> ExtraEpg.keys(c.name).firstOrNull()?.let { byName.getOrPut(it) { ArrayList() }.add(c) } }
+            for (f in fixtures) {
+                if (f.tv.isEmpty() || f.finished || f.startMs >= until || f.startMs < now - 3 * 60 * 60_000L) continue
+                val tvChannels = f.tv.flatMap { name -> ExtraEpg.keys(name).firstOrNull()?.let { byName[it] }.orEmpty() }
+                if (tvChannels.isEmpty()) continue
+                val old = byFixture[f.id]
+                byFixture[f.id] = old?.copy(channels = (old.channels + tvChannels).distinctBy { it.key }) ?: SportEvent(
+                    id = "fx|" + f.id,
+                    title = if (f.hasTeams) f.home + " – " + f.away else f.title ?: f.league ?: f.sport.label,
+                    sport = f.sport,
+                    startMs = f.startMs,
+                    endMs = f.startMs + (if (f.sport == Sport.FOOTBALL) 2 else 3) * 60 * 60_000L,
+                    competition = f.league,
+                    channels = tvChannels.distinctBy { it.key },
+                    fixture = f
+                )
+            }
         }
         return byFixture.values.filter { it.fixture?.finished != true && it.endMs > now } + rest
     }

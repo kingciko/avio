@@ -28,7 +28,8 @@ export function metaConfig(env = process.env) {
     countries: list(env.SPORTS_COUNTRIES,
       'Germany,England,Spain,Italy,France,Turkey,Netherlands,Portugal,Austria,Switzerland,Belgium,Scotland,World,Europe,USA'),
     sportsDbKey: String(env.SPORTSDB_KEY || '123').trim(),
-    sportsDbRefreshHours: Number(env.SPORTSDB_REFRESH_HOURS || 6),
+    sportsDbRefreshHours: Number(env.SPORTSDB_REFRESH_HOURS || 0),   // 0 = automatic (premium 2 h, free 6 h)
+    sportsDbLiveMinutes: Number(env.SPORTSDB_LIVE_MINUTES || 3),
     tmdbKey: String(env.TMDB_API_KEY || '').trim(),
     tmdbTtlDays: Number(env.TMDB_CACHE_DAYS || 7),
     epgMaxAgeHours: Number(env.EPG_MAX_AGE_HOURS || 20),
@@ -158,13 +159,46 @@ export function fromSportsDb(e) {
 function sameMatch(a, b) {
   if (a.sport !== b.sport || Math.abs(a.start - b.start) > 45 * 60_000) return false;
   if (!a.home || !b.home) return a.title && b.title && teamKey(a.title) === teamKey(b.title);
-  return teamKey(a.home) === teamKey(b.home) && teamKey(a.away) === teamKey(b.away);
+  return sameTeam(a.home, b.home) && sameTeam(a.away, b.away);
+}
+
+const GENERIC_TEAM_WORDS = new Set(['united', 'city', 'real', 'borussia', 'eintracht', 'dynamo', 'dinamo', 'athletic', 'atletico',
+  'olympique', 'racing', 'union', 'sporting', 'town', 'county', 'rovers', 'wanderers', 'saint', 'stade', 'inter', 'young', 'boys']);
+/** "Bayern München" = "Bayern Munich", "Borussia Mönchengladbach" ≠ "Borussia Dortmund". */
+export function sameTeam(a, b) {
+  const ka = teamKey(a), kb = teamKey(b);
+  if (ka === kb) return true;
+  const wb = new Set(kb.split(' '));
+  return ka.split(' ').some((w) => w.length >= 4 && !GENERIC_TEAM_WORDS.has(w) && wb.has(w));
 }
 
 export function mergeFixtures(primary, secondary) {
-  const out = [...primary];
-  for (const f of secondary) if (!out.some((g) => sameMatch(g, f))) out.push(f);
+  const out = primary.map((f) => ({ ...f }));
+  for (const f of secondary) {
+    const same = out.find((g) => sameMatch(g, f));
+    if (!same) { out.push(f); continue; }
+    // Same game from both sources: keep API-Sports, add TheSportsDB's TV channels and missing logos.
+    if (f.tv?.length) same.tv = [...(same.tv || []), ...f.tv];
+    same.home_logo ||= f.home_logo; same.away_logo ||= f.away_logo; same.league_logo ||= f.league_logo;
+  }
   return out.sort((a, b) => a.start - b.start);
+}
+
+/** One TV listing of TheSportsDB (premium) → { event, channel, country }. */
+export function fromTvListing(t) {
+  const event = t?.idEvent ? String(t.idEvent) : null;
+  const channel = String(t?.strChannel || '').trim();
+  if (!event || !channel) return null;
+  return { event, channel, country: t.strCountry || null };
+}
+
+/** v2 live score row → { id, status, elapsed, score_home, score_away }. */
+export function fromLiveScore(l) {
+  if (!l?.idEvent) return null;
+  const progress = String(l.strProgress ?? '').match(/\d+/);
+  const status = normStatus(l.strStatus || (progress ? 'LIVE' : 'NS'));
+  return { id: `tsdb-${l.idEvent}`, status, elapsed: progress ? Number(progress[0]) : null,
+    score_home: num(l.intHomeScore), score_away: num(l.intAwayScore) };
 }
 
 // ---------------------------------------------------------------- the hub
@@ -236,10 +270,15 @@ export function createMeta(db, dataDir, options = {}) {
     return null;
   }
 
-  // ---------- TheSportsDB (free key "123" works with fewer results)
+  // ---------- TheSportsDB (free key "123" works with fewer results; premium: all games, TV channels, live scores)
+  const premium = !!cfg.sportsDbKey && !['123', '3', '1'].includes(cfg.sportsDbKey);
+  const sportsDbHours = cfg.sportsDbRefreshHours || (premium ? 2 : 6);
+  const v1 = (path) => `https://www.thesportsdb.com/api/v1/json/${encodeURIComponent(cfg.sportsDbKey)}/${path}`;
+
   async function refreshSportsDb() {
     const t = now();
-    const skip = new Set(cfg.apiSportsKey ? cfg.apiSportsSports.map((k) => COVERED_BY_API_SPORTS[k]).filter(Boolean) : []);
+    // Premium covers every sport (and knows the TV channels); the free key only what API-Sports doesn't.
+    const skip = new Set(cfg.apiSportsKey && !premium ? cfg.apiSportsSports.map((k) => COVERED_BY_API_SPORTS[k]).filter(Boolean) : []);
     const sports = Object.keys(SPORTSDB_SPORTS).filter((s) => !skip.has(s) && s !== 'Winter Sports');
     const countries = new Set(cfg.countries.map((c) => c.toLowerCase()));
     const list = [];
@@ -247,7 +286,7 @@ export function createMeta(db, dataDir, options = {}) {
     for (const day of [ISO(t), ISO(t + DAY)]) {
       for (const s of sports) {
         try {
-          const url = `https://www.thesportsdb.com/api/v1/json/${encodeURIComponent(cfg.sportsDbKey)}/eventsday.php?d=${day}&s=${encodeURIComponent(s)}`;
+          const url = v1(`eventsday.php?d=${day}&s=${encodeURIComponent(s)}`);
           const { json } = await fetchJson(fetchImpl, url);
           for (const e of json.events || []) {
             const f = fromSportsDb(e);
@@ -255,16 +294,59 @@ export function createMeta(db, dataDir, options = {}) {
             if (f && (!f.home || !f.country || !countries.size || countries.has(f.country.toLowerCase()) || f.sport !== 'FOOTBALL')) list.push(f);
           }
         } catch (e) { errors++; lastError = e.message; }
-        if (options.sportsDbDelay !== 0) await new Promise((r) => setTimeout(r, options.sportsDbDelay ?? 2200));   // 30 req/min on the free key
+        // Free key: 30 requests/min, premium: 100/min.
+        if (options.sportsDbDelay !== 0) await new Promise((r) => setTimeout(r, options.sportsDbDelay ?? (premium ? 700 : 2200)));
+      }
+    }
+    // Premium: which TV channel shows which event (all countries).
+    let tvCount = 0;
+    if (premium) {
+      const byEvent = {};
+      for (const day of [ISO(t), ISO(t + DAY)]) {
+        try {
+          const { json } = await fetchJson(fetchImpl, v1(`eventstv.php?d=${day}`));
+          for (const row of json.tvevents || json.tvevent || json.events || []) {
+            const tv = fromTvListing(row);
+            if (!tv) continue;
+            const list2 = (byEvent[tv.event] ||= []);
+            if (!list2.some((x) => x.channel === tv.channel)) { list2.push({ channel: tv.channel, country: tv.country }); tvCount++; }
+          }
+        } catch (e) { errors++; lastError = 'TV: ' + e.message; }
+      }
+      for (const f of list) {
+        const tv = byEvent[f.id.replace(/^tsdb-/, '')];
+        if (tv) f.tv = tv.slice(0, 40);
       }
     }
     cachePut('tsdb-fixtures', { list, at: t });
-    note('thesportsdb', { ok: t, error: errors ? `${errors} Fehler, zuletzt: ${lastError}` : null, fixtures: list.length });
+    note('thesportsdb', { ok: t, error: errors ? `${errors} Fehler, zuletzt: ${lastError}` : null, fixtures: list.length,
+      premium, tv: tvCount });
   }
 
   function sportsDbDue() {
     const row = cacheGet('tsdb-fixtures');
-    return !row || now() - JSON.parse(row.value).at >= cfg.sportsDbRefreshHours * HOUR;
+    return !row || now() - JSON.parse(row.value).at >= sportsDbHours * HOUR;
+  }
+
+  /** Premium live scores (v2), only while TheSportsDB games are running. */
+  async function refreshSportsDbLive() {
+    const t = now();
+    const list = JSON.parse(cacheGet('tsdb-fixtures')?.value || '{"list":[]}').list;
+    const running = list.some((f) => f.status !== 'finished' && f.start <= t + 5 * 60_000 && f.start >= t - 5 * HOUR);
+    const last = JSON.parse(cacheGet('tsdb-live')?.value || '{"at":0}').at;
+    if (!running || t - last < cfg.sportsDbLiveMinutes * 60_000) return;
+    const res = await fetchImpl('https://www.thesportsdb.com/api/v2/json/livescore/all', {
+      headers: { Accept: 'application/json', 'X-API-KEY': cfg.sportsDbKey }, signal: AbortSignal.timeout(20_000)
+    });
+    if (!res.ok) throw new Error(`Live: HTTP ${res.status}`);
+    const json = await res.json();
+    const byId = {};
+    for (const row of json.livescore || json.livescores || []) {
+      const l = fromLiveScore(row);
+      if (l) byId[l.id] = l;
+    }
+    cachePut('tsdb-live', { at: t, byId });
+    note('thesportsdb', { live_at: t, live: Object.keys(byId).length });
   }
 
   let sportsRunning = null;
@@ -283,6 +365,9 @@ export function createMeta(db, dataDir, options = {}) {
       if (sportsDbDue()) {
         try { await refreshSportsDb(); } catch (e) { note('thesportsdb', { error: e.message, error_at: now() }); }
       }
+      if (premium) {
+        try { await refreshSportsDbLive(); } catch (e) { note('thesportsdb', { error: e.message, error_at: now() }); }
+      }
     })().finally(() => { sportsRunning = null; });
     return sportsRunning;
   }
@@ -295,7 +380,13 @@ export function createMeta(db, dataDir, options = {}) {
       const row = cacheGet(`as-fixtures:${kind}`);
       if (row) primary.push(...Object.values(JSON.parse(row.value).byDay || {}).flat());
     }
-    const secondary = JSON.parse(cacheGet('tsdb-fixtures')?.value || '{"list":[]}').list;
+    const live = JSON.parse(cacheGet('tsdb-live')?.value || '{"byId":{}}');
+    const fresh = t - (live.at || 0) < 30 * 60_000;
+    const secondary = JSON.parse(cacheGet('tsdb-fixtures')?.value || '{"list":[]}').list.map((f) => {
+      const l = fresh && live.byId?.[f.id];
+      if (l) return { ...f, status: l.status, elapsed: l.elapsed, score_home: l.score_home ?? f.score_home, score_away: l.score_away ?? f.score_away };
+      return f;
+    });
     const seen = new Set();
     const inWindow = (f) => !seen.has(f.id) && seen.add(f.id) && f.start >= t - 4 * HOUR && f.start <= t + 48 * HOUR && f.status !== 'cancelled';
     return { v: 1, generated: t, fixtures: mergeFixtures(primary.filter(inWindow), secondary.filter(inWindow)) };
@@ -411,7 +502,7 @@ export function createMeta(db, dataDir, options = {}) {
 
   function status() {
     return {
-      api_sports: !!cfg.apiSportsKey, sportsdb: !!cfg.sportsDbKey, tmdb: !!cfg.tmdbKey,
+      api_sports: !!cfg.apiSportsKey, sportsdb: !!cfg.sportsDbKey, sportsdb_premium: premium, tmdb: !!cfg.tmdbKey,
       sports: cfg.apiSportsSports, countries: cfg.countries, daily_limit: cfg.apiSportsDailyLimit,
       sources: state.sources
     };
