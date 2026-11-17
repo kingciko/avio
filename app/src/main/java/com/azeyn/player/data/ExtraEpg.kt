@@ -132,6 +132,10 @@ object ExtraEpg {
                 synchronized(programmes) { c.key !in matches } && (countryOf[c.key] == code || countryOf[c.key] == null)
             }
             if (open.isEmpty()) continue
+            // Prepared by the AVIO server (small JSON), else the full XMLTV file directly.
+            val cloud = runCatching { fromServer(app, code, force) }
+                .onFailure { AppLog.w("ExtraEpg", "${countryName(code)}: Server nicht lesbar", it) }.getOrNull()
+            if (cloud != null && runCatching { withContext(Dispatchers.IO) { parseCompact(cloud, open) } }.isSuccess) continue
             val file = runCatching { download(app, code, force) }
                 .onFailure { AppLog.w("ExtraEpg", "${countryName(code)}: nicht ladbar", it) }.getOrNull() ?: continue
             runCatching { withContext(Dispatchers.IO) { parse(file, open) } }
@@ -157,6 +161,90 @@ object ExtraEpg {
         tmp.renameTo(file)
         AppLog.i("ExtraEpg", "${countryName(code)} geladen (${file.length() / 1024} KB)")
         file
+    }
+
+    /** Compact guide from the AVIO server, kept 6 hours on the device. */
+    private suspend fun fromServer(context: Context, code: String, force: Boolean): File? {
+        val dir = File(context.filesDir, "epg").apply { mkdirs() }
+        val file = File(dir, "cloud_${code}.json")
+        if (!force && file.exists() && System.currentTimeMillis() - file.lastModified() < 6 * 60 * 60 * 1000L) return file
+        val text = AvioCloud.call("epg", org.json.JSONObject().put("country", code))
+        if (text == null) return file.takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < MAX_AGE_MS * 2 }
+        withContext(Dispatchers.IO) {
+            val tmp = File(dir, "cloud_${code}.tmp")
+            tmp.writeText(text)
+            tmp.renameTo(file)
+        }
+        AppLog.i("ExtraEpg", "${countryName(code)} vom AVIO-Server (${file.length() / 1024} KB)")
+        return file
+    }
+
+    /** {channels: [{id, names, icon}], programmes: {id: [[startSec, stopSec, title, desc]]}} */
+    private fun parseCompact(file: File, open: List<LiveChannel>) {
+        val byId = HashMap<String, LiveChannel>()
+        open.forEach { c -> c.epgId?.lowercase(Locale.ROOT)?.let { byId[it] = c } }
+        val byName = HashMap<String, MutableList<LiveChannel>>()
+        open.forEach { c -> keys(c.name).forEach { byName.getOrPut(it) { ArrayList() }.add(c) } }
+        val wantedIds = HashMap<String, MutableList<LiveChannel>>()
+        val channelIcons = HashMap<String, String>()
+        val found = HashMap<String, MutableList<EpgProgram>>()
+        android.util.JsonReader(file.bufferedReader()).use { r ->
+            r.beginObject()
+            while (r.hasNext()) when (r.nextName()) {
+                "channels" -> {
+                    r.beginArray()
+                    while (r.hasNext()) {
+                        var id = ""
+                        val names = ArrayList<String>()
+                        var icon: String? = null
+                        r.beginObject()
+                        while (r.hasNext()) when (r.nextName()) {
+                            "id" -> id = r.nextString()
+                            "names" -> { r.beginArray(); while (r.hasNext()) names += r.nextString(); r.endArray() }
+                            "icon" -> icon = if (r.peek() == android.util.JsonToken.NULL) { r.nextNull(); null } else r.nextString()
+                            else -> r.skipValue()
+                        }
+                        r.endObject()
+                        icon?.takeIf { it.startsWith("http") }?.let { channelIcons[id] = it }
+                        val hits = LinkedHashSet<LiveChannel>()
+                        byId[id.lowercase(Locale.ROOT)]?.let(hits::add)
+                        (names + id.substringBeforeLast('.')).flatMap(::keys).forEach { k -> byName[k]?.let(hits::addAll) }
+                        if (hits.isNotEmpty()) wantedIds.getOrPut(id) { ArrayList() }.addAll(hits)
+                    }
+                    r.endArray()
+                }
+                "programmes" -> {
+                    r.beginObject()
+                    while (r.hasNext()) {
+                        val id = r.nextName()
+                        if (id !in wantedIds) { r.skipValue(); continue }
+                        val list = found.getOrPut(id) { ArrayList() }
+                        r.beginArray()
+                        while (r.hasNext()) {
+                            r.beginArray()
+                            val start = r.nextLong() * 1000
+                            val stop = r.nextLong() * 1000
+                            val title = r.nextString()
+                            val desc = if (r.peek() == android.util.JsonToken.NULL) { r.nextNull(); null } else r.nextString()
+                            while (r.hasNext()) r.skipValue()
+                            r.endArray()
+                            list += EpgProgram(title, start, stop, desc)
+                        }
+                        r.endArray()
+                    }
+                    r.endObject()
+                }
+                else -> r.skipValue()
+            }
+            r.endObject()
+        }
+        synchronized(programmes) {
+            found.forEach { (id, list) -> programmes[id] = list.sortedBy { it.startMs } }
+            wantedIds.forEach { (id, chans) ->
+                if (id in found || id in channelIcons) chans.forEach { c -> matches.putIfAbsent(c.key, id) }
+                channelIcons[id]?.let { logos[id] = it }
+            }
+        }
     }
 
     /** Reads channels first, matches them to [open], then keeps only their programmes. */

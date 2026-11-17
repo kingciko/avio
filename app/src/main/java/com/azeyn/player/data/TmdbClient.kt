@@ -21,7 +21,8 @@ data class ActorTitles(val movies: List<String>, val series: List<String>)
  */
 object TmdbClient {
     private val key = BuildConfig.TMDB_KEY.trim()
-    val available get() = key.isNotEmpty()
+    /** Via the AVIO server (key stays there) or directly with a built-in key. */
+    val available get() = key.isNotEmpty() || AvioCloud.offers("tmdb")
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
@@ -143,6 +144,16 @@ object TmdbClient {
     private suspend fun get(path: String, vararg params: Pair<String, String?>): JSONObject? {
         val cacheKey = path + params.joinToString { "${it.first}=${it.second}" }
         synchronized(cache) { if (cache.containsKey(cacheKey)) return cache[cacheKey] as JSONObject? }
+        val all = if (params.none { it.first == "language" }) params.toList() + ("language" to AppLanguage.tag()) else params.toList()
+        val viaServer = if (AvioCloud.offers("tmdb")) {
+            val p = JSONObject().apply { all.forEach { (k, v) -> if (v != null) put(k, v) } }
+            AvioCloud.call("tmdb", JSONObject().put("path", path).put("params", p))
+                ?.let { runCatching { JSONObject(it) }.getOrNull() }
+        } else null
+        if (viaServer != null || key.isEmpty()) {
+            synchronized(cache) { cache[cacheKey] = viaServer }
+            return viaServer
+        }
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 val url = HttpUrl.Builder().scheme("https").host("api.themoviedb.org")

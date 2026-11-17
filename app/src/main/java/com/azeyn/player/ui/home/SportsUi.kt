@@ -69,7 +69,7 @@ internal fun homeSportsPicks(events: List<SportEvent>, count: Int): List<SportEv
 /** "LIVE", "20:45" or "Morgen 18:30". */
 private fun whenText(event: SportEvent): String {
     val now = System.currentTimeMillis()
-    if (event.isLive(now)) return tr("LIVE")
+    if (event.isLive(now)) return tr("LIVE") + (event.fixture?.elapsed?.let { " $it'" } ?: "")
     val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(event.startMs))
     val today = Calendar.getInstance()
     val day = Calendar.getInstance().apply { timeInMillis = event.startMs }
@@ -101,8 +101,14 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
             Spacer(Modifier.weight(1f))
             Text(event.sport.icon + " " + tr(event.sport.label), color = Az.Muted, fontSize = 11.sp, maxLines = 1)
         }
-        Text(event.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2,
-            overflow = TextOverflow.Ellipsis)
+        val fixture = event.fixture
+        if (fixture != null && fixture.hasTeams) {
+            TeamLine(fixture.home!!, fixture.homeLogo, fixture.scoreHome.takeIf { live })
+            TeamLine(fixture.away!!, fixture.awayLogo, fixture.scoreAway.takeIf { live })
+        } else {
+            Text(event.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2,
+                overflow = TextOverflow.Ellipsis)
+        }
         Spacer(Modifier.weight(1f))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             event.channels.take(3).forEach { NetImage(it.displayLogo, Modifier.size(width = 34.dp, height = 22.dp)) }
@@ -111,6 +117,18 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
                 color = Az.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+/** Team logo, name and (while live) its score. */
+@Composable
+private fun TeamLine(name: String, logo: String?, score: Int?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (logo != null) NetImage(logo, Modifier.size(20.dp)) else Spacer(Modifier.width(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (score != null) Text(score.toString(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
 
@@ -181,7 +199,10 @@ internal fun SportChannelPicker(event: SportEvent, onDismiss: () -> Unit, onPlay
             Modifier.width(480.dp).background(Az.ElevatedSolid, RoundedCornerShape(4.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(event.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                event.title + (event.fixture?.takeIf { event.isLive() }?.score?.let { "   $it" } ?: ""),
+                color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
             Text(
                 listOfNotNull(event.sport.icon + " " + tr(event.sport.label), event.competition, whenText(event)).joinToString(" · "),
                 color = Az.Muted, fontSize = 13.sp

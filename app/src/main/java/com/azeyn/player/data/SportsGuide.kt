@@ -66,9 +66,16 @@ data class SportEvent(
     val startMs: Long,
     val endMs: Long,
     val competition: String?,
-    val channels: List<LiveChannel>
+    val channels: List<LiveChannel>,
+    /** Game data from the AVIO server (teams, logos, score), when found. */
+    val fixture: Fixture? = null,
+    internal val description: String? = null
 ) {
-    fun isLive(now: Long = System.currentTimeMillis()) = now in startMs until endMs
+    fun isLive(now: Long = System.currentTimeMillis()) = when {
+        fixture?.live == true -> true
+        fixture?.finished == true -> false
+        else -> now in startMs until endMs
+    }
 }
 
 object SportsGuide {
@@ -139,9 +146,39 @@ object SportsGuide {
                 index.add(sport, p, channel, competition("${p.title} ${p.description.orEmpty()}"))
             }
         }
-        val events = index.events().sortedWith(compareByDescending<SportEvent> { it.isLive(now) }.thenBy { it.startMs }.thenBy { it.title })
+        val fixtures = runCatching { SportsFixtures.load(force) }.getOrDefault(emptyList())
+        val events = withFixtures(index.events(), fixtures, now).sortedWith(compareByDescending<SportEvent> { it.isLive(now) }.thenBy { it.startMs }.thenBy { it.title })
         cache = playlistId to (now to events)
         events
+    }
+
+    /**
+     * Joins guide events with the server's fixtures: the same game on several
+     * channels with different titles becomes one event; it gets the official
+     * team names, kickoff, league, logos and score. Finished games are dropped,
+     * events without a fixture stay as they are (sports the server doesn't know).
+     */
+    internal fun withFixtures(events: List<SportEvent>, fixtures: List<Fixture>, now: Long): List<SportEvent> {
+        if (fixtures.isEmpty()) return events
+        val byFixture = LinkedHashMap<String, SportEvent>()
+        val rest = ArrayList<SportEvent>()
+        for (e in events) {
+            val f = FixtureMatcher.match(e.sport, e.title, e.description, e.startMs, e.endMs, fixtures)
+            if (f == null) { rest += e; continue }
+            val merged = byFixture[f.id]?.let { old ->
+                old.copy(channels = (old.channels + e.channels).distinctBy { it.key }, endMs = maxOf(old.endMs, e.endMs))
+            } ?: e.copy(
+                id = "fx|" + f.id,
+                title = if (f.hasTeams) f.home + " – " + f.away else f.title ?: e.title,
+                sport = f.sport,
+                startMs = f.startMs,
+                endMs = maxOf(e.endMs, f.startMs + 60 * 60_000L),
+                competition = f.league ?: e.competition,
+                fixture = f
+            )
+            byFixture[f.id] = merged
+        }
+        return byFixture.values.filter { it.fixture?.finished != true && it.endMs > now } + rest
     }
 
     /** Sport of a programme, or null when it is not a live event. */
@@ -190,7 +227,8 @@ object SportsGuide {
                 val overlap = minOf(a.endMs, p.endMs) - maxOf(a.startMs, p.startMs)
                 kotlin.math.abs(a.startMs - p.startMs) <= 15 * 60_000L && overlap > 0 &&
                     overlap >= minOf(a.endMs - a.startMs, p.endMs - p.startMs) / 2
-            } ?: Entry(SportEvent("$key|${p.startMs}", cleanTitle(p.title), sport, p.startMs, p.endMs, competition, emptyList()))
+            } ?: Entry(SportEvent("$key|${p.startMs}", cleanTitle(p.title), sport, p.startMs, p.endMs, competition, emptyList(),
+                description = p.description))
                 .also(list::add)
             entry.channels.putIfAbsent(channel.key, channel)
             if (entry.event.competition == null && competition != null) entry.event = entry.event.copy(competition = competition)

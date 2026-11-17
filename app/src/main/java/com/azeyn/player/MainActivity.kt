@@ -126,6 +126,7 @@ class MainActivity : ComponentActivity() {
         com.azeyn.player.ui.ImageSetup.install(applicationContext)
         com.azeyn.player.data.AppLog.init(applicationContext)
         com.azeyn.player.data.AppLog.i("App", "Start · Version " + com.azeyn.player.BuildConfig.VERSION_NAME)
+        com.azeyn.player.data.AvioCloud.init(this)
         com.azeyn.player.data.License.load(this)
         setContent {
             // Intro once per app start (not again after rotation), if enabled.
