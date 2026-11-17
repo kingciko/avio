@@ -69,12 +69,20 @@ data class SportEvent(
     val channels: List<LiveChannel>,
     /** Game data from the AVIO server (teams, logos, score), when found. */
     val fixture: Fixture? = null,
-    internal val description: String? = null
+    internal val description: String? = null,
+    /** The guide itself says "live" (title/description). */
+    internal val liveMarked: Boolean = false
 ) {
+    /**
+     * LIVE only when it is certain: the server reports the game as running,
+     * or kickoff (from the fixture) has passed, or the guide marks it live.
+     * A replay that merely runs right now is not live.
+     */
     fun isLive(now: Long = System.currentTimeMillis()) = when {
         fixture?.live == true -> true
         fixture?.finished == true -> false
-        else -> now in startMs until endMs
+        fixture != null -> now in startMs until endMs
+        else -> liveMarked && now in startMs until endMs
     }
 }
 
@@ -91,6 +99,13 @@ object SportsGuide {
             "analyse|talk|doku|dokumentation|reportage|best of|classics?|klassiker|teleshopping|sendeschluss|sendepause|" +
             "off air|no signal|replay|re-?run|(ö|o)zet|tekrar|haber|program sonu|kein programm|to be announced|\\btba\\b"
     )
+    /** Replays that only say so in the description or with a short tag. */
+    private val replayHint = rx(
+        "wiederholung|aufzeichnung|zeitversetzt|\\bwdh\\b|\\(w\\)|vom vortag|tekrar|\\breplay\\b|\\bre-?air\\b|" +
+            "\\brediffusion\\b|\\bdiferido\\b|\\bdifferita\\b|\\bfrom (yesterday|last night)\\b|delayed"
+    )
+    /** The guide says it is live. */
+    private val liveMark = rx("\\blive\\b|\\bcanl(ı|i)\\b|\\bdirekt\\b|en direct|en vivo|in diretta|\\bdiretta\\b|\\(l\\)|liveübertragung|live-übertragung")
     /** "A vs B", "A – B", "A - B", "A gegen B". */
     private val matchup = rx("\\S\\s+(vs\\.?|v\\.?|gegen|–|—|-)\\s+\\S")
     /** Words that make a programme on a generic sports channel an event. */
@@ -153,18 +168,28 @@ object SportsGuide {
     }
 
     /**
-     * Joins guide events with the server's fixtures: the same game on several
-     * channels with different titles becomes one event; it gets the official
-     * team names, kickoff, league, logos and score. Finished games are dropped,
-     * events without a fixture stay as they are (sports the server doesn't know).
+     * Cross-checks the guide with the server's schedule: an event is shown
+     * only when a real game/race of that sport starts at that time and the
+     * programme on that channel covers the start (teams, tournament or sport
+     * fit). Replays of earlier games have no fixture at that time and are
+     * dropped. The same game on several channels becomes one event with the
+     * official names, kickoff, league, logos and score.
+     *
+     * Sports the schedule has nothing for at all (e.g. winter sports) are kept
+     * only when the guide marks them live or they have not started yet.
      */
     internal fun withFixtures(events: List<SportEvent>, fixtures: List<Fixture>, now: Long): List<SportEvent> {
-        if (fixtures.isEmpty()) return events
+        val unconfirmed = { e: SportEvent -> e.liveMarked || e.startMs > now }
+        if (fixtures.isEmpty()) return events.filter(unconfirmed)
+        val covered = fixtures.map { it.sport }.toSet()
         val byFixture = LinkedHashMap<String, SportEvent>()
         val rest = ArrayList<SportEvent>()
         for (e in events) {
             val f = FixtureMatcher.match(e.sport, e.title, e.description, e.startMs, e.endMs, fixtures)
-            if (f == null) { rest += e; continue }
+            if (f == null) {
+                if (e.sport !in covered && e.sport != Sport.OTHER && unconfirmed(e)) rest += e
+                continue
+            }
             val merged = byFixture[f.id]?.let { old ->
                 old.copy(channels = (old.channels + e.channels).distinctBy { it.key }, endMs = maxOf(old.endMs, e.endMs))
             } ?: e.copy(
@@ -184,7 +209,8 @@ object SportsGuide {
     /** Sport of a programme, or null when it is not a live event. */
     internal fun classify(p: EpgProgram, channelSport: Sport?, sportsChannel: Boolean): Sport? {
         val title = p.title
-        if (nonEvent.containsMatchIn(title)) return null
+        if (nonEvent.containsMatchIn(title) || replayHint.containsMatchIn(title)) return null
+        if (replayHint.containsMatchIn(p.description.orEmpty().take(300))) return null
         val bySport = Sport.fromText(title) ?: Sport.fromText(p.description.orEmpty().take(200))
         val eventLike = matchup.containsMatchIn(title) || liveCue.containsMatchIn(title)
         return when {
@@ -228,9 +254,12 @@ object SportsGuide {
                 kotlin.math.abs(a.startMs - p.startMs) <= 15 * 60_000L && overlap > 0 &&
                     overlap >= minOf(a.endMs - a.startMs, p.endMs - p.startMs) / 2
             } ?: Entry(SportEvent("$key|${p.startMs}", cleanTitle(p.title), sport, p.startMs, p.endMs, competition, emptyList(),
-                description = p.description))
+                description = p.description,
+                liveMarked = liveMark.containsMatchIn(p.title) || liveMark.containsMatchIn(p.description.orEmpty().take(120))))
                 .also(list::add)
             entry.channels.putIfAbsent(channel.key, channel)
+            if (!entry.event.liveMarked && (liveMark.containsMatchIn(p.title) || liveMark.containsMatchIn(p.description.orEmpty().take(120))))
+                entry.event = entry.event.copy(liveMarked = true)
             if (entry.event.competition == null && competition != null) entry.event = entry.event.copy(competition = competition)
         }
 

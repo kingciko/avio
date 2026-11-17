@@ -116,16 +116,43 @@ internal object FixtureMatcher {
         return tokens.count { it in textWords }.toDouble() / tokens.size
     }
 
+    /** Team games: the programme starts at most 60 min before and 15 min after kickoff and runs past the first half hour. */
     private fun timeFits(f: Fixture, start: Long, end: Long) =
         start <= f.startMs + 15 * 60_000L && start >= f.startMs - 60 * 60_000L && end >= f.startMs + 30 * 60_000L
+
+    /** Races, rounds, sessions: broadcasts often join later (golf, tennis days), so a wider window. */
+    private fun soloTimeFits(f: Fixture, start: Long, end: Long) =
+        start >= f.startMs - 90 * 60_000L && start <= f.startMs + 4 * 60 * 60_000L && end > f.startMs + 15 * 60_000L
+
+    /** Words that don't tell tournaments apart. */
+    private val soloGeneric = setOf("tour", "round", "day", "grand", "prix", "cup", "open", "championship", "championships",
+        "world", "series", "race", "league", "stage", "final", "finals", "men", "women", "mens", "womens", "the", "live",
+        "session", "practice", "qualifying", "sprint", "matchday", "event", "international", "masters")
+    private val soloAliases = mapOf("formel" to "formula", "f1" to "formula", "motogp" to "motogp", "grosser" to "grand",
+        "preis" to "prix", "weltmeisterschaft" to "world", "pdc" to "pdc", "ufc" to "ufc")
 
     private val conference = Regex("konferenz|conference|multi|alle spiele|all games|goal ?zone|whip ?around", RegexOption.IGNORE_CASE)
 
     /** Best fixture for one programme, or null. */
     fun match(sport: Sport, title: String, description: String?, start: Long, end: Long, fixtures: List<Fixture>): Fixture? {
-        val candidates = fixtures.filter { (it.sport == sport || sport == Sport.OTHER) && timeFits(it, start, end) }
-        if (candidates.isEmpty()) return null
         val titleWords = words(title)
+        // Golf, tennis, motorsport, darts …: a tournament/race, no two teams.
+        val solo = fixtures.filter { !it.hasTeams && it.sport == sport && sport != Sport.OTHER && soloTimeFits(it, start, end) }
+        if (solo.isNotEmpty()) {
+            val text = norm(title + " " + description.orEmpty().take(200)).split(' ')
+            val textWords = (text + text.mapNotNull { soloAliases[it] }).toSet()
+            val scored = solo.map { f ->
+                val tokens = norm(listOfNotNull(f.title, f.league).joinToString(" ")).split(' ')
+                    .filter { it.length >= 3 && it !in soloGeneric }.toSet()
+                f to tokens.count { it in textWords }
+            }
+            val top = scored.maxBy { it.second }
+            if (top.second > 0 && scored.count { it.second == top.second } == 1) return top.first
+            // Only one event of this sport at that time: that's the one.
+            if (solo.size == 1) return solo.first()
+        }
+        val candidates = fixtures.filter { it.hasTeams && (it.sport == sport || sport == Sport.OTHER) && timeFits(it, start, end) }
+        if (candidates.isEmpty()) return null
         var best: Fixture? = null
         var bestScore = 0.0
         for (f in candidates) {

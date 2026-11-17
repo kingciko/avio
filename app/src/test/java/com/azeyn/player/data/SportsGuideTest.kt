@@ -88,4 +88,33 @@ class SportsGuideTest {
         assertEquals(listOf("sky", "dazn"), game.channels.map { it.key })
         assertEquals(kickoff, game.startMs)
     }
+
+    @Test fun replaysWithoutFixtureAreDropped() {
+        val ch = LiveChannel("dazn", "DAZN 1", null, "g", "http://x/dazn", null, 0, null)
+        val now = kickoff
+        // Running now, but no game of these teams starts now: yesterday's Nations League, a Serie A replay.
+        val replay1 = SportEvent("r1", "UEFA Nations League: Deutschland - Italien", Sport.FOOTBALL, now - 30 * 60_000L, now + 90 * 60_000L, null, listOf(ch))
+        val replay2 = SportEvent("r2", "Serie A: Inter - Milan", Sport.FOOTBALL, now - 10 * 60_000L, now + 100 * 60_000L, null, listOf(ch))
+        val out = SportsGuide.withFixtures(listOf(replay1, replay2), fixtures, now)
+        assertEquals(emptyList<SportEvent>(), out)
+        // Without any schedule from the server nothing unconfirmed is shown as running.
+        assertEquals(emptyList<SportEvent>(), SportsGuide.withFixtures(listOf(replay2), emptyList(), now))
+        assertEquals(false, replay2.isLive(now))
+        assertEquals(true, replay2.copy(liveMarked = true).isLive(now))
+    }
+
+    @Test fun replayHintsInTheGuideAreNotEvents() {
+        assertNull(SportsGuide.classify(EpgProgram("Serie A: Inter - Milan", 0L, 1L, "Wiederholung vom Sonntag"), null, true))
+        assertNull(SportsGuide.classify(p("Nations League: Deutschland - Italien (Wdh.)"), null, true))
+    }
+
+    @Test fun golfAndTennisMatchByTournamentAndTime() {
+        val golf = Fixture("g", Sport.GOLF, "PGA Tour", null, null, null, "RSM Classic", kickoff, "scheduled", null, null, null, null, null, null)
+        val atp = Fixture("t", Sport.TENNIS, "ATP Finals", null, null, null, "Sinner vs Alcaraz", kickoff, "scheduled", null, null, null, null, null, null)
+        val list = listOf(golf, atp)
+        assertEquals("g", FixtureMatcher.match(Sport.GOLF, "Golf: PGA Tour live", null, kickoff + 60 * 60_000L, kickoff + 5 * 3_600_000L, list)?.id)
+        assertEquals("t", FixtureMatcher.match(Sport.TENNIS, "Tennis: ATP Finals Turin", null, kickoff - 15 * 60_000L, kickoff + 3 * 3_600_000L, list)?.id)
+        // Golf at a time no round is played: no match.
+        assertNull(FixtureMatcher.match(Sport.GOLF, "Golf: PGA Tour", null, kickoff + 20 * 3_600_000L, kickoff + 22 * 3_600_000L, list))
+    }
 }
