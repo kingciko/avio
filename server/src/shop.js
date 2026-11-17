@@ -88,7 +88,9 @@ export async function checkout(db, device, body, origin) {
     'metadata[plan]': item.plan,
     'metadata[waiver_at]': new Date().toISOString(),
     'payment_intent_data[metadata][device_id]': device.device_id,
-    'payment_intent_data[metadata][plan]': item.plan
+    'payment_intent_data[metadata][plan]': item.plan,
+    // The payment page closes after 24 h; unfinished orders are removed then.
+    expires_at: String(Math.floor(Date.now() / 1000) + 23 * 3600 + 55 * 60)
   };
   if (shopConfig().automaticTax) params['automatic_tax[enabled]'] = 'true';
   const session = await stripe('checkout/sessions', params);
@@ -189,12 +191,14 @@ export function webhook(db, raw, signature) {
     case 'checkout.session.completed':
       // Bank payments (e.g. SEPA) complete later: then "async_payment_succeeded" follows.
       if (session.payment_status === 'paid' || session.payment_status === 'no_payment_required') fulfil(db, session);
+      // Paid by bank transfer/SEPA: money arrives later, keep the order until then.
+      else db.prepare("UPDATE orders SET status = 'pending' WHERE session_id = ? AND status = 'open'").run(session.id);
       break;
     case 'checkout.session.async_payment_succeeded':
       fulfil(db, session);
       break;
     case 'checkout.session.async_payment_failed':
-      db.prepare("UPDATE orders SET status = 'failed' WHERE session_id = ? AND status = 'open'").run(session.id);
+      db.prepare("UPDATE orders SET status = 'failed' WHERE session_id = ? AND status IN ('open', 'pending')").run(session.id);
       logEvent(db, 'order_failed', session.id);
       break;
     case 'checkout.session.expired':
@@ -206,7 +210,21 @@ export function webhook(db, raw, signature) {
   return { ok: true };
 }
 
+const HOUR = 3_600_000;
+/**
+ * Housekeeping: orders whose payment page was never finished are deleted after
+ * 24 hours (Stripe closes the page then), failed/expired ones after 7 days.
+ * Paid, pending (bank transfer), refunded and disputed orders stay.
+ */
+export function cleanupOrders(db, now = Date.now()) {
+  const open = db.prepare("DELETE FROM orders WHERE status = 'open' AND created_at < ?").run(now - 24 * HOUR).changes;
+  const dead = db.prepare("DELETE FROM orders WHERE status IN ('expired', 'failed') AND created_at < ?").run(now - 7 * 24 * HOUR).changes;
+  if (open + dead) logEvent(db, 'orders_cleaned', `${open} offen, ${dead} abgelaufen/fehlgeschlagen`);
+  return open + dead;
+}
+
 export function listOrders(db, query) {
+  cleanupOrders(db);
   const q = `%${String(query.q || '').trim()}%`;
   return db.prepare(`SELECT * FROM orders WHERE device_id LIKE ? OR IFNULL(email,'') LIKE ? OR IFNULL(license_code,'') LIKE ?
                      ORDER BY id DESC LIMIT 1000`).all(q, q, q);

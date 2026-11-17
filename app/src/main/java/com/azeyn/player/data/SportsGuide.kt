@@ -176,7 +176,8 @@ object SportsGuide {
      * official names, kickoff, league, logos and score.
      *
      * Sports the schedule has nothing for at all (e.g. winter sports) are kept
-     * only when the guide marks them live or they have not started yet.
+     * only when the guide explicitly marks them live and they run now or
+     * within the next two hours.
      */
     internal fun withFixtures(
         events: List<SportEvent>,
@@ -185,7 +186,8 @@ object SportsGuide {
         channels: List<LiveChannel> = emptyList(),
         until: Long = now + 48 * 60 * 60_000L
     ): List<SportEvent> {
-        val unconfirmed = { e: SportEvent -> e.liveMarked || e.startMs > now }
+        // Without a schedule entry only what the guide itself calls live, running now or within 2 hours.
+        val unconfirmed = { e: SportEvent -> e.liveMarked && e.sport != Sport.OTHER && e.startMs < now + 2 * 60 * 60_000L }
         if (fixtures.isEmpty()) return events.filter(unconfirmed)
         val covered = fixtures.map { it.sport }.toSet()
         val byFixture = LinkedHashMap<String, SportEvent>()
@@ -193,7 +195,7 @@ object SportsGuide {
         for (e in events) {
             val f = FixtureMatcher.match(e.sport, e.title, e.description, e.startMs, e.endMs, fixtures)
             if (f == null) {
-                if (e.sport !in covered && e.sport != Sport.OTHER && unconfirmed(e)) rest += e
+                if (e.sport !in covered && unconfirmed(e)) rest += e
                 continue
             }
             val merged = byFixture[f.id]?.let { old ->

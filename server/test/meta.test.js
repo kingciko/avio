@@ -70,3 +70,18 @@ test('premium TheSportsDB: TV channels attached, live score applied, API-Sports 
   assert.equal(calls.filter((u) => u.includes('lookupteam')).length, lookups);
   rmSync(dir, { recursive: true, force: true });
 });
+
+test('unfinished orders are removed after 24 h, failed/expired after 7 days, paid ones stay', async () => {
+  const { cleanupOrders } = await import('../src/shop.js');
+  const dir = mkdtempSync(join(tmpdir(), 'avio-orders-'));
+  const db = openDb(dir);
+  const now = Date.now(), h = 3_600_000;
+  const add = (id, status, age) => db.prepare(`INSERT INTO orders(session_id, device_id, plan, amount, currency, status, created_at)
+    VALUES(?, 'AAAA-BBBB-CCCC', 'year', 1499, 'eur', ?, ?)`).run(id, status, now - age);
+  add('o_new', 'open', 2 * h); add('o_old', 'open', 25 * h); add('p_old', 'pending', 5 * 24 * h);
+  add('e_new', 'expired', 3 * 24 * h); add('e_old', 'expired', 8 * 24 * h); add('f_old', 'failed', 9 * 24 * h); add('paid', 'paid', 400 * 24 * h);
+  assert.equal(cleanupOrders(db, now), 3);
+  const left = db.prepare('SELECT session_id FROM orders ORDER BY session_id').all().map((r) => r.session_id);
+  assert.deepEqual(left, ['e_new', 'o_new', 'p_old', 'paid']);
+  rmSync(dir, { recursive: true, force: true });
+});

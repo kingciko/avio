@@ -79,7 +79,11 @@ class SportsGuideTest {
         val events = listOf(
             SportEvent("a", "FC Bayern München - Borussia Dortmund", Sport.FOOTBALL, kickoff - 30 * 60_000L, kickoff + 2 * 3_600_000L, null, listOf(ch("sky"))),
             SportEvent("b", "Bayern vs BVB", Sport.FOOTBALL, kickoff - 15 * 60_000L, kickoff + 2 * 3_600_000L, null, listOf(ch("dazn"))),
-            SportEvent("c", "Darts: PDC", Sport.DARTS, kickoff, kickoff + 3_600_000L, null, listOf(ch("sport1")))
+            // Darts has no schedule here: kept only because the guide says "live" and it starts soon.
+            SportEvent("c", "Darts: PDC live", Sport.DARTS, kickoff, kickoff + 3_600_000L, null, listOf(ch("sport1")), liveMarked = true),
+            // Same without "live", or something unknown: dropped.
+            SportEvent("d", "Darts: PDC", Sport.DARTS, kickoff, kickoff + 3_600_000L, null, listOf(ch("sport2"))),
+            SportEvent("e", "Live: Team A - Team B", Sport.OTHER, kickoff, kickoff + 3_600_000L, null, listOf(ch("sport3")), liveMarked = true)
         )
         val out = SportsGuide.withFixtures(events, fixtures, kickoff - 3_600_000L)
         assertEquals(2, out.size)
@@ -109,6 +113,10 @@ class SportsGuideTest {
     }
 
     @Test fun golfAndTennisMatchByTournamentAndTime() {
+        // Sole golf event at that time, title without tour name: only with "live".
+        val only = listOf(Fixture("g2", Sport.GOLF, "PGA Tour", null, null, null, "RSM Classic", kickoff, "scheduled", null, null, null, null, null, null))
+        assertNull(FixtureMatcher.match(Sport.GOLF, "Golf: Training mit Profis", null, kickoff, kickoff + 2 * 3_600_000L, only))
+        assertEquals("g2", FixtureMatcher.match(Sport.GOLF, "Golf live", null, kickoff, kickoff + 2 * 3_600_000L, only)?.id)
         val golf = Fixture("g", Sport.GOLF, "PGA Tour", null, null, null, "RSM Classic", kickoff, "scheduled", null, null, null, null, null, null)
         val atp = Fixture("t", Sport.TENNIS, "ATP Finals", null, null, null, "Sinner vs Alcaraz", kickoff, "scheduled", null, null, null, null, null, null)
         val list = listOf(golf, atp)

@@ -47,6 +47,9 @@ export function createApp(options = {}) {
   // Sports fixtures, TMDB proxy and extra EPG for licensed apps.
   const meta = createMeta(db, dataDir, { fetch: options.fetch, config: options.metaConfig, sportsDbDelay: options.sportsDbDelay });
   if (options.metaTimers !== false) meta.start();
+  // Remove unfinished shop orders (hourly).
+  const orderTimer = setInterval(() => { try { shop.cleanupOrders(db); } catch (e) { console.error(e); } }, 3_600_000);
+  orderTimer.unref();
 
   function requireAdmin(req) {
     const a = admin.sessionAdmin(db, parseCookies(req)[admin.SESSION_COOKIE]);
@@ -255,7 +258,7 @@ export function createApp(options = {}) {
       }
     }
   });
-  server.on('close', () => meta.stop());
+  server.on('close', () => { meta.stop(); clearInterval(orderTimer); });
   return { server, db, signer, limits, meta };
 }
 

@@ -134,6 +134,7 @@ internal object FixtureMatcher {
     private val soloAliases = mapOf("formel" to "formula", "f1" to "formula", "motogp" to "motogp", "grosser" to "grand",
         "preis" to "prix", "weltmeisterschaft" to "world", "pdc" to "pdc", "ufc" to "ufc")
 
+    private val liveWord = Regex("\\blive\\b|\\bcanl(ı|i)\\b|\\bdirekt\\b|en direct|en vivo|diretta|liveübertragung", RegexOption.IGNORE_CASE)
     private val conference = Regex("konferenz|conference|multi|alle spiele|all games|goal ?zone|whip ?around", RegexOption.IGNORE_CASE)
 
     /** Best fixture for one programme, or null. */
@@ -151,8 +152,8 @@ internal object FixtureMatcher {
             }
             val top = scored.maxBy { it.second }
             if (top.second > 0 && scored.count { it.second == top.second } == 1) return top.first
-            // Only one event of this sport at that time: that's the one.
-            if (solo.size == 1) return solo.first()
+            // Only one event of this sport at that time and the guide says it is live: that's the one.
+            if (solo.size == 1 && liveWord.containsMatchIn(title + " " + description.orEmpty().take(120))) return solo.first()
         }
         val candidates = fixtures.filter { it.hasTeams && (it.sport == sport || sport == Sport.OTHER) && timeFits(it, start, end) }
         if (candidates.isEmpty()) return null

@@ -13,7 +13,7 @@ const EVENT = {
   license_deleted: 'Lizenz gelöscht', device_block: 'Gerät gesperrt', device_unblock: 'Gerät entsperrt',
   device_unbind: 'Lizenz vom Gerät gelöst', device_trial: 'Testphase gesetzt', device_note: 'Notiz geändert',
   device_reset_secret: 'Gerät freigegeben (Neuinstallation)', device_reclaimed: 'Gerät neu verknüpft',
-  device_deleted: 'Gerät gelöscht', settings_changed: 'Einstellungen geändert',
+  device_deleted: 'Gerät gelöscht', settings_changed: 'Einstellungen geändert', orders_cleaned: 'Offene Bestellungen gelöscht',
   portal_login: 'Kundenportal: Anmeldung', portal_locked: 'Kundenportal: gesperrt (zu viele Fehlversuche)',
   portal_send: 'Kundenportal: an Gerät gesendet', inbox_delivered: 'Vom Gerät abgeholt',
   order_started: 'Bestellung begonnen', order_paid: 'Zahlung eingegangen', order_failed: 'Zahlung fehlgeschlagen',
@@ -332,7 +332,7 @@ function deviceRow(d) {
 
 // ---------- orders
 
-const ORDER = { open: 'Offen', paid: 'Bezahlt', failed: 'Fehlgeschlagen', expired: 'Abgelaufen', refunded: 'Erstattet', disputed: 'Rückbuchung' };
+const ORDER = { open: 'Offen', pending: 'Zahlung läuft', paid: 'Bezahlt', failed: 'Fehlgeschlagen', expired: 'Abgelaufen', refunded: 'Erstattet', disputed: 'Rückbuchung' };
 loaders.orders = async () => {
   try {
     const [rows, info] = await Promise.all([api('orders?' + new URLSearchParams({ q: $('oq').value })),
@@ -342,7 +342,7 @@ loaders.orders = async () => {
     st.textContent = 'Der Shop ist aus. Er geht an, sobald STRIPE_SECRET_KEY und STRIPE_WEBHOOK_SECRET im Container gesetzt sind und unter Einstellungen mindestens ein Preis eingetragen ist.';
     $('orderRows').replaceChildren(...(rows.length ? rows.map((o) => el('tr', {},
       el('td', {}, fmtTime(o.created_at)),
-      el('td', {}, el('span', { class: 'badge ' + (o.status === 'paid' ? 'active' : o.status === 'open' ? 'trial' : 'expired') }, ORDER[o.status] || o.status)),
+      el('td', {}, el('span', { class: 'badge ' + (o.status === 'paid' ? 'active' : o.status === 'open' || o.status === 'pending' ? 'trial' : 'expired') }, ORDER[o.status] || o.status)),
       el('td', {}, PLAN[o.plan] || o.plan),
       el('td', {}, (o.amount / 100).toFixed(2) + ' ' + o.currency.toUpperCase()),
       el('td', { class: 'mono' }, o.device_id),

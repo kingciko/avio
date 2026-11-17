@@ -201,3 +201,26 @@ td.actions { text-align: right; }
 .tv-list { font-size: 12px; color: var(--muted); max-width: 260px; }
 .badge.live { background: rgba(255, 107, 107, .18); color: var(--bad); }
 .score { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Settings: cards side by side when there is room */
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.settings-grid > .card { margin: 0; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.head-row h2, .head-row h3 { margin: 0; }
+.small { font-size: 13px; }
+details.card > summary { cursor: pointer; font-weight: 600; }
+textarea { resize: vertical; }
+@media (max-width: 760px) {
+  /* the menu row must not stretch to fill the screen */
+  .admin-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 100vh; }
+  .side, .main { min-width: 0; }
+  .side { padding: 10px 12px; }
+  .side .brand { padding: 0 4px 8px; }
+  .side nav { flex-wrap: nowrap; gap: 2px; scrollbar-width: none; }
+  .side nav button { white-space: nowrap; padding: 8px 10px; }
+  .side .who { margin-top: 6px; }
+}
+@media (max-width: 360px) {
+  .pair { grid-template-columns: 1fr; }
+}
