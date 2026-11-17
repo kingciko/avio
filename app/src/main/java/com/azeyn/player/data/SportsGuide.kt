@@ -1,0 +1,204 @@
+package com.azeyn.player.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import java.util.Calendar
+import java.util.Locale
+
+/**
+ * Sport events from the playlist's own programme guide.
+ *
+ * The idea follows ARVIO (Apache-2.0): instead of guessing which channel shows
+ * a match, the guide of sports channels is read, every programme is classified
+ * (which sport, is it really a match and not highlights/news), and the same
+ * match on several channels (HD/UHD/backup, different providers) becomes one
+ * event with all its channels.
+ */
+enum class Sport(val label: String, val icon: String, val terms: Regex) {
+    FOOTBALL("Fußball", "⚽", rx(
+        "fu(ß|ss)ball|soccer|futbol|calcio|bundesliga|2\\. liga|3\\. liga|dfb|pokal|champions league|europa league|" +
+            "conference league|premier league|la ?liga|serie a|ligue 1|eredivisie|primeira liga|s(ü|u)per lig|tff|uefa|fifa|" +
+            "nations league|em-quali|wm-quali|copa|mls|spieltag|derby|frauen-bundesliga|carabao|fa cup|coppa italia|copa del rey"
+    )),
+    BASKETBALL("Basketball", "🏀", rx("basketball|basketbol|nba|wnba|euroleague|eurocup|bbl|easycredit")),
+    ICE_HOCKEY("Eishockey", "🏒", rx("eishockey|ice hockey|buz hokeyi|\\bnhl\\b|penny del|\\bdel2\\b|\\bkhl\\b|hockey")),
+    TENNIS("Tennis", "🎾", rx("tennis|\\batp\\b|\\bwta\\b|wimbledon|roland garros|us open|australian open|davis cup|billie jean king")),
+    AMERICAN_FOOTBALL("American Football", "🏈", rx("american football|\\bnfl\\b|ncaa football|super bowl|\\belf\\b|college football")),
+    MOTORSPORT("Motorsport", "🏎", rx("formel 1|formula 1|formula one|\\bf1\\b|grand prix|motogp|moto2|nascar|indycar|\\bdtm\\b|rallye|rally|formel e|formula e|le mans|superbike")),
+    FIGHT("Kampfsport", "🥊", rx("\\bufc\\b|\\bmma\\b|boxen|boxing|boks|kickbox|wrestling|\\bwwe\\b|\\baew\\b|bellator|\\bpfl\\b")),
+    HANDBALL("Handball", "🤾", rx("handball|hentbol|\\bhbl\\b")),
+    VOLLEYBALL("Volleyball", "🏐", rx("volleyball|voleybol|beachvolleyball")),
+    DARTS("Darts", "🎯", rx("darts|\\bpdc\\b")),
+    SNOOKER("Snooker", "🎱", rx("snooker")),
+    WINTER("Wintersport", "⛷", rx("biathlon|ski alpin|skispringen|ski jumping|langlauf|nordische kombination|rodeln|eiskunstlauf|eisschnelllauf|bobsport|zweierbob|viererbob")),
+    CYCLING("Radsport", "🚴", rx("radsport|cycling|tour de france|giro d|vuelta")),
+    GOLF("Golf", "⛳", rx("\\bgolf\\b|\\bpga\\b|ryder cup|dp world tour")),
+    RUGBY("Rugby", "🏉", rx("rugby|six nations")),
+    ATHLETICS("Leichtathletik", "🏃", rx("leichtathletik|athletics|diamond league")),
+    CRICKET("Cricket", "🏏", rx("cricket|\\bipl\\b|\\bt20\\b")),
+    BASEBALL("Baseball", "⚾", rx("baseball|\\bmlb\\b")),
+    OTHER("Weiterer Sport", "🏅", Regex("$^"));
+
+    companion object {
+        /** Order of checks: specific terms before generic ones ("NFL" before "football"). */
+        private val checkOrder = listOf(AMERICAN_FOOTBALL, ICE_HOCKEY, BASKETBALL, MOTORSPORT, TENNIS, FIGHT, HANDBALL,
+            VOLLEYBALL, DARTS, SNOOKER, WINTER, CYCLING, GOLF, RUGBY, ATHLETICS, CRICKET, BASEBALL, FOOTBALL)
+
+        fun fromText(text: String): Sport? {
+            val value = text.lowercase(Locale.ROOT)
+            return checkOrder.firstOrNull { it.terms.containsMatchIn(value) }
+        }
+    }
+}
+
+private fun rx(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE)
+
+/** One match / race / fight with every channel that shows it. */
+data class SportEvent(
+    val id: String,
+    val title: String,
+    val sport: Sport,
+    val startMs: Long,
+    val endMs: Long,
+    val competition: String?,
+    val channels: List<LiveChannel>
+) {
+    fun isLive(now: Long = System.currentTimeMillis()) = now in startMs until endMs
+}
+
+object SportsGuide {
+    /** Channels whose name or group says "sport" (generic sports broadcasters). */
+    private val sportsChannel = rx(
+        "\\bsports?\\b|\\bspor\\b|sport ?\\d|dazn|eurosport|\\bbein\\b|sky sport|tnt sport|\\bespn|sportdigital|magenta ?sport|" +
+            "sport1|servus|s sport|tivibu spor|exxen|setanta|arena sport|premier sports|canal\\+ ?sport|ziggo sport|viaplay|" +
+            "\\bnba tv|nfl network|\\bmotorvision|\\bsportklub|fight|ufc|\\bpdc\\b|\\bwwe\\b"
+    )
+    /** Not a live event: highlights, replays, news, talk shows, downtime. */
+    private val nonEvent = rx(
+        "highlights?|zusammenfassung|wiederholung|\\bwh(g)?\\b|r(ü|u)ckblick|magazin|news|nachrichten|vorbericht|vorschau|preview|" +
+            "analyse|talk|doku|dokumentation|reportage|best of|classics?|klassiker|teleshopping|sendeschluss|sendepause|" +
+            "off air|no signal|replay|re-?run|(ö|o)zet|tekrar|haber|program sonu|kein programm|to be announced|\\btba\\b"
+    )
+    /** "A vs B", "A – B", "A - B", "A gegen B". */
+    private val matchup = rx("\\S\\s+(vs\\.?|v\\.?|gegen|–|—|-)\\s+\\S")
+    /** Words that make a programme on a generic sports channel an event. */
+    private val liveCue = rx("\\blive\\b|\\bcanl(ı|i)\\b|grand prix|rennen|qualifying|training|finale|halbfinale|viertelfinale|spieltag|\\bmatch\\b|\\bspiel\\b|turnier|\\bgp\\b")
+    private val competitions = listOf(
+        "Champions League", "Europa League", "Conference League", "2. Bundesliga", "3. Liga", "Bundesliga", "DFB-Pokal",
+        "Premier League", "LaLiga", "La Liga", "Serie A", "Ligue 1", "Eredivisie", "Süper Lig", "Super Lig", "Nations League",
+        "NBA", "Euroleague", "NHL", "DEL", "NFL", "Formel 1", "Formula 1", "MotoGP", "UFC", "Wimbledon", "ATP", "WTA", "PDC"
+    ).map { it to Regex("\\b${Regex.escape(it)}\\b", RegexOption.IGNORE_CASE) }
+    /** Same channel in several qualities: one guide request is enough. */
+    private val qualityTag = rx("\\b(uhd|fhd|hd|sd|4k|8k|hevc|h265|raw|backup|alt|\\d{3,4}p)\\b|[|\\[\\]()]")
+
+    private var cache: Pair<String, Pair<Long, List<SportEvent>>>? = null
+    private const val CACHE_MS = 10 * 60_000L
+    /** At most this many guide requests to the provider per refresh. */
+    private const val MAX_REQUESTS = 220
+
+    /** Events from now until the end of tomorrow, live first, then by start time. */
+    suspend fun events(catalog: LiveCatalog, playlistId: String, force: Boolean = false): List<SportEvent> = withContext(Dispatchers.Default) {
+        val now = System.currentTimeMillis()
+        cache?.let { (id, value) -> if (!force && id == playlistId && now - value.first < CACHE_MS) return@withContext value.second }
+        val channels = runCatching { catalog.channels(null) }.getOrDefault(emptyList())
+        val groups = runCatching { catalog.groups() }.getOrDefault(emptyList()).associate { it.id to it.name }
+        val end = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, 2); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0)
+        }.timeInMillis
+
+        // Which channels to read: sports channels via the provider (one per quality family),
+        // every channel that has the free extra guide (already in memory).
+        val sportsChannels = channels.filter { sportsChannel.containsMatchIn(it.name + " " + groups[it.groupId].orEmpty()) }
+        val families = sportsChannels.groupBy { baseName(it.name) }
+        val representatives = families.values.map { it.first() }.take(MAX_REQUESTS)
+        val providerGuide = HashMap<String, NowNext?>()
+        val gate = Semaphore(8)
+        coroutineScope {
+            representatives.map { channel ->
+                async(Dispatchers.IO) { gate.withPermit { channel.key to runCatching { catalog.nowNext(channel) }.getOrNull() } }
+            }.awaitAll().forEach { (key, value) -> providerGuide[key] = value }
+        }
+
+        val index = EventIndex()
+        for (channel in channels) {
+            val family = if (sportsChannel.containsMatchIn(channel.name + " " + groups[channel.groupId].orEmpty()))
+                families[baseName(channel.name)]?.firstOrNull() else null
+            val guide = family?.let { providerGuide[it.key] } ?: ExtraEpg.nowNext(channel) ?: continue
+            val channelText = channel.name + " " + groups[channel.groupId].orEmpty()
+            val channelSport = Sport.fromText(channelText)
+            val genericSports = family != null
+            val programmes = listOfNotNull(guide.now, guide.next) + guide.later
+            for (p in programmes.distinctBy { it.title to it.startMs }) {
+                if (p.endMs <= now || p.startMs >= end || p.endMs <= p.startMs || p.title.isBlank()) continue
+                val sport = classify(p, channelSport, genericSports) ?: continue
+                index.add(sport, p, channel, competition("${p.title} ${p.description.orEmpty()}"))
+            }
+        }
+        val events = index.events().sortedWith(compareByDescending<SportEvent> { it.isLive(now) }.thenBy { it.startMs }.thenBy { it.title })
+        cache = playlistId to (now to events)
+        events
+    }
+
+    /** Sport of a programme, or null when it is not a live event. */
+    internal fun classify(p: EpgProgram, channelSport: Sport?, sportsChannel: Boolean): Sport? {
+        val title = p.title
+        if (nonEvent.containsMatchIn(title)) return null
+        val bySport = Sport.fromText(title) ?: Sport.fromText(p.description.orEmpty().take(200))
+        val eventLike = matchup.containsMatchIn(title) || liveCue.containsMatchIn(title)
+        return when {
+            // A sport word in the title plus a matchup/live cue: an event on any channel (also ARD/ZDF).
+            bySport != null && (eventLike || sportsChannel) -> bySport
+            // Generic sports channel: needs a matchup or live cue, sport from the channel if unknown.
+            sportsChannel && eventLike -> bySport ?: channelSport ?: Sport.OTHER
+            else -> null
+        }
+    }
+
+    private fun competition(text: String) = competitions.firstOrNull { it.second.containsMatchIn(text) }?.first
+
+    private fun baseName(name: String) = name.lowercase(Locale.ROOT)
+        .replace(Regex("^\\s*[a-z]{2,3}\\s*[|:\\-]\\s*"), "")
+        .replace(qualityTag, " ").replace(Regex("[^\\p{L}\\p{N}+]+"), " ").trim()
+
+    /** "Fußball: Bundesliga – Bayern München vs. Borussia Dortmund (Live)" → "bayern münchen vs borussia dortmund". */
+    internal fun identity(title: String): String {
+        var t = title.lowercase(Locale.ROOT)
+        t = t.replace(Regex("\\((live|hd|uhd|4k|ov|dt\\.?|de)\\)|\\[(live|hd)]"), " ")
+        t = t.replace(Regex("^\\s*live\\s*[:\\-]\\s*"), "")
+        // Prefixes like "Fußball: Bundesliga: " – keep the part with the matchup.
+        val parts = t.split(':')
+        if (parts.size > 1) t = parts.lastOrNull { matchup.containsMatchIn(it) } ?: parts.last()
+        t = t.replace(Regex("\\s+(vs\\.?|v\\.?|gegen|–|—|-)\\s+"), " vs ")
+        return t.replace(Regex("[^\\p{L}\\p{N} ]+"), " ").replace(Regex("\\s+"), " ").trim()
+    }
+
+    /** Merges the same programme on several channels (start ±15 min, at least half overlapping). */
+    private class EventIndex {
+        private class Entry(var event: SportEvent) { val channels = LinkedHashMap<String, LiveChannel>() }
+        private val groups = LinkedHashMap<String, MutableList<Entry>>()
+
+        fun add(sport: Sport, p: EpgProgram, channel: LiveChannel, competition: String?) {
+            val key = sport.name + "|" + identity(p.title)
+            val list = groups.getOrPut(key) { mutableListOf() }
+            val entry = list.firstOrNull {
+                val a = it.event
+                val overlap = minOf(a.endMs, p.endMs) - maxOf(a.startMs, p.startMs)
+                kotlin.math.abs(a.startMs - p.startMs) <= 15 * 60_000L && overlap > 0 &&
+                    overlap >= minOf(a.endMs - a.startMs, p.endMs - p.startMs) / 2
+            } ?: Entry(SportEvent("$key|${p.startMs}", cleanTitle(p.title), sport, p.startMs, p.endMs, competition, emptyList()))
+                .also(list::add)
+            entry.channels.putIfAbsent(channel.key, channel)
+            if (entry.event.competition == null && competition != null) entry.event = entry.event.copy(competition = competition)
+        }
+
+        fun events() = groups.values.flatten().map { it.event.copy(channels = it.channels.values.toList()) }
+    }
+
+    private fun cleanTitle(title: String) = title.replace(Regex("^\\s*live\\s*[:\\-]\\s*", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("\\s*\\((live|hd)\\)\\s*", RegexOption.IGNORE_CASE), " ").trim()
+}
