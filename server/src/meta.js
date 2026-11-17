@@ -481,6 +481,13 @@ export function createMeta(db, dataDir, options = {}) {
   async function downloadEpg(code, file) {
     const url = `https://epgshare01.online/epgshare01/epg_ripper_${code}1.xml.gz`;
     const res = await fetchImpl(url, { signal: AbortSignal.timeout(5 * 60_000) });
+    if (res.status === 404) {
+      // epgshare01 has no guide for this country: remember it for a day.
+      cachePut('epg-missing:' + code, '1');
+      const err = new Error('missing');
+      err.missing = true;
+      throw err;
+    }
     if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
     const tmp = file + '.part';
     await pipeline(Readable.fromWeb(res.body), createWriteStream(tmp));
@@ -502,18 +509,25 @@ export function createMeta(db, dataDir, options = {}) {
     code = String(code || '').toUpperCase();
     if (!EPG_CODES.has(code)) throw new HttpError(400, 'bad_country');
     const { out } = epgFiles(code);
+    const missing = cacheGet('epg-missing:' + code);
+    if (missing && now() - missing.fetched_at < DAY && !existsSync(out)) throw new HttpError(404, 'epg_not_available');
     const fresh = age(out) < 6 * HOUR;
     if (!fresh) {
       if (!epgJobs.has(code)) {
         epgJobs.set(code, buildEpg(code)
-          .catch((e) => { note('epg:' + code, { error: e.message, error_at: now() }); throw e; })
+          .catch((e) => {
+            note('epg:' + code, e.missing
+              ? { error: null, missing: true, checked: now() }
+              : { error: e.message, error_at: now() });
+            throw e;
+          })
           .finally(() => epgJobs.delete(code)));
       }
       const job = epgJobs.get(code);
       // An older file is served right away; the new one is built in the background.
       if (existsSync(out)) job.catch(() => {});
       else {
-        try { await job; } catch { throw new HttpError(502, 'epg_unavailable'); }
+        try { await job; } catch (e) { throw e.missing ? new HttpError(404, 'epg_not_available') : new HttpError(502, 'epg_unavailable'); }
       }
     }
     const body = readFileSync(out);

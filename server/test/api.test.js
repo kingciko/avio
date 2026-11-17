@@ -47,6 +47,7 @@ async function fakeFetch(url, init) {
   }
   if (u.includes('epgshare01.online')) {
     upstream.calls.push(u);
+    if (u.includes('SI1')) return new Response('not found', { status: 404 });
     const xml = `<?xml version="1.0"?><tv><channel id="Sky.Sport.Bundesliga.de"><display-name>Sky Sport Bundesliga</display-name><icon src="https://x/logo.png"/></channel>
 <channel id="Empty.de"><display-name>Empty</display-name></channel>
 <programme start="${xmltvNow(-30)}" stop="${xmltvNow(90)}" channel="Sky.Sport.Bundesliga.de"><title lang="de">Bayern &amp; Dortmund</title><desc>Live</desc></programme>
@@ -394,6 +395,13 @@ test('meta: sports, TMDB and EPG only for devices with trial/licence', async () 
   assert.equal(progs.length, 1);
   assert.equal(progs[0][2], 'Bayern & Dortmund');
   assert.equal((await call('POST', '/api/v1/meta/epg', { ...dev, country: 'XX' })).status, 400);
+  // A country epgshare01 has no file for: 404, remembered (asked only once).
+  const before404 = upstream.calls.length;
+  assert.equal((await call('POST', '/api/v1/meta/epg', { ...dev, country: 'SI' })).status, 404);
+  assert.equal((await call('POST', '/api/v1/meta/epg', { ...dev, country: 'SI' })).status, 404);
+  assert.equal(upstream.calls.filter((u) => u.includes('SI1')).length, 1);
+  assert.ok(upstream.calls.length > before404);
+  assert.equal(app.meta.status().sources['epg:SI'].missing, true);
 
   // Admin sees everything that was fetched.
   const adm = await adminCall('GET', 'sports');
