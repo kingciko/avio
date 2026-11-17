@@ -23,6 +23,11 @@ services:
       STRIPE_WEBHOOK_SECRET: ""
       STRIPE_AUTOMATIC_TAX: "0"
       TZ: "Europe/Berlin"
+      # Data for the app (keys stay on the server). Empty = source off.
+      APISPORTS_KEY: ""            # api-sports.io → Dashboard → Account → My Access
+      TMDB_API_KEY: ""             # themoviedb.org → Settings → API (v3 key or read token)
+      SPORTSDB_KEY: "123"          # TheSportsDB; "123" = free test key
+      SPORTS_COUNTRIES: "Germany,England,Spain,Italy,France,Turkey,Netherlands,Portugal,Austria,Switzerland,Belgium,Scotland,World,Europe,USA"
     volumes:
       # Database + signing key. Back this folder up (signing-key.pem above all).
       - /mnt/user/appdata/avio-server:/data

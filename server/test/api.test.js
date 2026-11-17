@@ -9,6 +9,53 @@ import { createPublicKey, verify } from 'node:crypto';
 process.env.ADMIN_USER = 'admin';
 process.env.ADMIN_PASSWORD = 'test-password-123';
 const { createApp } = await import('../src/server.js');
+const { metaConfig } = await import('../src/meta.js');
+const { gzipSync } = await import('node:zlib');
+
+// Upstream services (API-Sports, TheSportsDB, TMDB, epgshare01) are faked.
+const upstream = { calls: [] };
+function xmltvNow(offsetMin) {
+  const d = new Date(Date.now() + offsetMin * 60_000);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}00 +0000`;
+}
+async function fakeFetch(url, init) {
+  const u = String(url);
+  const json = (v, headers = {}) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json', ...headers } });
+  if (u.includes('api-sports.io')) {
+    upstream.calls.push(u);
+    assert.equal(init.headers['x-apisports-key'], 'test');
+    return json({ errors: [], response: [
+      { fixture: { id: 1, date: new Date(Date.now() + 3_600_000).toISOString(), status: { short: 'NS', elapsed: null } },
+        league: { name: 'Bundesliga', country: 'Germany', logo: 'https://media.api-sports.io/l/78.png' },
+        teams: { home: { name: 'Bayern München', logo: 'h.png' }, away: { name: 'Borussia Dortmund', logo: 'a.png' } },
+        goals: { home: null, away: null } },
+      { fixture: { id: 2, date: new Date(Date.now() + 3_600_000).toISOString(), status: { short: 'NS' } },
+        league: { name: 'Primera B', country: 'Chile' }, teams: { home: { name: 'X' }, away: { name: 'Y' } }, goals: {} }
+    ] }, { 'x-ratelimit-requests-remaining': '98' });
+  }
+  if (u.includes('thesportsdb.com')) {
+    upstream.calls.push(u);
+    const sport = new URL(u).searchParams.get('s');
+    if (sport !== 'Darts') return json({ events: null });
+    return json({ events: [{ idEvent: '77', strSport: 'Darts', strEvent: 'PDC World Championship', strLeague: 'PDC',
+      strTimestamp: new Date(Date.now() + 7_200_000).toISOString().slice(0, 19) }] });
+  }
+  if (u.startsWith('https://api.themoviedb.org/')) {
+    upstream.calls.push(u);
+    return json({ results: [{ id: 603, title: 'The Matrix' }] });
+  }
+  if (u.includes('epgshare01.online')) {
+    upstream.calls.push(u);
+    const xml = `<?xml version="1.0"?><tv><channel id="Sky.Sport.Bundesliga.de"><display-name>Sky Sport Bundesliga</display-name><icon src="https://x/logo.png"/></channel>
+<channel id="Empty.de"><display-name>Empty</display-name></channel>
+<programme start="${xmltvNow(-30)}" stop="${xmltvNow(90)}" channel="Sky.Sport.Bundesliga.de"><title lang="de">Bayern &amp; Dortmund</title><desc>Live</desc></programme>
+<programme start="${xmltvNow(-6000)}" stop="${xmltvNow(-5900)}" channel="Sky.Sport.Bundesliga.de"><title>Old</title></programme></tv>`;
+    return new Response(gzipSync(xml), { status: 200 });
+  }
+  return realFetch(url, init);
+}
+const realFetch = globalThis.fetch;
 
 let base, app, dir, cookie = '';
 const SECRET = 'x'.repeat(40);
@@ -27,7 +74,8 @@ const adminCall = (method, path, body) => call(method, '/api/admin/' + path, bod
 
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), 'avio-test-'));
-  app = createApp({ dataDir: dir, trustProxy: '0', publicOrigin: '' });
+  app = createApp({ dataDir: dir, trustProxy: '0', publicOrigin: '', metaTimers: false, fetch: fakeFetch, sportsDbDelay: 0,
+    metaConfig: { ...metaConfig({}), apiSportsKey: 'test', tmdbKey: 'tmdbkey', apiSportsSports: ['football'], countries: ['Germany'] } });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${app.server.address().port}`;
 });
@@ -304,4 +352,50 @@ test('admin can grant a licence to a device directly and assign an existing code
   now = (await adminCall('GET', 'devices?q=MNPQ-2345-6789')).body[0];
   assert.equal(now.license_code, code);
   assert.equal(now.until, null);
+});
+
+test('meta: sports, TMDB and EPG only for devices with trial/licence', async () => {
+  const ID = 'MT2A-9XFA-3MDP';
+  const SEC = 'm'.repeat(40);
+  const dev = { device_id: ID, device_secret: SEC };
+  // Unknown device → refused.
+  assert.equal((await call('POST', '/api/v1/meta/sports', dev)).status, 403);
+  assert.equal((await call('POST', '/api/v1/device/hello', { ...dev, model: 'TV' })).status, 200);
+
+  await app.meta.refreshSports();
+  const sports = await call('POST', '/api/v1/meta/sports', dev);
+  assert.equal(sports.status, 200);
+  const names = sports.body.fixtures.map((f) => f.home || f.title);
+  assert.deepEqual(names.sort(), ['Bayern München', 'PDC World Championship']);   // Chile filtered out
+  const bayern = sports.body.fixtures.find((f) => f.home === 'Bayern München');
+  assert.equal(bayern.sport, 'FOOTBALL');
+  assert.equal(bayern.league_logo, 'https://media.api-sports.io/l/78.png');
+  // TheSportsDB is not asked for football when API-Sports covers it.
+  assert.ok(!upstream.calls.some((u) => u.includes('s=Soccer')));
+  // A second refresh within the interval asks nobody.
+  const before = upstream.calls.length;
+  await app.meta.refreshSports();
+  assert.equal(upstream.calls.length, before);
+
+  const t1 = await call('POST', '/api/v1/meta/tmdb', { ...dev, path: 'search/movie', params: { query: 'Matrix', language: 'de-DE' } });
+  assert.equal(t1.status, 200);
+  assert.equal(t1.body.results[0].id, 603);
+  const n = upstream.calls.length;
+  await call('POST', '/api/v1/meta/tmdb', { ...dev, path: 'search/movie', params: { language: 'de-DE', query: 'Matrix' } });
+  assert.equal(upstream.calls.length, n);   // from the cache
+  assert.ok(!upstream.calls.at(-1).includes('evil'));
+  assert.equal((await call('POST', '/api/v1/meta/tmdb', { ...dev, path: 'account/1' })).status, 400);
+
+  const e = await call('POST', '/api/v1/meta/epg', { ...dev, country: 'DE' });
+  assert.equal(e.status, 200);
+  assert.equal(e.body.channels.length, 1);
+  assert.equal(e.body.channels[0].icon, 'https://x/logo.png');
+  const progs = e.body.programmes['Sky.Sport.Bundesliga.de'];
+  assert.equal(progs.length, 1);
+  assert.equal(progs[0][2], 'Bayern & Dortmund');
+  assert.equal((await call('POST', '/api/v1/meta/epg', { ...dev, country: 'XX' })).status, 400);
+
+  // Expired trial → no data.
+  app.db.prepare('UPDATE devices SET trial_until = 0 WHERE device_id = ?').run(ID);
+  assert.equal((await call('POST', '/api/v1/meta/sports', dev)).status, 402);
 });

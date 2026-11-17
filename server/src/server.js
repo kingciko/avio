@@ -6,7 +6,9 @@ import { dirname, join } from 'node:path';
 import { openDb } from './db.js';
 import { loadSigningKey } from './crypto.js';
 import { HttpError, send, readJson, readRaw, parseCookies, clientIp, isHttps, RateLimiter, sendStatic } from './http.js';
-import { hello, publicStatus, activate, inboxFor, inboxAck, signedDevice } from './licensing.js';
+import { hello, publicStatus, activate, inboxFor, inboxAck, signedDevice, deviceBySecret, deviceState } from './licensing.js';
+import { createMeta } from './meta.js';
+import { gunzipSync } from 'node:zlib';
 import * as portal from './portal.js';
 import * as shop from './shop.js';
 import * as admin from './admin.js';
@@ -38,8 +40,13 @@ export function createApp(options = {}) {
     portal: new RateLimiter(120, 60_000),
     inbox: new RateLimiter(60, 60_000),
     checkout: new RateLimiter(20, 10 * 60_000),
-    admin: new RateLimiter(600, 60_000)
+    admin: new RateLimiter(600, 60_000),
+    meta: new RateLimiter(600, 60_000)
   };
+
+  // Sports fixtures, TMDB proxy and extra EPG for licensed apps.
+  const meta = createMeta(db, dataDir, { fetch: options.fetch, config: options.metaConfig, sportsDbDelay: options.sportsDbDelay });
+  if (options.metaTimers !== false) meta.start();
 
   function requireAdmin(req) {
     const a = admin.sessionAdmin(db, parseCookies(req)[admin.SESSION_COOKIE]);
@@ -97,6 +104,37 @@ export function createApp(options = {}) {
       if (path === '/api/v1/device/hello') return send(res, 200, hello(db, signer, body, signed));
       if (path === '/api/v1/device/inbox') return send(res, 200, inboxFor(db, body, signed));
       return send(res, 200, inboxAck(db, body, signed));
+    }
+    // Data for the app: only for devices with a running trial or licence.
+    if (path.startsWith('/api/v1/meta/') && m === 'POST') {
+      limits.meta.check(ip);
+      const raw = await readRaw(req, 8 * 1024);
+      let body = {};
+      if (raw.length) {
+        try { body = JSON.parse(raw.toString('utf8')); } catch { throw new HttpError(400, 'bad_json'); }
+        if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'bad_json');
+      }
+      const device = deviceBySecret(db, body, signedDevice(db, req, raw, path));
+      const st = deviceState(db, device).state;
+      if (st !== 'active' && st !== 'trial') throw new HttpError(402, 'license_required');
+      if (path === '/api/v1/meta/sports') {
+        const data = meta.sports();
+        if (!data.fixtures.length) meta.refreshSports().catch(() => {});
+        return send(res, 200, data);
+      }
+      if (path === '/api/v1/meta/tmdb') {
+        const params = body.params && typeof body.params === 'object' ? body.params : {};
+        return send(res, 200, await meta.tmdb(body.path, params), { 'Content-Type': 'application/json; charset=utf-8' });
+      }
+      if (path === '/api/v1/meta/epg') {
+        const { body: gz, etag } = await meta.epg(body.country);
+        if (req.headers['if-none-match'] === etag) return send(res, 304, '', { ETag: etag });
+        const gzipOk = /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+        return send(res, 200, gzipOk ? gz : gunzipSync(gz), {
+          'Content-Type': 'application/json; charset=utf-8', ETag: etag, ...(gzipOk ? { 'Content-Encoding': 'gzip' } : {})
+        });
+      }
+      throw new HttpError(404, 'not_found');
     }
     if (path === '/api/v1/stripe/webhook' && m === 'POST') {
       return send(res, 200, shop.webhook(db, await readRaw(req), req.headers['stripe-signature']));
@@ -196,6 +234,8 @@ export function createApp(options = {}) {
       if (sub === 'settings' && m === 'PUT') { admin.writeSettings(db, await readJson(req)); return send(res, 200, { ok: true }); }
       if (sub === 'orders' && m === 'GET') return send(res, 200, shop.listOrders(db, Object.fromEntries(url.searchParams)));
       if (sub === 'events' && m === 'GET') return send(res, 200, admin.events(db, Number(url.searchParams.get('limit'))));
+      if (sub === 'meta' && m === 'GET') return send(res, 200, meta.status());
+      if (sub === 'meta/refresh' && m === 'POST') { meta.refreshSports().catch(() => {}); return send(res, 200, { ok: true }); }
     }
 
     throw new HttpError(404, 'not_found');
@@ -214,7 +254,8 @@ export function createApp(options = {}) {
       }
     }
   });
-  return { server, db, signer, limits };
+  server.on('close', () => meta.stop());
+  return { server, db, signer, limits, meta };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

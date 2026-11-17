@@ -73,6 +73,27 @@ Einrichten:
 
 Optional: `STRIPE_AUTOMATIC_TAX: "1"` berechnet die Umsatzsteuer automatisch (Stripe Tax muss im Dashboard aktiv sein).
 
+## Datenquellen für die App (Sport, TMDB, Zusatz-EPG)
+
+Der Server holt Daten, die die App sonst selbst laden müsste, und gibt sie nur an Geräte mit Testphase oder
+Lizenz weiter (signierte Anfragen). Die API-Schlüssel stehen dadurch nicht mehr in der APK.
+
+| Variable | Wofür |
+|---|---|
+| `APISPORTS_KEY` | api-sports.io: Spielpläne, Live-Stand und Logos für Fußball, Basketball, Eishockey, Handball, Volleyball, American Football |
+| `SPORTSDB_KEY` | TheSportsDB (Standard `123` = kostenloser Testschlüssel): Tennis, Motorsport, Kampfsport, Darts, Snooker, Radsport, Golf, Rugby … |
+| `TMDB_API_KEY` | Film-/Serien-Infos, Besetzung, Trailer, Altersfreigaben (Cache 7 Tage) |
+| `SPORTS_COUNTRIES` | Länder/Wettbewerbe, die übernommen werden (API-Sports-Namen, z. B. `Germany,England,World,Europe`) |
+| `APISPORTS_SPORTS` | optional, Standard `football,basketball,hockey,handball,volleyball,american-football` |
+| `APISPORTS_DAILY_LIMIT` | optional, Anfragen pro Sportart und Tag (Standard 95, kostenloser Tarif: 100) |
+| `APISPORTS_REFRESH_HOURS` / `APISPORTS_LIVE_MINUTES` | optional: Spielplan alle 3 h, während Spielen Live-Stand alle 20 Min. |
+| `EPG_COUNTRIES` | optional, z. B. `DE,TR`: diese Länder vorab laden (sonst beim ersten Abruf einer App) |
+
+Ablauf: Spielpläne für heute und morgen werden alle 3 Stunden geholt, solange Spiele laufen zusätzlich der
+Live-Stand. Das Zusatz-EPG von epgshare01 wird einmal täglich je Land geladen und in eine kleine Datei
+(−3 h bis +36 h) umgewandelt. Den Zustand zeigt das Admin-Panel unter **Einstellungen → Datenquellen**.
+Fehlt ein Schlüssel, holt die App diese Daten wie bisher selbst (falls ein Schlüssel eingebaut ist).
+
 ## Sichern
 
 Der Ordner `/mnt/user/appdata/avio-server` enthält:
@@ -115,7 +136,5 @@ npm test
 
 ## Noch offen
 
-- **Bezahlung:** Lizenzen werden noch von Hand im Admin-Panel erstellt. Ein Shop (PayPal, Stripe, Digistore …)
-  kann später angebunden werden und Codes automatisch erzeugen und per E-Mail verschicken.
 - **Impressum:** Für eine Website mit Verkauf ist in Deutschland ein Impressum Pflicht (`impressum.html` neben
   `datenschutz.html` ablegen; Vorlage unter `docs/impressum.html`).

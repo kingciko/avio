@@ -366,7 +366,28 @@ loaders.settings = async () => {
     $('pCur').value = s.currency; $('pNote').value = s.price_note;
     $('publicKey').textContent = s.public_key;
   } catch (e) { fail(e); }
+  loadMeta();
 };
+
+async function loadMeta() {
+  try {
+    const m = await api('meta');
+    const t = (v) => (v ? new Date(v).toLocaleString('de-DE') : '–');
+    const rows = [
+      el('tr', {}, el('td', {}, 'API-Sports'), el('td', {}, m.api_sports ? 'Schlüssel gesetzt' : 'kein Schlüssel (APISPORTS_KEY)'), el('td', {}, m.sports.join(', ')), el('td', {}, '')),
+      el('tr', {}, el('td', {}, 'TMDB'), el('td', {}, m.tmdb ? 'Schlüssel gesetzt' : 'kein Schlüssel (TMDB_API_KEY)'), el('td', {}, ''), el('td', {}, ''))
+    ];
+    for (const [name, s] of Object.entries(m.sources).sort()) {
+      const count = [s.fixtures ?? s.channels, s.used_today != null ? `${s.used_today}/${m.daily_limit} heute` : null,
+        s.remaining != null ? `Rest ${s.remaining}` : null].filter((x) => x != null).join(' · ');
+      rows.push(el('tr', {}, el('td', {}, name), el('td', {}, t(s.ok)), el('td', {}, count), el('td', {}, s.error || '')));
+    }
+    $('metaRows').replaceChildren(...rows);
+  } catch (e) { fail(e); }
+}
+$('metaRefresh').addEventListener('click', async () => {
+  try { await api('meta/refresh', { method: 'POST', body: {} }); setTimeout(loadMeta, 4000); } catch (e) { fail(e); }
+});
 $('settingsForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {

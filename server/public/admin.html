@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>AVIO Admin</title>
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=2">
+<link rel="stylesheet" href="/assets/style.css?v=3">
 </head>
 <body>
 
@@ -139,6 +139,15 @@
         <p class="muted">Die App prüft damit, dass Lizenzantworten wirklich von diesem Server kommen. Dieser Schlüssel wird in die App eingebaut.</p>
         <div class="codes mono" id="publicKey"></div>
       </div>
+      <div class="card">
+        <h3 class="h-sm mb">Datenquellen für die App</h3>
+        <p class="muted">Sportdaten (API-Sports, TheSportsDB), Film-Infos (TMDB) und Zusatz-EPG holt der Server und gibt sie an Apps mit Testphase oder Lizenz weiter. Schlüssel stehen in der docker-compose.yml.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Quelle</th><th>Zuletzt ok</th><th>Einträge / Rest</th><th>Fehler</th></tr></thead>
+          <tbody id="metaRows"></tbody>
+        </table></div>
+        <button class="btn" type="button" id="metaRefresh">Sportdaten jetzt aktualisieren</button>
+      </div>
     </section>
 
     <!-- Log -->
@@ -182,6 +191,6 @@
   <div class="row end mt"><button class="btn" id="menuClose" type="button">Schließen</button></div>
 </dialog>
 
-<script src="/assets/admin.js?v=2"></script>
+<script src="/assets/admin.js?v=3"></script>
 </body>
 </html>
