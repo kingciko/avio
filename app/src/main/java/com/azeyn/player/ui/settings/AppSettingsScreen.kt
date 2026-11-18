@@ -386,11 +386,15 @@ private fun AccentAndBackground() {
     val selected = bg.image ?: if (bg.enabled) "anim" else "black"
     SelectSetting("Hintergrund", options, selected, { key ->
         when (key) {
-            "anim" -> tr("Animiert")
+            "anim" -> tr(if (com.azeyn.player.ui.Az.glassDesign) "Landschaften mit Tiefeneffekt" else "Animiert")
             "black" -> tr("Schwarz")
             else -> tr("Eigenes Bild") + " " + (wallpapers.indexOfFirst { it.absolutePath == key } + 1)
         }
-    }, hint = { key -> when (key) { "anim" -> "Wellen in Endlosschleife"; "black" -> "Ruhig und sparsam"; else -> null } },
+    }, hint = { key -> when (key) {
+        "anim" -> if (com.azeyn.player.ui.Az.glassDesign) "Die Uhr verschwindet halb hinter Bergen, Häusern oder Wolken" else "Wellen in Endlosschleife"
+        "black" -> "Ruhig und sparsam"
+        else -> null
+    } },
         leading = { key ->
             if (key != "anim" && key != "black") coil3.compose.AsyncImage(
                 model = java.io.File(key), contentDescription = null,

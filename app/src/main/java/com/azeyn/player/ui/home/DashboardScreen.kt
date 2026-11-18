@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -151,6 +152,22 @@ private fun Glass(modifier: Modifier = Modifier, shape: Shape = RoundedCornerSha
     }
 }
 
+/** A wallpaper: background, and optionally a cut-out foreground drawn over the clock. */
+private class DepthScene(val background: Any, val foreground: Any?)
+
+/** Built-in wallpapers (made for AVIO, see scripts/generate-wallpapers.py). */
+private val DEPTH_SCENES = listOf("alpen", "mondnacht", "skyline", "wolkenmeer", "duene", "nebelwald").map {
+    DepthScene("file:///android_asset/wallpapers/${it}_bg.webp", "file:///android_asset/wallpapers/${it}_fg.webp")
+}
+
+/** Places the element so its vertical centre is at [y] from the top. */
+private fun Modifier.layoutCenteredAt(y: Dp): Modifier = this.layout { measurable, constraints ->
+    val p = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+    layout(p.width, p.height) {
+        p.place(0, y.roundToPx() - p.height / 2)
+    }
+}
+
 /** The current dashboard picture; the other pages show it blurred behind their glass. */
 object GlassBackdrop {
     var picture by mutableStateOf<Any?>(null)
@@ -180,24 +197,21 @@ fun DashboardScreen(
         state.playlistsLoaded = true
     }
     val source = state.playlist
-    if (source != null) LoadDashboardData(state, source)
 
-    // ---------- background pictures: own wallpapers, else popular films from TMDB
+    // ---------- background: built-in depth wallpapers (clock between the layers) or own pictures
     val wallpaper = com.azeyn.player.ui.BackgroundVideoSetting.image
-    val pictures by produceState<List<Any>>(emptyList(), wallpaper, state.newMovies) {
-        value = if (wallpaper != null) {
-            com.azeyn.player.ui.BackgroundVideoSetting.wallpapers(context).shuffled().ifEmpty { listOf(java.io.File(wallpaper)) }
-        } else {
-            runCatching { com.azeyn.player.data.TmdbClient.trendingBackdrops() }.getOrDefault(emptyList()).shuffled()
-                .ifEmpty { state.newMovies.orEmpty().mapNotNull { it.posterUrl } }
-        }
+    val scenes = remember(wallpaper) {
+        if (wallpaper != null) com.azeyn.player.ui.BackgroundVideoSetting.wallpapers(context).shuffled()
+            .ifEmpty { listOf(java.io.File(wallpaper)) }.map { DepthScene(it, null) }
+        else DEPTH_SCENES.shuffled()
     }
     var index by remember { mutableStateOf(0) }
-    LaunchedEffect(pictures) {
+    LaunchedEffect(scenes) {
         index = 0
-        while (pictures.size > 1) { delay(30_000); index = (index + 1) % pictures.size }
+        while (scenes.size > 1) { delay(20 * 60_000L); index = (index + 1) % scenes.size }
     }
-    val picture = pictures.getOrNull(index)
+    val scene = scenes.getOrNull(index)
+    val picture = scene?.background
     LaunchedEffect(picture) { GlassBackdrop.picture = picture }
 
     // ---------- dock
@@ -234,16 +248,6 @@ fun DashboardScreen(
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val screen = DpSize(maxWidth, maxHeight)
         var origin by remember { mutableStateOf(Offset.Zero) }
-        Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
-            Crossfade(picture, animationSpec = tween(1400), label = "bg") { model ->
-                if (model != null) AsyncImage(model, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            }
-            // Keeps text readable on bright pictures.
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = 0.35f), 0.35f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f)
-            )))
-        }
-        // Sizes follow the screen, so phone (upright or sideways) and TV fit without scrolling.
         val portrait = maxHeight > maxWidth
         val compact = maxHeight < 460.dp
         val dockTile = when {
@@ -251,27 +255,34 @@ fun DashboardScreen(
             compact -> DpSize(76.dp, 60.dp)
             else -> DpSize(92.dp, 74.dp)
         }
-        val dockHeight = dockTile.height + 24.dp
-        val previewHeight = if (portrait) (maxHeight * 0.36f).coerceIn(200.dp, 300.dp)
-            else (maxHeight * 0.22f).coerceIn(84.dp, 132.dp)
-        val clockSize = if (portrait) (maxWidth.value * 0.24f).coerceIn(56f, 110f).sp
-            else (maxHeight.value * 0.19f).coerceIn(56f, 118f).sp
+        // iOS lock screen: a very large clock whose lower part disappears behind the
+        // foreground (peaks, towers, clouds) of the wallpaper.
+        val clockSize = if (portrait) (maxWidth.value * 0.36f).coerceIn(80f, 170f).sp
+            else (maxHeight.value * 0.34f).coerceIn(90f, 230f).sp
+        val clockCenterY = maxHeight * (if (portrait) 0.30f else 0.36f)
+        Crossfade(scene, animationSpec = tween(1600), label = "scene", modifier = Modifier.fillMaxSize()
+            .onGloballyPositioned { origin = it.positionInRoot() }) { sc ->
+            Box(Modifier.fillMaxSize()) {
+                if (sc != null) AsyncImage(sc.background, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                // Clock between background and foreground.
+                GlassClock(clockSize, Modifier.align(Alignment.TopCenter).layoutCenteredAt(clockCenterY))
+                sc?.foreground?.let { fg ->
+                    AsyncImage(fg, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
+            }
+        }
+        // Soft shade at the top and bottom keeps date and dock readable.
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = 0.30f), 0.22f to Color.Transparent, 0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.45f)
+        )))
         CompositionLocalProvider(LocalGlass provides GlassSource(picture, screen, origin)) {
             val side = if (portrait) 16.dp else 32.dp
-            Column(Modifier.fillMaxSize().padding(start = side, end = side, top = 14.dp, bottom = dockHeight + 26.dp)) {
+            Box(Modifier.fillMaxSize().padding(start = side, end = side, top = 14.dp)) {
                 TopLine(onOpen, portrait)
-                Spacer(Modifier.weight(1f))
-                GlassClock(clockSize, Modifier.align(Alignment.CenterHorizontally))
-                Spacer(Modifier.weight(1f))
                 if (source == null) {
-                    Glass(Modifier.align(Alignment.CenterHorizontally).clickable(onClick = onAddPlaylist)) {
+                    Glass(Modifier.align(Alignment.Center).clickable(onClick = onAddPlaylist)) {
                         Text(tr("Playlist hinzufügen"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 28.dp, vertical = 16.dp))
-                    }
-                } else {
-                    AnimatedContent(active, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) },
-                        label = "preview", modifier = Modifier.fillMaxWidth().height(previewHeight)) { section ->
-                        Preview(section, state, portrait, ::playLive, ::playShelf, onOpenMovie, onOpenSeries, ::pickEvent)
                     }
                 }
             }
@@ -301,9 +312,6 @@ private fun TopLine(onOpen: (String) -> Unit, portrait: Boolean) {
             delay(30 * 60_000L)
         }
     }
-    val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
-    val greeting = tr(when (hour) { in 5..10 -> "Guten Morgen"; in 11..17 -> "Guten Tag"; in 18..22 -> "Guten Abend"; else -> "Gute Nacht" })
-    val name = com.azeyn.player.data.Profiles.current.name.takeUnless { it.startsWith("Profil") }
     val date = SimpleDateFormat("EEEE, d. MMMM", Locale.getDefault()).format(Date(now))
     val weatherText = weather?.let { w -> "  ·  " + w.temperature.toInt() + "° " + tr(weatherWord(w.code)) }.orEmpty()
     if (portrait) {
@@ -314,18 +322,17 @@ private fun TopLine(onOpen: (String) -> Unit, portrait: Boolean) {
                 RoundGlassButton(AzIcons.Guide, "TV-Guide") { onOpen("EPG") }
                 RoundGlassButton(AzIcons.Star, "Favoriten") { onOpen("Favoriten") }
             }
-            Spacer(Modifier.height(10.dp))
-            Text(greeting + (name?.let { ", $it" } ?: ""), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(date, color = Color.White.copy(alpha = 0.92f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            if (weatherText.isNotEmpty()) Text(weatherText.removePrefix("  ·  "), color = Color.White.copy(alpha = 0.92f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(14.dp))
+            // Like the iOS lock screen: only the date (and weather) above the clock.
+            Text(date, color = Color.White.copy(alpha = 0.95f), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            if (weatherText.isNotEmpty()) Text(weatherText.removePrefix("  ·  "), color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
         return
     }
     Box(Modifier.fillMaxWidth()) {
         Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(greeting + (name?.let { ", $it" } ?: ""), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.shadowText())
-            Text(date + weatherText, color = Color.White.copy(alpha = 0.92f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Text(date + weatherText, color = Color.White.copy(alpha = 0.95f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         }
         Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             RoundGlassButton(AzIcons.Search, "Suche") { onOpen("Suche") }
@@ -377,10 +384,11 @@ private fun GlassClock(size: androidx.compose.ui.unit.TextUnit, modifier: Modifi
     val text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now))
     val density = LocalDensity.current
     val base = androidx.compose.ui.text.TextStyle(
-        fontFamily = com.azeyn.player.ui.Inter, fontWeight = FontWeight.Bold, fontSize = size, letterSpacing = 0.sp
+        fontFamily = com.azeyn.player.ui.Inter, fontWeight = FontWeight.Bold, fontSize = size, letterSpacing = (-2).sp
     )
-    val stroke = with(density) { (size.toPx() / 55f).coerceIn(1.5f, 3.5f) }
-    Box(modifier) {
+    val stroke = with(density) { (size.toPx() / 60f).coerceIn(1.5f, 4f) }
+    // Tall numerals like the iOS lock screen clock.
+    Box(modifier.graphicsLayer { scaleY = 1.32f }) {
         // Glass body.
         Text(text, style = base.copy(
             brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.10f))),
