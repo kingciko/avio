@@ -12,6 +12,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -149,6 +151,11 @@ private fun Glass(modifier: Modifier = Modifier, shape: Shape = RoundedCornerSha
     }
 }
 
+/** The current dashboard picture; the other pages show it blurred behind their glass. */
+object GlassBackdrop {
+    var picture by mutableStateOf<Any?>(null)
+}
+
 private data class DockItem(val id: String, val label: String, val icon: ImageVector)
 
 /**
@@ -191,6 +198,7 @@ fun DashboardScreen(
         while (pictures.size > 1) { delay(30_000); index = (index + 1) % pictures.size }
     }
     val picture = pictures.getOrNull(index)
+    LaunchedEffect(picture) { GlassBackdrop.picture = picture }
 
     // ---------- dock
     val dock = remember(extraSections) {
@@ -235,15 +243,23 @@ fun DashboardScreen(
                 0f to Color.Black.copy(alpha = 0.35f), 0.35f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f)
             )))
         }
-        // Sizes follow the screen height, so phone and TV both fit without scrolling.
+        // Sizes follow the screen, so phone (upright or sideways) and TV fit without scrolling.
+        val portrait = maxHeight > maxWidth
         val compact = maxHeight < 460.dp
-        val dockTile = if (compact) DpSize(76.dp, 60.dp) else DpSize(92.dp, 74.dp)
+        val dockTile = when {
+            portrait -> DpSize(50.dp, 50.dp)
+            compact -> DpSize(76.dp, 60.dp)
+            else -> DpSize(92.dp, 74.dp)
+        }
         val dockHeight = dockTile.height + 24.dp
-        val previewHeight = (maxHeight * 0.22f).coerceIn(84.dp, 132.dp)
-        val clockSize = (maxHeight.value * 0.19f).coerceIn(56f, 118f).sp
+        val previewHeight = if (portrait) (maxHeight * 0.36f).coerceIn(200.dp, 300.dp)
+            else (maxHeight * 0.22f).coerceIn(84.dp, 132.dp)
+        val clockSize = if (portrait) (maxWidth.value * 0.24f).coerceIn(56f, 110f).sp
+            else (maxHeight.value * 0.19f).coerceIn(56f, 118f).sp
         CompositionLocalProvider(LocalGlass provides GlassSource(picture, screen, origin)) {
-            Column(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 14.dp, bottom = dockHeight + 26.dp)) {
-                TopLine(onOpen)
+            val side = if (portrait) 16.dp else 32.dp
+            Column(Modifier.fillMaxSize().padding(start = side, end = side, top = 14.dp, bottom = dockHeight + 26.dp)) {
+                TopLine(onOpen, portrait)
                 Spacer(Modifier.weight(1f))
                 GlassClock(clockSize, Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.weight(1f))
@@ -255,13 +271,13 @@ fun DashboardScreen(
                 } else {
                     AnimatedContent(active, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) },
                         label = "preview", modifier = Modifier.fillMaxWidth().height(previewHeight)) { section ->
-                        Preview(section, state, ::playLive, ::playShelf, onOpenMovie, onOpenSeries, ::pickEvent)
+                        Preview(section, state, portrait, ::playLive, ::playShelf, onOpenMovie, onOpenSeries, ::pickEvent)
                     }
                 }
             }
             // The dock stays fixed at the bottom of the start screen.
-            Box(Modifier.align(Alignment.BottomCenter).padding(start = 32.dp, end = 32.dp, bottom = 14.dp)) {
-                Dock(dock, active, dockFocus, dockTile, onFocus = { active = it; state.dockFocus = it }, onOpen = onOpen)
+            Box(Modifier.align(Alignment.BottomCenter).padding(start = side, end = side, bottom = 14.dp)) {
+                Dock(dock, active, dockFocus, dockTile, labels = !portrait, onFocus = { active = it; state.dockFocus = it }, onOpen = onOpen)
             }
         }
     }
@@ -276,7 +292,7 @@ fun DashboardScreen(
 // ------------------------------------------------------------------ top: greeting, date, weather, buttons
 
 @Composable
-private fun TopLine(onOpen: (String) -> Unit) {
+private fun TopLine(onOpen: (String) -> Unit, portrait: Boolean) {
     val context = LocalContext.current
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(30_000); value = System.currentTimeMillis() } }
     val weather by produceState<com.azeyn.player.data.WeatherNow?>(null) {
@@ -290,11 +306,26 @@ private fun TopLine(onOpen: (String) -> Unit) {
     val name = com.azeyn.player.data.Profiles.current.name.takeUnless { it.startsWith("Profil") }
     val date = SimpleDateFormat("EEEE, d. MMMM", Locale.getDefault()).format(Date(now))
     val weatherText = weather?.let { w -> "  ·  " + w.temperature.toInt() + "° " + tr(weatherWord(w.code)) }.orEmpty()
+    if (portrait) {
+        // Upright: buttons on top, greeting and date below, all centred.
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                RoundGlassButton(AzIcons.Search, "Suche") { onOpen("Suche") }
+                RoundGlassButton(AzIcons.Guide, "TV-Guide") { onOpen("EPG") }
+                RoundGlassButton(AzIcons.Star, "Favoriten") { onOpen("Favoriten") }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(greeting + (name?.let { ", $it" } ?: ""), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(date, color = Color.White.copy(alpha = 0.92f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            if (weatherText.isNotEmpty()) Text(weatherText.removePrefix("  ·  "), color = Color.White.copy(alpha = 0.92f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+        return
+    }
     Box(Modifier.fillMaxWidth()) {
         Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(greeting + (name?.let { ", $it" } ?: ""), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+            Text(greeting + (name?.let { ", $it" } ?: ""), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.shadowText())
-            Text(date + weatherText, color = Color.White.copy(alpha = 0.92f), fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            Text(date + weatherText, color = Color.White.copy(alpha = 0.92f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         }
         Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             RoundGlassButton(AzIcons.Search, "Suche") { onOpen("Suche") }
@@ -346,7 +377,7 @@ private fun GlassClock(size: androidx.compose.ui.unit.TextUnit, modifier: Modifi
     val text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now))
     val density = LocalDensity.current
     val base = androidx.compose.ui.text.TextStyle(
-        fontFamily = com.azeyn.player.ui.Manrope, fontWeight = FontWeight.SemiBold, fontSize = size, letterSpacing = 1.sp
+        fontFamily = com.azeyn.player.ui.Inter, fontWeight = FontWeight.Bold, fontSize = size, letterSpacing = 0.sp
     )
     val stroke = with(density) { (size.toPx() / 55f).coerceIn(1.5f, 3.5f) }
     Box(modifier) {
@@ -366,15 +397,16 @@ private fun GlassClock(size: androidx.compose.ui.unit.TextUnit, modifier: Modifi
 // ------------------------------------------------------------------ dock
 
 @Composable
-private fun Dock(items: List<DockItem>, active: String, first: FocusRequester, tile: DpSize, onFocus: (String) -> Unit, onOpen: (String) -> Unit) {
+private fun Dock(items: List<DockItem>, active: String, first: FocusRequester, tile: DpSize, labels: Boolean, onFocus: (String) -> Unit, onOpen: (String) -> Unit) {
     Glass(shape = RoundedCornerShape(28.dp)) {
         Row(
-            Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+            Modifier.padding(horizontal = if (labels) 18.dp else 10.dp, vertical = 12.dp)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(if (labels) 14.dp else 8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEach { item ->
-                DockTile(item, tile, selected = item.id == active,
+                DockTile(item, tile, labels, selected = item.id == active,
                     modifier = if (item.id == active) Modifier.focusRequester(first) else Modifier,
                     onFocus = { onFocus(item.id) }) { onOpen(item.id) }
             }
@@ -383,7 +415,7 @@ private fun Dock(items: List<DockItem>, active: String, first: FocusRequester, t
 }
 
 @Composable
-private fun DockTile(item: DockItem, size: DpSize, selected: Boolean, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit) {
+private fun DockTile(item: DockItem, size: DpSize, label: Boolean, selected: Boolean, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.14f else 1f, tween(180), label = "dock")
     val shape = RoundedCornerShape(20.dp)
@@ -392,10 +424,10 @@ private fun DockTile(item: DockItem, size: DpSize, selected: Boolean, modifier: 
             modifier
                 .size(size)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
-                .shadow(if (focused) 18.dp else 0.dp, shape, ambientColor = Az.Cyan, spotColor = Az.Cyan)
+                .shadow(if (focused) 18.dp else 0.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(shape)
                 .background(
-                    if (focused) Brush.verticalGradient(listOf(Az.Cyan.copy(alpha = 0.55f), Az.Violet.copy(alpha = 0.55f)))
+                    if (focused) Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.26f)))
                     else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.06f)))
                 )
                 .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = if (selected) 0.4f else 0.15f), shape)
@@ -404,10 +436,12 @@ private fun DockTile(item: DockItem, size: DpSize, selected: Boolean, modifier: 
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(item.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(if (size.height < 70.dp) 24.dp else 30.dp))
-                Spacer(Modifier.height(4.dp))
-                Text(tr(item.label), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
+                Icon(item.icon, contentDescription = tr(item.label), tint = Color.White, modifier = Modifier.size(if (size.height < 70.dp) 24.dp else 30.dp))
+                if (label) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(tr(item.label), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -419,62 +453,83 @@ private fun DockTile(item: DockItem, size: DpSize, selected: Boolean, modifier: 
 private fun Preview(
     section: String,
     state: HomeState,
+    portrait: Boolean,
     playLive: (LiveChannel, List<LiveChannel>) -> Unit,
     playShelf: (ShelfEntry) -> Unit,
     onOpenMovie: (VodItem) -> Unit,
     onOpenSeries: (VodItem) -> Unit,
     pickEvent: (SportEvent) -> Unit
 ) {
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        when (section) {
-            "Live TV" -> PreviewPanel("Zuletzt gesehen", Modifier.weight(1f)) {
-                val channels = state.liveNow
-                if (channels.isEmpty()) EmptyHint("Noch keine Sender geschaut.")
-                else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(channels.size) { i -> ChannelChip(channels[i]) { playLive(channels[i], channels) } }
-                }
+    // One or two panels: side by side, or stacked when the phone is upright.
+    val panels = mutableListOf<Pair<String, @Composable () -> Unit>>()
+    when (section) {
+        "Live TV" -> panels += panel("Zuletzt gesehen") {
+            val channels = state.liveNow
+            if (channels.isEmpty()) EmptyHint("Noch keine Sender geschaut.")
+            else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(channels.size) { i -> ChannelChip(channels[i]) { playLive(channels[i], channels) } }
             }
-            "Filme", "Serien" -> {
-                val series = section == "Serien"
+        }
+        "Filme", "Serien" -> {
+            val series = section == "Serien"
+            panels += panel(if (series) "Weiterschauen" else "Fortsetzen") {
                 val continueList = state.continueShelf.filter { isSeriesEntry(it, state) == series }
-                PreviewPanel(if (series) "Weiterschauen" else "Fortsetzen", Modifier.weight(1f)) {
-                    if (continueList.isEmpty()) EmptyHint(if (series) "Noch keine Folge angefangen." else "Noch keinen Film angefangen.")
-                    else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(continueList.size) { i ->
-                            val e = continueList[i]
-                            val progress = if (e.durationMs > 0) (e.positionMs.toFloat() / e.durationMs).coerceIn(0f, 1f) else null
-                            MiniPoster(e.title, e.posterUrl, progress) { playShelf(e) }
-                        }
+                if (continueList.isEmpty()) EmptyHint(if (series) "Noch keine Folge angefangen." else "Noch keinen Film angefangen.")
+                else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(continueList.size) { i ->
+                        val e = continueList[i]
+                        val progress = if (e.durationMs > 0) (e.positionMs.toFloat() / e.durationMs).coerceIn(0f, 1f) else null
+                        MiniPoster(e.title, e.posterUrl, progress) { playShelf(e) }
                     }
                 }
+            }
+            panels += panel("Neu hinzugefügt") {
                 val fresh = (if (series) state.newSeries else state.newMovies).orEmpty()
-                PreviewPanel("Neu hinzugefügt", Modifier.weight(1f)) {
-                    if (fresh.isEmpty()) EmptyHint("Wird geladen …")
-                    else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(fresh.size.coerceAtMost(12)) { i ->
-                            val item = fresh[i]
-                            MiniPoster(item.name, item.posterUrl, null) { if (series) onOpenSeries(item) else onOpenMovie(item) }
+                if (fresh.isEmpty()) EmptyHint("Wird geladen …")
+                else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(fresh.size.coerceAtMost(12)) { i ->
+                        val item = fresh[i]
+                        MiniPoster(item.name, item.posterUrl, null) { if (series) onOpenSeries(item) else onOpenMovie(item) }
+                    }
+                }
+            }
+        }
+        "Sport" -> panels += panel("Nächste Spiele") {
+            val events = homeSportsPicks(state.sports.orEmpty(), 4)
+            if (state.sports == null) EmptyHint("Wird geladen …")
+            else if (events.isEmpty()) EmptyHint("Heute keine Spiele in deiner Playlist.")
+            else {
+                // Upright: 2 × 2, sideways: one row of 4.
+                val rows = if (portrait) events.chunked(2) else listOf(events)
+                val perRow = if (portrait) 2 else 4
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rows.forEach { row ->
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { e -> GameChip(e, Modifier.weight(1f)) { pickEvent(e) } }
+                            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
             }
-            "Sport" -> PreviewPanel("Nächste Spiele", Modifier.weight(1f)) {
-                val events = homeSportsPicks(state.sports.orEmpty(), 4)
-                if (state.sports == null) EmptyHint("Wird geladen …")
-                else if (events.isEmpty()) EmptyHint("Heute keine Spiele in deiner Playlist.")
-                else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    events.forEach { e -> GameChip(e, Modifier.weight(1f)) { pickEvent(e) } }
-                    repeat(4 - events.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            else -> Spacer(Modifier.weight(1f))
+        }
+    }
+    if (portrait) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            panels.forEach { (title, content) -> PreviewPanel(title, Modifier.weight(1f), content) }
+        }
+    } else {
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            panels.forEach { (title, content) -> PreviewPanel(title, Modifier.weight(1f), content) }
         }
     }
 }
 
+/** A titled preview panel (the content lambda must be composable, hence this helper). */
+private fun panel(title: String, content: @Composable () -> Unit): Pair<String, @Composable () -> Unit> = title to content
+
 @Composable
 private fun PreviewPanel(title: String, modifier: Modifier, content: @Composable () -> Unit) {
-    Glass(modifier.fillMaxHeight()) {
+    Glass(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).background(Az.Cyan, CircleShape))

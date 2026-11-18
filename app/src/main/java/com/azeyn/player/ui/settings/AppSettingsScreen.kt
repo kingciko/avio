@@ -372,7 +372,8 @@ private fun AccentAndBackground() {
     val context = LocalContext.current
     val accent = com.azeyn.player.data.AccentSetting
     val current = accent.presets.firstOrNull { it.second == accent.color } ?: accent.presets.first()
-    SelectSetting("Neonfarbe", accent.presets, current, { tr(it.first) },
+    // The glass design has no accent colour.
+    if (!com.azeyn.player.ui.Az.glassDesign) SelectSetting("Neonfarbe", accent.presets, current, { tr(it.first) },
         description = "Farbe der Leuchtlinie am Menü, der Auswahl und des Leuchtens hinter den Postern.",
         leading = { ColorDot(it.second) }) { accent.set(context, it.second) }
 

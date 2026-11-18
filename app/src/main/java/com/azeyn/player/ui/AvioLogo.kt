@@ -40,6 +40,34 @@ val Manrope = FontFamily(
     Font(R.font.manrope_semibold, FontWeight.SemiBold)
 )
 
+/** Text font of the glass design (Inter, SIL Open Font License): close to the iOS system font. */
+val Inter = FontFamily(
+    Font(R.font.inter_medium, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
+    Font(R.font.inter_bold, FontWeight.ExtraBold)
+)
+
+/**
+ * Material typography in Inter with firmer weights (body Medium, titles
+ * SemiBold/Bold) for the glass design.
+ */
+fun interTypography(): androidx.compose.material3.Typography {
+    val t = androidx.compose.material3.Typography()
+    fun androidx.compose.ui.text.TextStyle.inter(w: FontWeight) = copy(fontFamily = Inter, fontWeight = w)
+    return androidx.compose.material3.Typography(
+        displayLarge = t.displayLarge.inter(FontWeight.Bold), displayMedium = t.displayMedium.inter(FontWeight.Bold),
+        displaySmall = t.displaySmall.inter(FontWeight.Bold), headlineLarge = t.headlineLarge.inter(FontWeight.Bold),
+        headlineMedium = t.headlineMedium.inter(FontWeight.Bold), headlineSmall = t.headlineSmall.inter(FontWeight.Bold),
+        titleLarge = t.titleLarge.inter(FontWeight.SemiBold), titleMedium = t.titleMedium.inter(FontWeight.SemiBold),
+        titleSmall = t.titleSmall.inter(FontWeight.SemiBold), bodyLarge = t.bodyLarge.inter(FontWeight.Medium),
+        bodyMedium = t.bodyMedium.inter(FontWeight.Medium), bodySmall = t.bodySmall.inter(FontWeight.Medium),
+        labelLarge = t.labelLarge.inter(FontWeight.SemiBold), labelMedium = t.labelMedium.inter(FontWeight.SemiBold),
+        labelSmall = t.labelSmall.inter(FontWeight.SemiBold)
+    )
+}
+
 /** The five stripes of the AVIO play mark, outside to inside (viewBox 420 x 420). */
 internal val SYMBOL_PATHS = listOf(
     "M 115,64 C 132,48 158,48 178,60 L 316,140 C 340,154 354,179 354,207 C 354,235 340,260 316,274 L 178,354 C 158,366 132,366 115,350 C 96,336 86,315 86,292 L 86,122 C 86,99 96,78 115,64 Z",

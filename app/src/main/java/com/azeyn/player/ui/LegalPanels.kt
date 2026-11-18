@@ -76,6 +76,8 @@ private val OssEntries = listOf(
         "https://github.com/Kotlin/kotlinx.coroutines"),
     OssEntry("Manrope (Schrift)", "© The Manrope Project Authors", "SIL Open Font License 1.1", "Manrope-OFL.txt",
         "https://github.com/sharanda/manrope"),
+    OssEntry("Inter (Schrift)", "© The Inter Project Authors", "SIL Open Font License 1.1", "Inter-OFL.txt",
+        "https://github.com/rsms/inter"),
 )
 
 /**

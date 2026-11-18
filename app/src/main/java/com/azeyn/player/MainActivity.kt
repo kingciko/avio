@@ -27,6 +27,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
@@ -102,7 +103,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        // Design preview on phones: upright as well; TVs and the normal app stay in landscape.
+        requestedOrientation = if (BuildConfig.DASHBOARD && !com.azeyn.player.ui.isTvDevice(this))
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         super.onCreate(savedInstanceState)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = (
@@ -276,7 +280,17 @@ private fun AzeynApp() {
     val homeState = remember(refreshPlaylists) { com.azeyn.player.ui.home.HomeState() }
     val contentEntry = remember { com.azeyn.player.ui.ContentEntry() }
 
-    MaterialTheme(colorScheme = darkColorScheme(background=Bg, surface=com.azeyn.player.ui.Az.SurfaceSolid, primary=Violet, secondary=Cyan, onBackground=Color.White, onSurface=Color.White)) {
+    // Design preview: players always in landscape, the rest may turn upright on phones.
+    val portraitAllowed = remember { com.azeyn.player.BuildConfig.DASHBOARD && !com.azeyn.player.ui.isTvDevice(context) }
+    LaunchedEffect(fullscreen != null) {
+        if (portraitAllowed) activity?.requestedOrientation =
+            if (fullscreen != null) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+    }
+    val typography = remember {
+        if (com.azeyn.player.BuildConfig.DASHBOARD) com.azeyn.player.ui.interTypography() else androidx.compose.material3.Typography()
+    }
+    MaterialTheme(colorScheme = darkColorScheme(background=Bg, surface=com.azeyn.player.ui.Az.SurfaceSolid, primary=Violet, secondary=Cyan, onBackground=Color.White, onSurface=Color.White), typography = typography) {
         // Sleep timer: when it runs out, playback stops and the player closes.
         LaunchedEffect(Unit) {
             while (true) {
@@ -378,7 +392,17 @@ private fun AzeynApp() {
         Box(Modifier.fillMaxSize().background(com.azeyn.player.ui.Az.Bg)) {
             // Animated wave loop behind the pages (paused while a channel plays in the preview).
             val wallpaper = com.azeyn.player.ui.BackgroundVideoSetting.image
-            if (wallpaper != null) {
+            if (com.azeyn.player.BuildConfig.DASHBOARD) {
+                // Glass design: the dashboard picture, strongly blurred, behind every page.
+                com.azeyn.player.ui.home.GlassBackdrop.picture?.let { picture ->
+                    coil3.compose.AsyncImage(
+                        model = picture, contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().blur(48.dp)
+                    )
+                }
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (android.os.Build.VERSION.SDK_INT >= 31) 0.42f else 0.62f)))
+            } else if (wallpaper != null) {
                 // Own wallpaper, slightly darkened so text stays readable.
                 coil3.compose.AsyncImage(
                     model = java.io.File(wallpaper), contentDescription = null,

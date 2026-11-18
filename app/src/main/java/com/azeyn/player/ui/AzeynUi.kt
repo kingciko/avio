@@ -49,19 +49,23 @@ import coil3.compose.AsyncImage
  * (Names kept from the first palette so existing screens pick up the change.)
  */
 object Az {
-    /** Black page, anthracite menu, dark grey Material surfaces. */
+    /** Design preview: frosted glass everywhere, white instead of an accent colour. */
+    val glassDesign: Boolean get() = com.azeyn.player.BuildConfig.DASHBOARD
+    /** Black page, anthracite menu, dark grey Material surfaces (glass: see-through white). */
     val Bg = Color(0xFF000000)
-    val Surface = Color(0xFF16171A)
-    val Elevated = Color(0xFF24262B)
-    val SurfaceSolid = Color(0xFF16171A)
-    val ElevatedSolid = Color(0xFF24262B)
+    val Surface: Color get() = if (glassDesign) Color.White.copy(alpha = 0.10f) else Color(0xFF16171A)
+    val Elevated: Color get() = if (glassDesign) Color.White.copy(alpha = 0.17f) else Color(0xFF24262B)
+    val SurfaceSolid: Color get() = if (glassDesign) Color(0xFF1B2026) else Color(0xFF16171A)
+    val ElevatedSolid: Color get() = if (glassDesign) Color(0xF2252B32) else Color(0xFF24262B)
     val Rail = Color(0xFF141518)
     /** The accent colour washed out towards grey: for focus and selection, never bright. */
-    val AccentSoft: Color get() = androidx.compose.ui.graphics.lerp(com.azeyn.player.data.AccentSetting.color, Color(0xFF8A9099), 0.45f)
+    val AccentSoft: Color get() = if (glassDesign) Color.White
+        else androidx.compose.ui.graphics.lerp(com.azeyn.player.data.AccentSetting.color, Color(0xFF8A9099), 0.45f)
     /** Neon accent from the settings, full strength: lines, text highlights, glow. */
-    val Cyan: Color get() = com.azeyn.player.data.AccentSetting.color
+    val Cyan: Color get() = if (glassDesign) Color.White else com.azeyn.player.data.AccentSetting.color
     /** Accent for filled areas (focus, chosen tiles): a bit darker so white text stays readable. */
-    val Violet: Color get() = androidx.compose.ui.graphics.lerp(com.azeyn.player.data.AccentSetting.color, Color.Black, 0.35f)
+    val Violet: Color get() = if (glassDesign) Color.White.copy(alpha = 0.26f)
+        else androidx.compose.ui.graphics.lerp(com.azeyn.player.data.AccentSetting.color, Color.Black, 0.35f)
     val Muted = Color(0xFF9A9FA8)
     val Error = Color(0xFFFF5A5F)
     val Glass = Color(0x14FFFFFF)
@@ -356,6 +360,16 @@ fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false): Modifier {
     return when {
         // Variant D1: the field lifts a little, casts a shadow and is softly tinted
         // in the muted (greyed) accent colour.
+        // Glass design: the field turns brighter frosted glass with a fine white edge.
+        focused && Az.glassDesign -> {
+            val glassShape = RoundedCornerShape(10.dp)
+            this.graphicsLayer { scaleX = 1.03f; scaleY = 1.03f }
+                .shadow(12.dp, glassShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(glassShape)
+                .background(Color.White.copy(alpha = 0.24f))
+                .border(1.dp, Color.White.copy(alpha = 0.55f), glassShape)
+        }
+        selected && Az.glassDesign -> this.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.10f))
         focused -> this
             .graphicsLayer { scaleX = 1.03f; scaleY = 1.03f }
             .shadow(10.dp, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
