@@ -235,11 +235,17 @@ fun DashboardScreen(
                 0f to Color.Black.copy(alpha = 0.35f), 0.35f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f)
             )))
         }
+        // Sizes follow the screen height, so phone and TV both fit without scrolling.
+        val compact = maxHeight < 460.dp
+        val dockTile = if (compact) DpSize(76.dp, 60.dp) else DpSize(92.dp, 74.dp)
+        val dockHeight = dockTile.height + 24.dp
+        val previewHeight = (maxHeight * 0.22f).coerceIn(84.dp, 132.dp)
+        val clockSize = (maxHeight.value * 0.19f).coerceIn(56f, 118f).sp
         CompositionLocalProvider(LocalGlass provides GlassSource(picture, screen, origin)) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 20.dp)) {
+            Column(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 14.dp, bottom = dockHeight + 26.dp)) {
                 TopLine(onOpen)
                 Spacer(Modifier.weight(1f))
-                BigClock(Modifier.align(Alignment.CenterHorizontally))
+                GlassClock(clockSize, Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.weight(1f))
                 if (source == null) {
                     Glass(Modifier.align(Alignment.CenterHorizontally).clickable(onClick = onAddPlaylist)) {
@@ -248,12 +254,14 @@ fun DashboardScreen(
                     }
                 } else {
                     AnimatedContent(active, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) },
-                        label = "preview", modifier = Modifier.fillMaxWidth().height(168.dp)) { section ->
+                        label = "preview", modifier = Modifier.fillMaxWidth().height(previewHeight)) { section ->
                         Preview(section, state, ::playLive, ::playShelf, onOpenMovie, onOpenSeries, ::pickEvent)
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                Dock(dock, active, dockFocus, onFocus = { active = it; state.dockFocus = it }, onOpen = onOpen)
+            }
+            // The dock stays fixed at the bottom of the start screen.
+            Box(Modifier.align(Alignment.BottomCenter).padding(start = 32.dp, end = 32.dp, bottom = 14.dp)) {
+                Dock(dock, active, dockFocus, dockTile, onFocus = { active = it; state.dockFocus = it }, onOpen = onOpen)
             }
         }
     }
@@ -326,30 +334,47 @@ private fun RoundGlassButton(icon: ImageVector, label: String, onClick: () -> Un
     }
 }
 
+/**
+ * Large clock in "glass" letters: a soft see-through fill with a light
+ * gradient, a bright outline and a faint shadow.
+ */
 @Composable
-private fun BigClock(modifier: Modifier = Modifier) {
+private fun GlassClock(size: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) { value = System.currentTimeMillis(); delay(1_000L * (60 - Calendar.getInstance().get(Calendar.SECOND)).coerceAtLeast(1)) }
     }
-    Text(
-        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)),
-        color = Color.White.copy(alpha = 0.88f), fontSize = 150.sp, fontWeight = FontWeight.Light,
-        letterSpacing = (-2).sp, modifier = modifier
+    val text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now))
+    val density = LocalDensity.current
+    val base = androidx.compose.ui.text.TextStyle(
+        fontFamily = com.azeyn.player.ui.Manrope, fontWeight = FontWeight.SemiBold, fontSize = size, letterSpacing = 1.sp
     )
+    val stroke = with(density) { (size.toPx() / 55f).coerceIn(1.5f, 3.5f) }
+    Box(modifier) {
+        // Glass body.
+        Text(text, style = base.copy(
+            brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.10f))),
+            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.28f), Offset(0f, 6f), 18f)
+        ))
+        // Bright edge.
+        Text(text, style = base.copy(
+            brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.55f))),
+            drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
+        ))
+    }
 }
 
 // ------------------------------------------------------------------ dock
 
 @Composable
-private fun Dock(items: List<DockItem>, active: String, first: FocusRequester, onFocus: (String) -> Unit, onOpen: (String) -> Unit) {
-    Glass(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
+private fun Dock(items: List<DockItem>, active: String, first: FocusRequester, tile: DpSize, onFocus: (String) -> Unit, onOpen: (String) -> Unit) {
+    Glass(shape = RoundedCornerShape(28.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+            Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEach { item ->
-                DockTile(item, selected = item.id == active,
+                DockTile(item, tile, selected = item.id == active,
                     modifier = if (item.id == active) Modifier.focusRequester(first) else Modifier,
                     onFocus = { onFocus(item.id) }) { onOpen(item.id) }
             }
@@ -358,14 +383,14 @@ private fun Dock(items: List<DockItem>, active: String, first: FocusRequester, o
 }
 
 @Composable
-private fun DockTile(item: DockItem, selected: Boolean, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit) {
+private fun DockTile(item: DockItem, size: DpSize, selected: Boolean, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.14f else 1f, tween(180), label = "dock")
     val shape = RoundedCornerShape(20.dp)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier
-                .size(width = 92.dp, height = 78.dp)
+                .size(size)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
                 .shadow(if (focused) 18.dp else 0.dp, shape, ambientColor = Az.Cyan, spotColor = Az.Cyan)
                 .clip(shape)
@@ -379,7 +404,7 @@ private fun DockTile(item: DockItem, selected: Boolean, modifier: Modifier, onFo
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(item.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                Icon(item.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(if (size.height < 70.dp) 24.dp else 30.dp))
                 Spacer(Modifier.height(4.dp))
                 Text(tr(item.label), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
@@ -450,7 +475,7 @@ private fun Preview(
 @Composable
 private fun PreviewPanel(title: String, modifier: Modifier, content: @Composable () -> Unit) {
     Glass(modifier.fillMaxHeight()) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).background(Az.Cyan, CircleShape))
                 Spacer(Modifier.width(8.dp))
@@ -464,7 +489,7 @@ private fun PreviewPanel(title: String, modifier: Modifier, content: @Composable
 @Composable
 private fun EmptyHint(text: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-        Text(tr(text), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+        Text(tr(text), color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
     }
 }
 
@@ -487,10 +512,10 @@ private fun PreviewFocus(width: Dp, onClick: () -> Unit, content: @Composable (B
 
 @Composable
 private fun ChannelChip(channel: LiveChannel, onClick: () -> Unit) {
-    PreviewFocus(130.dp, onClick) {
-        Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            NetImage(channel.displayLogo, Modifier.size(width = 84.dp, height = 52.dp))
-            Spacer(Modifier.height(6.dp))
+    PreviewFocus(112.dp, onClick) {
+        Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            NetImage(channel.displayLogo, Modifier.weight(1f).fillMaxWidth())
+            Spacer(Modifier.height(4.dp))
             Text(channel.name, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -498,7 +523,7 @@ private fun ChannelChip(channel: LiveChannel, onClick: () -> Unit) {
 
 @Composable
 private fun MiniPoster(title: String, poster: String?, progress: Float?, onClick: () -> Unit) {
-    PreviewFocus(76.dp, onClick) {
+    PreviewFocus(58.dp, onClick) {
         Box(Modifier.fillMaxSize()) {
             if (poster != null) NetImage(poster, Modifier.fillMaxSize(), ContentScale.Crop)
             else Text(title, color = Color.White, fontSize = 11.sp, maxLines = 4, modifier = Modifier.padding(6.dp))
@@ -522,8 +547,8 @@ private fun GameChip(event: SportEvent, modifier: Modifier, onClick: () -> Unit)
             .border(if (focused) 2.dp else 0.dp, if (focused) Az.Cyan else Color.Transparent, shape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
