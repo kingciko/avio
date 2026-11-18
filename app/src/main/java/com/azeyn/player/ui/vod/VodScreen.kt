@@ -358,7 +358,7 @@ fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () ->
                 Text(
                     it, color = Az.Cyan, fontSize = 11.sp,
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
-                        .background(Color.Black.copy(alpha = 0.6f), androidx.compose.ui.graphics.RectangleShape)
+                        .background(Color.Black.copy(alpha = 0.6f), if (Az.glassDesign) RoundedCornerShape(8.dp) else androidx.compose.ui.graphics.RectangleShape)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
@@ -591,7 +591,7 @@ private fun DetailFrame(
         Row(Modifier.fillMaxSize().padding(24.dp)) {
             NetImage(
                 item.posterUrl,
-                Modifier.width(180.dp).aspectRatio(2f / 3f),
+                Modifier.width(180.dp).aspectRatio(2f / 3f).clip(Az.cardShape),
                 contentScale = ContentScale.Crop
             )
             Spacer(Modifier.width(24.dp))

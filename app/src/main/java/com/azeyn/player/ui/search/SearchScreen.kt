@@ -1,5 +1,7 @@
 package com.azeyn.player.ui.search
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.azeyn.player.ui.tr
 import com.azeyn.player.data.displayLogo
 import androidx.compose.foundation.layout.Arrangement
@@ -169,7 +171,7 @@ private fun Header(text: String) {
 @Composable
 private fun ResultRow(title: String, imageUrl: String?, onClick: () -> Unit) {
     FocusRow(onClick = onClick) {
-        NetImage(imageUrl, Modifier.size(40.dp))
+        NetImage(imageUrl, Modifier.size(40.dp).clip(RoundedCornerShape(if (com.azeyn.player.ui.Az.glassDesign) 10.dp else 0.dp)))
         Spacer(Modifier.width(12.dp))
         Text(title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }

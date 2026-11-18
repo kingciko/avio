@@ -73,7 +73,7 @@ object Az {
     val corner: androidx.compose.ui.unit.Dp get() = if (glassDesign) 14.dp else 4.dp
     /** Poster and card shape: square normally, rounded glass in the glass design. */
     val cardShape: androidx.compose.ui.graphics.Shape
-        get() = if (glassDesign) RoundedCornerShape(12.dp) else androidx.compose.ui.graphics.RectangleShape
+        get() = if (glassDesign) RoundedCornerShape(16.dp) else androidx.compose.ui.graphics.RectangleShape
     val GlassEdge = Color(0x22FFFFFF)
 }
 
