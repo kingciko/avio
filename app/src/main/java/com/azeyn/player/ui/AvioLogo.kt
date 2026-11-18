@@ -40,6 +40,14 @@ val Manrope = FontFamily(
     Font(R.font.manrope_semibold, FontWeight.SemiBold)
 )
 
+/** Text font of the glass design: TeX Gyre Heros, a free Helvetica-style typeface (GUST Font License). */
+val Heros = FontFamily(
+    Font(R.font.heros_regular, FontWeight.Normal),
+    Font(R.font.heros_regular, FontWeight.Medium),
+    Font(R.font.heros_bold, FontWeight.SemiBold),
+    Font(R.font.heros_bold, FontWeight.Bold)
+)
+
 /** Clock and date on the start screen (Bebas Neue by Dharma Type, SIL Open Font License). */
 val BebasNeue = FontFamily(Font(R.font.bebas_neue, FontWeight.Normal))
 
@@ -58,13 +66,11 @@ val Inter = FontFamily(
     Font(R.font.inter_bold, FontWeight.ExtraBold)
 )
 
-/** Material typography of the glass design: Bebas Neue everywhere (like the clock). */
+/** Material typography of the glass design: TeX Gyre Heros (Helvetica style) everywhere. */
 fun interTypography(): androidx.compose.material3.Typography {
     val t = androidx.compose.material3.Typography()
-    // The whole glass design uses Bebas Neue (the clock font); it has one weight,
-    // a little letter spacing keeps the capitals readable.
-    fun androidx.compose.ui.text.TextStyle.inter(w: FontWeight) =
-        copy(fontFamily = BebasNeue, fontWeight = FontWeight.Normal, letterSpacing = 0.6.sp)
+    // Helvetica-style text (TeX Gyre Heros) everywhere; the clock keeps Bebas Neue.
+    fun androidx.compose.ui.text.TextStyle.inter(w: FontWeight) = copy(fontFamily = Heros, fontWeight = w)
     return androidx.compose.material3.Typography(
         displayLarge = t.displayLarge.inter(FontWeight.Bold), displayMedium = t.displayMedium.inter(FontWeight.Bold),
         displaySmall = t.displaySmall.inter(FontWeight.Bold), headlineLarge = t.headlineLarge.inter(FontWeight.Bold),

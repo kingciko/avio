@@ -76,6 +76,8 @@ private val OssEntries = listOf(
         "https://github.com/Kotlin/kotlinx.coroutines"),
     OssEntry("Manrope (Schrift)", "© The Manrope Project Authors", "SIL Open Font License 1.1", "Manrope-OFL.txt",
         "https://github.com/sharanda/manrope"),
+    OssEntry("TeX Gyre Heros (Schrift)", "© B. Jackowski, J. M. Nowacki (GUST e-foundry)", "GUST Font License", "TeXGyreHeros-GUST.txt",
+        "https://www.gust.org.pl/projects/e-foundry/tex-gyre"),
     OssEntry("Bebas Neue (Schrift)", "© Dharma Type", "SIL Open Font License 1.1", "BebasNeue-OFL.txt",
         "https://github.com/dharmatype/Bebas-Neue"),
     OssEntry("Inter (Schrift)", "© The Inter Project Authors", "SIL Open Font License 1.1", "Inter-OFL.txt",
