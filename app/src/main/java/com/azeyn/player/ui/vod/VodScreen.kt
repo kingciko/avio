@@ -340,6 +340,10 @@ fun VodScreen(
 @Composable
 fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    // No picture from the provider: look the title up on TMDB (cached, only for visible tiles).
+    val shownPoster by androidx.compose.runtime.produceState(posterUrl, title, posterUrl) {
+        if (posterUrl == null) value = runCatching { com.azeyn.player.data.TmdbClient.posterFor(title, series = false) }.getOrNull()
+    }
     val scale by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.08f else 1f, label = "poster")
     Column(
         Modifier
@@ -347,13 +351,12 @@ fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () ->
             // Neon glow in the accent colour behind every poster.
             .neonGlow(Az.cardShape, focused)
             .clip(Az.cardShape)
-            .background(if (focused) Az.Elevated else Az.Surface)
-            .neonFrame(focused)
+            .then(if (Az.glassDesign) Modifier else Modifier.background(if (focused) Az.Elevated else Az.Surface).neonFrame(focused))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
-            NetImage(posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            NetImage(shownPoster, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             badge?.let {
                 Text(
                     it, color = Az.Cyan, fontSize = 11.sp,

@@ -382,7 +382,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStripes(accent:
 }
 
 /** Neon glow behind a poster or card in the accent colour (stronger while focused). */
-fun Modifier.neonGlow(shape: Shape, focused: Boolean): Modifier = this.shadow(
+fun Modifier.neonGlow(shape: Shape, focused: Boolean): Modifier =
+    // Glass: a shadow would shine through the see-through card as a grey block; the rim does the job.
+    if (Az.glassDesign) this.liquidRim(shape, focused, tint = if (focused) 0.10f else 0.04f)
+    else this.shadow(
     // Neutral dark shadow (no coloured glow): a little stronger while focused.
     elevation = if (focused) 18.dp else 6.dp,
     shape = shape,

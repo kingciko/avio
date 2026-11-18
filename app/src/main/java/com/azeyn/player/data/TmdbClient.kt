@@ -130,6 +130,29 @@ object TmdbClient {
         return german(byCountry["DE"]) ?: german(byCountry["AT"]) ?: us(byCountry["US"])
     }
 
+    /** Posters found by title (null = nothing found), kept for the app run. */
+    private val posterCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * Poster for a title from TMDB, for providers that send none
+     * ("DE - Other Mommy (2026)" → search "Other Mommy", year 2026).
+     */
+    suspend fun posterFor(title: String, series: Boolean): String? {
+        if (!available) return null
+        val key = (if (series) "s:" else "m:") + title
+        posterCache[key]?.let { return it.ifEmpty { null } }
+        val year = Regex("\\((19|20)\\d{2}\\)").find(title)?.value?.trim('(', ')')
+        val clean = LibraryTitles.clean(title)
+        if (clean.isBlank()) return null
+        val root = get(if (series) "search/tv" else "search/movie", "query" to clean,
+            (if (series) "first_air_date_year" else "year") to year)
+        val path = root?.optJSONArray("results")?.optJSONObject(0)?.optString("poster_path")
+            ?.takeIf { it.isNotBlank() && it != "null" }
+        val url = path?.let { "https://image.tmdb.org/t/p/w342$it" }
+        posterCache[key] = url.orEmpty()
+        return url
+    }
+
     /** Wide backdrop images of this week's popular films and series (for the dashboard background). */
     suspend fun trendingBackdrops(): List<String> {
         if (!available) return emptyList()

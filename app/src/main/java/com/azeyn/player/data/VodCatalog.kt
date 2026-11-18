@@ -216,7 +216,10 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
         o ?: return null
         val id = if (kind == VodKind.MOVIES) o.optLong("stream_id", -1L) else o.optLong("series_id", -1L)
         if (id <= 0) return null
-        val poster = if (kind == VodKind.MOVIES) o.optString("stream_icon") else o.optString("cover")
+        // Providers differ in where the picture is: try the usual fields one after another.
+        val fields = if (kind == VodKind.MOVIES) listOf("stream_icon", "cover", "movie_image", "cover_big", "poster")
+            else listOf("cover", "cover_big", "stream_icon", "poster")
+        val poster = fields.map { o.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it.startsWith("http") }.orEmpty()
         val added = if (kind == VodKind.MOVIES) o.optString("added") else o.optString("last_modified")
         return VodItem(
             key = id.toString(),
