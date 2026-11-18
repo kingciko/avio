@@ -41,6 +41,7 @@ import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.focusSoon
 import com.azeyn.player.ui.glass
+import com.azeyn.player.ui.liquidRim
 import com.azeyn.player.ui.neonFocus
 import com.azeyn.player.ui.tr
 
@@ -102,7 +103,8 @@ internal fun SettingField(
             .then(
                 if (focused) Modifier.neonFocus(true)
                 // Glass: a faint white field; classic: dark field (alpha relative to the surface colour).
-                else Modifier.background(if (Az.glassDesign) Color.White.copy(alpha = 0.07f) else Az.Surface.copy(alpha = 0.55f), shape)
+                else if (Az.glassDesign) Modifier.liquidRim(shape, tint = 0.05f)
+                else Modifier.background(Az.Surface.copy(alpha = 0.55f), shape)
             )
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)

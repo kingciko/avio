@@ -77,16 +77,45 @@ object Az {
     val GlassEdge = Color(0x22FFFFFF)
 }
 
+/**
+ * Liquid glass (glass design): see-through tinted body, a light sheen from the
+ * top, a bright rim on the upper-left edge that fades around the shape, and
+ * a soft shadow. [liquidRim] is the same without shadow/clip (for layers).
+ */
+fun Modifier.liquidRim(shape: Shape, focused: Boolean = false, tint: Float = 0.08f): Modifier = this
+    .background(Color.White.copy(alpha = if (focused) tint + 0.16f else tint), shape)
+    .background(
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            0f to Color.White.copy(alpha = if (focused) 0.26f else 0.16f), 0.45f to Color.Transparent, 1f to Color.White.copy(alpha = 0.06f)
+        ), shape
+    )
+    .border(
+        androidx.compose.foundation.BorderStroke(
+            if (focused) 1.6.dp else 1.dp,
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = if (focused) 0.95f else 0.70f),
+                    Color.White.copy(alpha = 0.10f),
+                    Color.White.copy(alpha = if (focused) 0.65f else 0.32f)
+                ),
+                start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset.Infinite
+            )
+        ), shape
+    )
+
+fun Modifier.liquidGlass(shape: Shape, focused: Boolean = false, tint: Float = 0.08f): Modifier = this
+    .shadow(if (focused) 18.dp else 8.dp, shape, clip = false,
+        ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
+    .clip(shape)
+    .liquidRim(shape, focused, tint)
+
 /** Black see-through panel over a playing video (channel list, tracks): round glass in the glass design. */
 fun Modifier.overlayPanel(alpha: Float = 0.5f): Modifier =
     if (Az.glassDesign) {
-        val shape = RoundedCornerShape(24.dp)
+        val shape = RoundedCornerShape(26.dp)
         this.padding(8.dp)
-            .shadow(16.dp, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(shape)
-            .background(Color(0xFF12161A).copy(alpha = 0.55f))
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.04f))))
-            .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
+            .background(Color(0xFF0E1216).copy(alpha = 0.50f), shape)
+            .liquidGlass(shape, tint = 0.06f)
     } else this.background(Color.Black.copy(alpha = alpha))
 
 /**
@@ -219,7 +248,8 @@ fun searchKey(value: String): String = value.lowercase()
  * border, as used for panels, cards and the side menu.
  */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(Az.corner), strong: Boolean = false): Modifier =
-    this.clip(shape).background(if (strong) Az.Elevated else Az.Surface)
+    if (Az.glassDesign) this.liquidGlass(shape, tint = if (strong) 0.13f else 0.08f)
+    else this.clip(shape).background(if (strong) Az.Elevated else Az.Surface)
 
 /** Kept for callers; the Material look has no extra lighting. */
 fun Modifier.glassLight(): Modifier = this
@@ -378,15 +408,9 @@ fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false): Modifier {
         // Variant D1: the field lifts a little, casts a shadow and is softly tinted
         // in the muted (greyed) accent colour.
         // Glass design: the field turns brighter frosted glass with a fine white edge.
-        focused && Az.glassDesign -> {
-            val glassShape = RoundedCornerShape(10.dp)
-            this.graphicsLayer { scaleX = 1.03f; scaleY = 1.03f }
-                .shadow(12.dp, glassShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
-                .clip(glassShape)
-                .background(Color.White.copy(alpha = 0.24f))
-                .border(1.dp, Color.White.copy(alpha = 0.55f), glassShape)
-        }
-        selected && Az.glassDesign -> this.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.10f))
+        focused && Az.glassDesign -> this.graphicsLayer { scaleX = 1.03f; scaleY = 1.03f }
+            .liquidGlass(RoundedCornerShape(Az.corner), focused = true)
+        selected && Az.glassDesign -> this.clip(RoundedCornerShape(Az.corner)).liquidRim(RoundedCornerShape(Az.corner), tint = 0.05f)
         focused -> this
             .graphicsLayer { scaleX = 1.03f; scaleY = 1.03f }
             .shadow(10.dp, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)

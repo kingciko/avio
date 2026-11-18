@@ -40,6 +40,12 @@ val Manrope = FontFamily(
     Font(R.font.manrope_semibold, FontWeight.SemiBold)
 )
 
+/** Large display numerals of the clock (Inter Display, SIL Open Font License). */
+val InterDisplay = FontFamily(
+    Font(R.font.inter_display_medium, FontWeight.Medium),
+    Font(R.font.inter_display_semibold, FontWeight.SemiBold)
+)
+
 /** Text font of the glass design (Inter, SIL Open Font License): close to the iOS system font. */
 val Inter = FontFamily(
     Font(R.font.inter_medium, FontWeight.Normal),

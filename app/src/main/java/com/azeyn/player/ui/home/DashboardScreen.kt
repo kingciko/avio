@@ -89,6 +89,8 @@ import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.AzIcons
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.focusSoon
+import com.azeyn.player.ui.liquidGlass
+import com.azeyn.player.ui.liquidRim
 import com.azeyn.player.ui.live.LivePlayerScreen
 import com.azeyn.player.ui.player.PlayerEntry
 import com.azeyn.player.ui.player.VodPlayerScreen
@@ -142,11 +144,11 @@ private fun Glass(modifier: Modifier = Modifier, shape: Shape = RoundedCornerSha
                 )
             }
         }
+        // Liquid glass on top of the blurred picture.
         Box(
             Modifier.matchParentSize()
-                .background(if (canBlur) Color.White.copy(alpha = 0.10f) else Color(0xFF20262C).copy(alpha = 0.72f))
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent)))
-                .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
+                .then(if (canBlur) Modifier else Modifier.background(Color(0xFF20262C).copy(alpha = 0.6f)))
+                .liquidRim(shape, tint = 0.08f)
         )
         content()
     }
@@ -383,22 +385,29 @@ private fun GlassClock(size: androidx.compose.ui.unit.TextUnit, modifier: Modifi
     }
     val text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now))
     val density = LocalDensity.current
+    // "Stretchy time": tall display numerals (Inter Display, modelled on SF Pro Display).
     val base = androidx.compose.ui.text.TextStyle(
-        fontFamily = com.azeyn.player.ui.Inter, fontWeight = FontWeight.Bold, fontSize = size, letterSpacing = (-2).sp
+        fontFamily = com.azeyn.player.ui.InterDisplay, fontWeight = FontWeight.SemiBold, fontSize = size, letterSpacing = (-1).sp
     )
-    val stroke = with(density) { (size.toPx() / 60f).coerceIn(1.5f, 4f) }
-    // Tall numerals like the iOS lock screen clock.
-    Box(modifier.graphicsLayer { scaleY = 1.32f }) {
-        // Glass body.
-        Text(text, style = base.copy(
-            brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.10f))),
-            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.28f), Offset(0f, 6f), 18f)
-        ))
-        // Bright edge.
-        Text(text, style = base.copy(
-            brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.55f))),
-            drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
-        ))
+    val px = with(density) { size.toPx() }
+    val rim = (px / 70f).coerceIn(1.5f, 4f)
+    val diagonal = Brush.linearGradient(
+        listOf(Color.White.copy(alpha = 0.98f), Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.70f)),
+        start = Offset.Zero, end = Offset.Infinite
+    )
+    Box(modifier.graphicsLayer { scaleY = 1.75f }) {
+        // Soft shadow under the glass.
+        Text(text, style = base.copy(color = Color.Black.copy(alpha = 0.10f),
+            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, px / 30f), px / 8f)))
+        // Glass body: almost clear, a little brighter at the top.
+        Text(text, style = base.copy(brush = Brush.verticalGradient(
+            0f to Color.White.copy(alpha = 0.34f), 0.5f to Color.White.copy(alpha = 0.12f), 1f to Color.White.copy(alpha = 0.22f)
+        )))
+        // Light rim: bright upper-left, fading, lit again lower-right (refraction edge).
+        Text(text, style = base.copy(brush = diagonal, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = rim)))
+        // Inner specular line, shifted up-left.
+        Text(text, modifier = Modifier.offset { IntOffset(-(rim * 0.8f).toInt(), -(rim * 0.8f).toInt()) },
+            style = base.copy(color = Color.White.copy(alpha = 0.35f), drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = rim * 0.5f)))
     }
 }
 
@@ -432,13 +441,7 @@ private fun DockTile(item: DockItem, size: DpSize, label: Boolean, selected: Boo
             modifier
                 .size(size)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
-                .shadow(if (focused) 18.dp else 0.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-                .clip(shape)
-                .background(
-                    if (focused) Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.26f)))
-                    else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.06f)))
-                )
-                .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = if (selected) 0.4f else 0.15f), shape)
+                .liquidGlass(shape, focused = focused, tint = if (selected && !focused) 0.12f else 0.07f)
                 .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocus() }
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
