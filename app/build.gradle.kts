@@ -8,11 +8,15 @@ plugins {
 
 /** CI run number that corresponds to version 0.0.0. */
 val VERSION_BASE_RUN = 82
+/** Design preview ("AVIO Preview"): own package so it installs next to the normal app. */
+val preview = System.getenv("AVIO_PREVIEW") == "1"
 android {
     namespace = "com.azeyn.player"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.azeyn.player"
+        applicationId = if (preview) "com.azeyn.player.preview" else "com.azeyn.player"
+        manifestPlaceholders["appLabel"] = if (preview) "AVIO Preview" else "AVIO"
+        buildConfigField("boolean", "DASHBOARD", preview.toString())
         minSdk = 24
         targetSdk = 36
         // CI numbers builds so a newer APK can always install over an older one.

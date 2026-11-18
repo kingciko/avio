@@ -130,6 +130,15 @@ object TmdbClient {
         return german(byCountry["DE"]) ?: german(byCountry["AT"]) ?: us(byCountry["US"])
     }
 
+    /** Wide backdrop images of this week's popular films and series (for the dashboard background). */
+    suspend fun trendingBackdrops(): List<String> {
+        if (!available) return emptyList()
+        val results = get("trending/all/week")?.optJSONArray("results") ?: return emptyList()
+        return (0 until results.length()).mapNotNull { results.optJSONObject(it)?.optString("backdrop_path") }
+            .filter { it.isNotBlank() && it != "null" }
+            .map { "https://image.tmdb.org/t/p/w1280$it" }
+    }
+
     private suspend fun findId(title: String, year: String?, series: Boolean): String? {
         val clean = LibraryTitles.clean(title)
         if (clean.isBlank()) return null

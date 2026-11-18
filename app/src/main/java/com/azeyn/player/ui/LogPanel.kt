@@ -92,7 +92,7 @@ fun LogDownloadPanel(onDismiss: () -> Unit) {
 fun shareLog(context: Context) {
     val dir = File(context.cacheDir, "logs").apply { mkdirs() }
     val file = File(dir, "avio-protokoll.txt").apply { writeText(AppLog.report(context.applicationContext)) }
-    val uri = FileProvider.getUriForFile(context, "com.azeyn.player.logs", file)
+    val uri = FileProvider.getUriForFile(context, context.packageName + ".logs", file)
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
         .putExtra(Intent.EXTRA_STREAM, uri)

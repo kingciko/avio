@@ -228,6 +228,9 @@ private fun AzeynApp() {
     androidx.activity.compose.BackHandler(enabled = fullscreen == null) {
         when {
             showAdd -> { showAdd = false; editingPlaylist = null }
+            // Design preview: every page returns to the dashboard.
+            com.azeyn.player.BuildConfig.DASHBOARD && selected != "Home" -> selected = "Home"
+            com.azeyn.player.BuildConfig.DASHBOARD -> confirmExit = true
             selected == "Playlists" -> selected = "Einstellungen"
             wideScreen && !railFocused -> {
                 // Back may leave the page for the menu (otherwise only Left may).
@@ -386,7 +389,7 @@ private fun AzeynApp() {
             } else if (com.azeyn.player.ui.BackgroundVideoSetting.enabled && liveState.player == null) {
                 com.azeyn.player.ui.BackgroundVideo(Modifier.fillMaxSize())
             }
-            if (wide) {
+            if (wide && !com.azeyn.player.BuildConfig.DASHBOARD) {
                 val railShape = androidx.compose.ui.graphics.RectangleShape
                 // Open: only as wide as the longest name needs (never wider than RAIL_OPEN).
                 val density = androidx.compose.ui.platform.LocalDensity.current
@@ -443,16 +446,17 @@ private fun AzeynApp() {
             }
             Column(
                 // The folded-out menu lies over the page, so the page does not jump.
-                Modifier.fillMaxSize().padding(start = if (wide) RAIL_ICONS + 8.dp else 0.dp)
+                Modifier.fillMaxSize().padding(start = if (wide && !com.azeyn.player.BuildConfig.DASHBOARD) RAIL_ICONS + 8.dp else 0.dp)
                     // Leaving the page towards the menu only works with Left (or Back).
                     .focusProperties {
                         onExit = {
-                            if (requestedFocusDirection != androidx.compose.ui.focus.FocusDirection.Left && !backToMenu[0]) cancelFocusChange()
+                            if (!com.azeyn.player.BuildConfig.DASHBOARD &&
+                                requestedFocusDirection != androidx.compose.ui.focus.FocusDirection.Left && !backToMenu[0]) cancelFocusChange()
                         }
                     }
                     .focusGroup()
             ) {
-                if (!wide) Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically) {
+                if (!wide && !com.azeyn.player.BuildConfig.DASHBOARD) Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically) {
                     com.azeyn.player.ui.ProfileButton(expanded = false) { showProfiles = true }
                     Spacer(Modifier.width(12.dp))
                     Brand()
@@ -485,6 +489,22 @@ private fun AzeynApp() {
                                     .onFailure { statusMessage = it.message ?: tr("Playlist konnte nicht gespeichert werden.") }
                             }
                         }
+                    )
+                    com.azeyn.player.BuildConfig.DASHBOARD && selected == "Home" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version, com.azeyn.player.data.Profiles.current.id) {
+                        com.azeyn.player.ui.home.DashboardScreen(
+                            repository = repository,
+                            state = homeState,
+                            extraSections = sections.filter { it !in MainSections },
+                            onOpen = { target -> selected = target; showAdd = false; statusMessage = null },
+                            onOpenMovie = { movieState.detail = it; selected = "Filme" },
+                            onOpenSeries = { seriesState.detail = it; selected = "Serien" },
+                            onAddPlaylist = { editingPlaylist = null; showAdd = true },
+                            openFullscreen = { fullscreen = it }
+                        )
+                    }
+                    selected == "Sport" -> com.azeyn.player.ui.home.SportsPage(
+                        repository = repository, state = homeState,
+                        onBack = { selected = "Home" }, openFullscreen = { fullscreen = it }
                     )
                     selected == "Home" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version, com.azeyn.player.data.Profiles.current.id) {
                         com.azeyn.player.ui.home.HomeScreen(

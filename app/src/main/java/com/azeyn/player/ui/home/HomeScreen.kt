@@ -116,6 +116,8 @@ class HomeState {
     var sports by mutableStateOf<List<com.azeyn.player.data.SportEvent>?>(null)
     var showSports by mutableStateOf(false)
     var liveNow by mutableStateOf<List<LiveChannel>>(emptyList())
+    /** Design preview: dock entry that had the focus last. */
+    var dockFocus by mutableStateOf("Live TV")
     internal var posters: HashMap<String, String>? = null
     internal var loadedFor: String? = null
     val listState = androidx.compose.foundation.lazy.LazyListState()

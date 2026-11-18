@@ -87,6 +87,8 @@ object UpdateChecker {
 
     /** The newer version, or null when the app is up to date (or the address can't be read). */
     suspend fun check(context: Context): UpdateInfo? = withContext(Dispatchers.IO) {
+        // The design preview is a separate app: it must never offer the normal AVIO as an update.
+        if (BuildConfig.DASHBOARD) return@withContext null
         runCatching {
             val address = url(context)
             if (address.isBlank()) {

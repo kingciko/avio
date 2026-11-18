@@ -4,7 +4,7 @@ on:
   # Release branches are checked automatically. Feature development uses
   # workflow_dispatch so a build runs only at a meaningful milestone.
   push:
-    branches: [main, master, develop/security-storage]
+    branches: [main, master, develop/security-storage, design/dashboard]
   workflow_dispatch:
 
 permissions:
@@ -77,6 +77,7 @@ jobs:
           LICENSE_URL: ${{ secrets.LICENSE_URL }}
           UPDATE_URL: ${{ secrets.UPDATE_URL }}
           UPDATE_APK_URL: ${{ secrets.UPDATE_APK_URL }}
+          AVIO_PREVIEW: ${{ github.ref_name == 'design/dashboard' && '1' || '' }}
         run: gradle --no-daemon :app:assembleRelease
 
       - name: Unit tests
@@ -92,6 +93,8 @@ jobs:
       - name: Name APK by version
         run: |
           VERSION="0.0.$(( GITHUB_RUN_NUMBER - 82 ))"
+          # Design preview: own name, so it is never mistaken for the normal app.
+          if [ "$GITHUB_REF_NAME" = "design/dashboard" ]; then VERSION="Preview-$VERSION"; fi
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           cp app/build/outputs/apk/release/app-release.apk "AVIO-$VERSION.apk"
           # For Google Drive: upload both as new versions of the two fixed files.
