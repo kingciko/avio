@@ -40,6 +40,9 @@ val Manrope = FontFamily(
     Font(R.font.manrope_semibold, FontWeight.SemiBold)
 )
 
+/** Clock and date on the start screen (Bebas Neue by Dharma Type, SIL Open Font License). */
+val BebasNeue = FontFamily(Font(R.font.bebas_neue, FontWeight.Normal))
+
 /** Large display numerals of the clock (Inter Display, SIL Open Font License). */
 val InterDisplay = FontFamily(
     Font(R.font.inter_display_medium, FontWeight.Medium),

@@ -259,9 +259,9 @@ fun DashboardScreen(
         }
         // iOS lock screen: a very large clock whose lower part disappears behind the
         // foreground (peaks, towers, clouds) of the wallpaper.
-        val clockSize = if (portrait) (maxWidth.value * 0.27f).coerceIn(70f, 150f).sp
-            else (maxHeight.value * 0.30f).coerceIn(90f, 210f).sp
-        val clockCenterY = maxHeight * (if (portrait) 0.39f else 0.42f)
+        val clockSize = if (portrait) (maxWidth.value * 0.40f).coerceIn(100f, 230f).sp
+            else (maxHeight.value * 0.42f).coerceIn(120f, 300f).sp
+        val clockCenterY = maxHeight * (if (portrait) 0.37f else 0.40f)
         Crossfade(scene, animationSpec = tween(1600), label = "scene", modifier = Modifier.fillMaxSize()
             .onGloballyPositioned { origin = it.positionInRoot() }) { sc ->
             Box(Modifier.fillMaxSize()) {
@@ -326,15 +326,17 @@ private fun TopLine(onOpen: (String) -> Unit, portrait: Boolean) {
             }
             Spacer(Modifier.height(14.dp))
             // Like the iOS lock screen: only the date (and weather) above the clock.
-            Text(date, color = Color.White.copy(alpha = 0.95f), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-            if (weatherText.isNotEmpty()) Text(weatherText.removePrefix("  ·  "), color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(date.uppercase(), color = Color.White.copy(alpha = 0.95f), fontSize = 24.sp, fontFamily = com.azeyn.player.ui.BebasNeue, letterSpacing = 1.sp)
+            if (weatherText.isNotEmpty()) Text(weatherText.removePrefix("  ·  ").uppercase(), color = Color.White.copy(alpha = 0.85f), fontSize = 20.sp,
+                fontFamily = com.azeyn.player.ui.BebasNeue, letterSpacing = 1.sp)
         }
         return
     }
     Box(Modifier.fillMaxWidth()) {
         Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(6.dp))
-            Text(date + weatherText, color = Color.White.copy(alpha = 0.95f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text((date + weatherText).uppercase(), color = Color.White.copy(alpha = 0.95f), fontSize = 28.sp,
+                fontFamily = com.azeyn.player.ui.BebasNeue, letterSpacing = 1.sp)
         }
         Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             RoundGlassButton(AzIcons.Search, "Suche") { onOpen("Suche") }
@@ -387,15 +389,15 @@ private fun GlassClock(size: androidx.compose.ui.unit.TextUnit, modifier: Modifi
     val density = LocalDensity.current
     // "Stretchy time": tall display numerals (Inter Display, modelled on SF Pro Display).
     val base = androidx.compose.ui.text.TextStyle(
-        fontFamily = com.azeyn.player.ui.InterDisplay, fontWeight = FontWeight.SemiBold, fontSize = size, letterSpacing = (-1).sp
+        fontFamily = com.azeyn.player.ui.BebasNeue, fontWeight = FontWeight.Normal, fontSize = size, letterSpacing = 0.sp
     )
     val px = with(density) { size.toPx() }
-    val rim = (px / 70f).coerceIn(1.5f, 4f)
+    val rim = (px / 80f).coerceIn(1.5f, 4f)
     val diagonal = Brush.linearGradient(
         listOf(Color.White.copy(alpha = 0.98f), Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.70f)),
         start = Offset.Zero, end = Offset.Infinite
     )
-    Box(modifier.graphicsLayer { scaleY = 1.75f }) {
+    Box(modifier.graphicsLayer { scaleY = 1.2f }) {
         // Soft shadow under the glass.
         Text(text, style = base.copy(color = Color.Black.copy(alpha = 0.10f),
             shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, px / 30f), px / 8f)))
