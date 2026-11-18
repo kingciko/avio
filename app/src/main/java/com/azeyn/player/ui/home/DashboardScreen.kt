@@ -401,7 +401,7 @@ private fun GlassClock(size: androidx.compose.ui.unit.TextUnit, modifier: Modifi
             shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, px / 30f), px / 8f)))
         // Glass body: almost clear, a little brighter at the top.
         Text(text, style = base.copy(brush = Brush.verticalGradient(
-            0f to Color.White.copy(alpha = 0.34f), 0.5f to Color.White.copy(alpha = 0.12f), 1f to Color.White.copy(alpha = 0.22f)
+            0f to Color.White.copy(alpha = 0.42f), 0.5f to Color.White.copy(alpha = 0.17f), 1f to Color.White.copy(alpha = 0.28f)
         )))
         // Light rim: bright upper-left, fading, lit again lower-right (refraction edge).
         Text(text, style = base.copy(brush = diagonal, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = rim)))
