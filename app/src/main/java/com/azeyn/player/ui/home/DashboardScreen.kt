@@ -260,14 +260,15 @@ fun DashboardScreen(
         // iOS lock screen: a very large clock whose lower part disappears behind the
         // foreground (peaks, towers, clouds) of the wallpaper.
         val clockSize = if (portrait) (maxWidth.value * 0.40f).coerceIn(100f, 230f).sp
-            else (maxHeight.value * 0.42f).coerceIn(120f, 300f).sp
-        val clockCenterY = maxHeight * (if (portrait) 0.37f else 0.40f)
+            else (maxHeight.value * 0.40f).coerceIn(120f, 290f).sp
+        val clockStretch = if (portrait) 1.8f else 1.7f
+        val clockCenterY = maxHeight * (if (portrait) 0.36f else 0.44f)
         Crossfade(scene, animationSpec = tween(1600), label = "scene", modifier = Modifier.fillMaxSize()
             .onGloballyPositioned { origin = it.positionInRoot() }) { sc ->
             Box(Modifier.fillMaxSize()) {
                 if (sc != null) AsyncImage(sc.background, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 // Clock between background and foreground.
-                GlassClock(clockSize, Modifier.align(Alignment.TopCenter).layoutCenteredAt(clockCenterY))
+                GlassClock(clockSize, Modifier.align(Alignment.TopCenter).layoutCenteredAt(clockCenterY), clockStretch)
                 sc?.foreground?.let { fg ->
                     AsyncImage(fg, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
@@ -381,7 +382,7 @@ private fun RoundGlassButton(icon: ImageVector, label: String, onClick: () -> Un
  * gradient, a bright outline and a faint shadow.
  */
 @Composable
-private fun GlassClock(size: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
+private fun GlassClock(size: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier, stretch: Float = 1.7f) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) { value = System.currentTimeMillis(); delay(1_000L * (60 - Calendar.getInstance().get(Calendar.SECOND)).coerceAtLeast(1)) }
     }
@@ -397,7 +398,8 @@ private fun GlassClock(size: androidx.compose.ui.unit.TextUnit, modifier: Modifi
         listOf(Color.White.copy(alpha = 0.98f), Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.70f)),
         start = Offset.Zero, end = Offset.Infinite
     )
-    Box(modifier.graphicsLayer { scaleY = 1.2f }) {
+    // Stretched tall like the iOS "stretchy" clock.
+    Box(modifier.graphicsLayer { scaleY = stretch }) {
         // Soft shadow under the glass.
         Text(text, style = base.copy(color = Color.Black.copy(alpha = 0.10f),
             shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, px / 30f), px / 8f)))
