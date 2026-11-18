@@ -229,7 +229,9 @@ fun VodScreen(
         }
     }
     // Glass design on an upright phone: groups in a pop-up above the posters.
-    val portrait = Az.glassDesign && androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp > it.screenWidthDp }
+    // Measured page size (reliable on every phone): upright → groups in a pop-up.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val portrait = Az.glassDesign && maxHeight > maxWidth
     Row(Modifier.fillMaxSize()) {
         if (!portrait) LazyColumn(
             state = groupListState,
@@ -331,6 +333,7 @@ fun VodScreen(
                 }
             }
         }
+    }
     }
 }
 

@@ -273,7 +273,10 @@ fun LiveTvScreen(
     }
 
     // Glass design on an upright phone: groups in a pop-up above the channel list.
-    val portrait = Az.glassDesign && androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp > it.screenWidthDp }
+    // Measured page size (reliable on every phone): upright → groups in a pop-up.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val portrait = Az.glassDesign && maxHeight > maxWidth
+    guideCellWidth = if (portrait) 150.dp else 190.dp
     Row(Modifier.fillMaxSize()) {
         if (!portrait) LazyColumn(
             state = groupListState,
@@ -459,9 +462,12 @@ fun LiveTvScreen(
             }
         }
     }
+    }
 }
 
-private val GUIDE_CELL = 190.dp
+/** Width of the channel column; narrower on an upright phone so some programme guide stays visible. */
+private var guideCellWidth = 190.dp
+private val GUIDE_CELL get() = guideCellWidth
 private val GUIDE_ROW = 56.dp
 
 /** Above the guide: the programme (or channel) the remote is on, with what OK does. */
