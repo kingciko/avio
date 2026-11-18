@@ -272,8 +272,10 @@ fun LiveTvScreen(
         }
     }
 
+    // Glass design on an upright phone: groups in a pop-up above the channel list.
+    val portrait = Az.glassDesign && androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp > it.screenWidthDp }
     Row(Modifier.fillMaxSize()) {
-        LazyColumn(
+        if (!portrait) LazyColumn(
             state = groupListState,
             modifier = Modifier
                 // Right from any group always lands on the first channel.
@@ -371,6 +373,15 @@ fun LiveTvScreen(
 
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp, vertical = 8.dp)
             .onFocusChanged { channelsFocused = it.hasFocus }) {
+            if (portrait) {
+                val options = playlists.flatMap { p -> (listOf<LiveGroup?>(null) + (groupsByPlaylist[p.id] ?: emptyList())).map { GroupEntry(p, it) } }
+                val current = options.firstOrNull { it.playlist.id == source.id && it.group?.id == state.groupId } ?: options.firstOrNull()
+                if (current != null) com.azeyn.player.ui.settings.SelectSetting(
+                    "Gruppe", options, current,
+                    { (if (multi) it.playlist.name + " · " else "") + (it.group?.name ?: tr("Alle Sender")) }
+                ) { state.playlistId = it.playlist.id; state.groupId = it.group?.id; state.query = "" }
+                Spacer(Modifier.height(6.dp))
+            }
             SectionSearchField(
                 query = state.query,
                 onQueryChange = { state.query = it },

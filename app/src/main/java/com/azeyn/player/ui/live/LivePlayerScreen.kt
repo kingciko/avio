@@ -79,6 +79,7 @@ import com.azeyn.player.data.LiveGroup
 import com.azeyn.player.data.NowNext
 import com.azeyn.player.data.RecentChannels
 import com.azeyn.player.ui.Az
+import com.azeyn.player.ui.overlayPanel
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.focusItem
 import com.azeyn.player.ui.NetImage
@@ -519,7 +520,7 @@ fun LivePlayerScreen(
                     .align(Alignment.CenterEnd)
                     .width(340.dp)
                     .fillMaxHeight()
-                    .background(Az.Bg.copy(alpha = 0.95f))
+                    .overlayPanel(0.95f)
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -566,7 +567,7 @@ fun LivePlayerScreen(
                     LazyColumn(
                         state = groupListState,
                         modifier = Modifier.width(groupWidth).fillMaxHeight()
-                            .background(Color.Black.copy(alpha = 0.5f)).padding(6.dp)
+                            .overlayPanel().padding(6.dp)
                             .onFocusChanged { focusInGroups = it.hasFocus },
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -588,7 +589,7 @@ fun LivePlayerScreen(
                 Column(
                     Modifier
                         .width(channelWidth).fillMaxHeight()
-                        .background(Color.Black.copy(alpha = 0.5f)).padding(6.dp)
+                        .overlayPanel().padding(6.dp)
                 ) {
                     Text(
                         allGroups.firstOrNull { it?.id == listGroupId }?.name ?: tr("Alle Sender"),

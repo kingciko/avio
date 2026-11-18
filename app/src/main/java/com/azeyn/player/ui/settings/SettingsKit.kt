@@ -70,7 +70,7 @@ internal fun SettingsGrid(minWidth: Dp = 340.dp, cards: List<@Composable () -> U
 @Composable
 internal fun SettingsCard(title: String, description: String? = null, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().glass(RoundedCornerShape(6.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(if (Az.glassDesign) 20.dp else 6.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(tr(title), color = Az.Cyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
@@ -94,12 +94,16 @@ internal fun SettingField(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(Az.corner)
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
-            .then(if (focused) Modifier.neonFocus(true) else Modifier.background(Az.Surface.copy(alpha = 0.55f), shape))
+            .then(
+                if (focused) Modifier.neonFocus(true)
+                // Glass: a faint white field; classic: dark field (alpha relative to the surface colour).
+                else Modifier.background(if (Az.glassDesign) Color.White.copy(alpha = 0.07f) else Az.Surface.copy(alpha = 0.55f), shape)
+            )
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),

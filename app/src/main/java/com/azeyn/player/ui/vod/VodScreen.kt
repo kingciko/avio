@@ -228,8 +228,10 @@ fun VodScreen(
             focusSelectedGroup()
         }
     }
+    // Glass design on an upright phone: groups in a pop-up above the posters.
+    val portrait = Az.glassDesign && androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp > it.screenWidthDp }
     Row(Modifier.fillMaxSize()) {
-        LazyColumn(
+        if (!portrait) LazyColumn(
             state = groupListState,
             modifier = Modifier
                 // Right from any group always lands on the first title.
@@ -278,6 +280,15 @@ fun VodScreen(
         var gridFocused by remember { mutableStateOf(false) }
         BackHandler(enabled = gridFocused) { focusSelectedGroup() }
         Column(Modifier.weight(1f).fillMaxHeight().padding(8.dp).onFocusChanged { gridFocused = it.hasFocus }) {
+            if (portrait) {
+                val options = playlists.flatMap { p -> (listOf<VodGroup?>(null) + (groupsByPlaylist[p.id] ?: emptyList())).map { VodGroupEntry(p, it) } }
+                val current = options.firstOrNull { it.playlist.id == source.id && it.group?.id == state.groupId } ?: options.firstOrNull()
+                if (current != null) com.azeyn.player.ui.settings.SelectSetting(
+                    "Gruppe", options, current,
+                    { (if (multi) it.playlist.name + " · " else "") + (it.group?.name ?: tr("Alle")) }
+                ) { state.playlistId = it.playlist.id; state.groupId = it.group?.id; state.query = "" }
+                Spacer(Modifier.height(8.dp))
+            }
             SectionSearchField(
                 query = state.query,
                 onQueryChange = { state.query = it },
@@ -293,7 +304,7 @@ fun VodScreen(
                 LazyVerticalGrid(
                     state = gridState,
                     // Five small posters side by side, two to three rows visible on a TV.
-                    columns = GridCells.Fixed(5),
+                    columns = if (portrait) GridCells.Adaptive(104.dp) else GridCells.Fixed(5),
                     // Room for the neon glow around the posters.
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp),
                     // Left from the first column returns to the current group.
@@ -331,8 +342,8 @@ fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () ->
         Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             // Neon glow in the accent colour behind every poster.
-            .neonGlow(androidx.compose.ui.graphics.RectangleShape, focused)
-            .clip(androidx.compose.ui.graphics.RectangleShape)
+            .neonGlow(Az.cardShape, focused)
+            .clip(Az.cardShape)
             .background(if (focused) Az.Elevated else Az.Surface)
             .neonFrame(focused)
             .onFocusChanged { focused = it.isFocused }

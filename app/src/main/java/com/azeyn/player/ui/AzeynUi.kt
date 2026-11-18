@@ -69,8 +69,25 @@ object Az {
     val Muted = Color(0xFF9A9FA8)
     val Error = Color(0xFFFF5A5F)
     val Glass = Color(0x14FFFFFF)
+    /** Corner radius of fields, buttons and cards: round glass in the glass design. */
+    val corner: androidx.compose.ui.unit.Dp get() = if (glassDesign) 14.dp else 4.dp
+    /** Poster and card shape: square normally, rounded glass in the glass design. */
+    val cardShape: androidx.compose.ui.graphics.Shape
+        get() = if (glassDesign) RoundedCornerShape(12.dp) else androidx.compose.ui.graphics.RectangleShape
     val GlassEdge = Color(0x22FFFFFF)
 }
+
+/** Black see-through panel over a playing video (channel list, tracks): round glass in the glass design. */
+fun Modifier.overlayPanel(alpha: Float = 0.5f): Modifier =
+    if (Az.glassDesign) {
+        val shape = RoundedCornerShape(24.dp)
+        this.padding(8.dp)
+            .shadow(16.dp, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .background(Color(0xFF12161A).copy(alpha = 0.55f))
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.04f))))
+            .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
+    } else this.background(Color.Black.copy(alpha = alpha))
 
 /**
  * A full-width row that can be reached with the remote. It turns violet while
@@ -132,7 +149,7 @@ fun SectionSearchField(
         var focused by remember { mutableStateOf(false) }
         androidx.compose.foundation.layout.Row(
             modifier
-                .clip(RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(Az.corner))
                 .then(if (focused) Modifier.neonFocus(true) else Modifier.background(Az.Surface))
                 .onFocusChanged { focused = it.isFocused }
                 .clickable { editing = true }
@@ -155,7 +172,7 @@ fun SectionSearchField(
         placeholder = { Text(tr(placeholder), color = Az.Muted, fontSize = 14.sp) },
         singleLine = true,
         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp),
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(Az.corner),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
             imeAction = androidx.compose.ui.text.input.ImeAction.Search
         ),
@@ -201,7 +218,7 @@ fun searchKey(value: String): String = value.lowercase()
  * Frosted glass surface: a soft white sheen, a light top edge and a hairline
  * border, as used for panels, cards and the side menu.
  */
-fun Modifier.glass(shape: Shape = RoundedCornerShape(4.dp), strong: Boolean = false): Modifier =
+fun Modifier.glass(shape: Shape = RoundedCornerShape(Az.corner), strong: Boolean = false): Modifier =
     this.clip(shape).background(if (strong) Az.Elevated else Az.Surface)
 
 /** Kept for callers; the Material look has no extra lighting. */
@@ -251,7 +268,7 @@ fun ChoiceTile(
 ) {
     // Slim: the marked area sits just a few pixels around the text.
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(3.dp)
+    val shape = RoundedCornerShape(if (Az.glassDesign) Az.corner else 3.dp)
     androidx.compose.foundation.layout.Row(
         modifier
             .then(
@@ -384,4 +401,4 @@ fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false): Modifier {
 /** Poster/card focus: fine frame in the muted accent colour (the card also lifts and casts a shadow). */
 fun Modifier.neonFrame(focused: Boolean): Modifier =
     if (!focused) this
-    else this.border(2.dp, Az.AccentSoft.copy(alpha = 0.7f), androidx.compose.ui.graphics.RectangleShape)
+    else this.border(2.dp, Az.AccentSoft.copy(alpha = 0.7f), Az.cardShape)

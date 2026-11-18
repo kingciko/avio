@@ -72,11 +72,13 @@ fun LicenseCard(modifier: Modifier = Modifier, checkFocus: FocusRequester? = nul
     val url = remember(deviceKey) { License.portalUrl(context) }
     val qr = remember(url) { qrBitmap(url, 420) }
     var result by remember { mutableStateOf<String?>(null) }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+    val qrBox: @Composable () -> Unit = {
         Box(
             Modifier.size(190.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(10.dp),
             contentAlignment = Alignment.Center
         ) { if (qr != null) Image(qr.asImageBitmap(), tr("QR-Code zum Kundenportal"), Modifier.size(170.dp)) }
+    }
+    val info: @Composable () -> Unit = {
         Column(Modifier.widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(tr("Geräte-ID"), color = Az.Muted, fontSize = 13.sp)
             Text(deviceId, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
@@ -117,6 +119,14 @@ fun LicenseCard(modifier: Modifier = Modifier, checkFocus: FocusRequester? = nul
                 }
             }
             result?.let { Text(it, color = Az.Cyan, fontSize = 13.sp) }
+        }
+    }
+    // Narrow screens (phone upright): QR code above the text instead of beside it.
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        if (maxWidth < 520.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { qrBox(); info() }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) { qrBox(); info() }
         }
     }
 }
