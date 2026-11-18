@@ -257,9 +257,9 @@ fun DashboardScreen(
         }
         // iOS lock screen: a very large clock whose lower part disappears behind the
         // foreground (peaks, towers, clouds) of the wallpaper.
-        val clockSize = if (portrait) (maxWidth.value * 0.36f).coerceIn(80f, 170f).sp
-            else (maxHeight.value * 0.34f).coerceIn(90f, 230f).sp
-        val clockCenterY = maxHeight * (if (portrait) 0.30f else 0.36f)
+        val clockSize = if (portrait) (maxWidth.value * 0.27f).coerceIn(70f, 150f).sp
+            else (maxHeight.value * 0.30f).coerceIn(90f, 210f).sp
+        val clockCenterY = maxHeight * (if (portrait) 0.39f else 0.42f)
         Crossfade(scene, animationSpec = tween(1600), label = "scene", modifier = Modifier.fillMaxSize()
             .onGloballyPositioned { origin = it.positionInRoot() }) { sc ->
             Box(Modifier.fillMaxSize()) {
