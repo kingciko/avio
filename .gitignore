@@ -6,6 +6,7 @@ build/
 *.iml
 .idea/
 android/.gradle/
+.gradle/
 android/local.properties
 
 # Built in CI by scripts/build-ffmpeg-extension.sh
