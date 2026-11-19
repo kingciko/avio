@@ -393,13 +393,9 @@ private fun AzeynApp() {
             // Animated wave loop behind the pages (paused while a channel plays in the preview).
             val wallpaper = com.azeyn.player.ui.BackgroundVideoSetting.image
             if (com.azeyn.player.BuildConfig.DASHBOARD) {
-                // Glass design: the dashboard picture, strongly blurred, behind every page.
-                com.azeyn.player.ui.home.GlassBackdrop.picture?.let { picture ->
-                    coil3.compose.AsyncImage(
-                        model = picture, contentDescription = null,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().blur(48.dp)
-                    )
+                // Glass design: the dashboard colours, darkened, behind every page.
+                com.azeyn.player.ui.home.GlassBackdrop.brush?.let { brush ->
+                    Box(Modifier.fillMaxSize().background(brush))
                 }
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (android.os.Build.VERSION.SDK_INT >= 31) 0.42f else 0.62f)))
             } else if (wallpaper != null) {

@@ -155,103 +155,19 @@ private fun Glass(modifier: Modifier = Modifier, shape: Shape = RoundedCornerSha
     }
 }
 
-/**
- * A wallpaper: background, optionally a cut-out foreground drawn over the clock,
- * and where the foreground starts in the middle of the picture (fraction of the
- * height), so the clock can dip behind it.
- */
-private class DepthScene(val background: Any, val foreground: Any?, val skyline: Float? = null)
-
-/** Built-in depth wallpapers (foreground cut out with a depth map). */
-private val DEPTH_SCENES = listOf(
-    "dschungel" to 0.517f, "fjord" to 0.561f, "canyon" to 0.533f,
-    "vulkan" to 0.387f, "highlands" to 0.515f, "sternennacht" to 0.714f
-).map { (name, skyline) ->
-    DepthScene("file:///android_asset/wallpapers/${name}_bg.webp", "file:///android_asset/wallpapers/${name}_fg.webp", skyline)
+/** A coloured background: diagonal gradient plus a soft light patch. */
+private class ColorScene(val colors: List<Color>, val glow: Color) {
+    val brush: Brush get() = Brush.linearGradient(colors, start = Offset.Zero, end = Offset.Infinite)
 }
 
-/**
- * Places the clock so about a third of its (stretched) height lies below
- * [horizon]; never higher than [minTop] (room for the date).
- */
-private fun Modifier.layoutDippingBehind(horizon: Dp, stretch: Float, minTop: Dp): Modifier = this.layout { measurable, constraints ->
-    val p = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
-    layout(p.width, p.height) {
-        val visual = p.height * stretch
-        val visualTop = (horizon.roundToPx() - visual * 0.66f).coerceAtLeast(minTop.toPx())
-        // The layer is scaled around its centre: shift so the visual top lands at visualTop.
-        val top = visualTop + (visual - p.height) / 2f
-        p.place(0, top.toInt())
-    }
-}
-
-/**
- * How the clock looks on a picture: where it sits (-1 left, 0 centre, 1 right),
- * its colour taken from the sky behind it, and whether the text at the top
- * needs dark ink because the picture is bright there.
- */
-private class ClockLook(val align: Int, val color: Color, val darkInk: Boolean)
-
-/** Small copy of a wallpaper (asset, file or path) for colour sampling. */
-private fun loadSmallBitmap(context: android.content.Context, model: Any): android.graphics.Bitmap? = runCatching {
-    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 16 }
-    when (model) {
-        is java.io.File -> android.graphics.BitmapFactory.decodeFile(model.path, opts)
-        is String -> if (model.startsWith("file:///android_asset/"))
-            context.assets.open(model.removePrefix("file:///android_asset/")).use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
-        else android.graphics.BitmapFactory.decodeFile(model.removePrefix("file://"), opts)
-        else -> null
-    }
-}.getOrNull()
-
-/**
- * Looks at the sky of the picture (above the horizon, below the date) in three
- * columns, puts the clock where the sky is calmest (a little random between
- * similar places, so it moves now and then) and takes its colour from there:
- * a darker, muted tone on a bright sky, a light tint on a dark one.
- */
-private fun analyzeScene(context: android.content.Context, scene: DepthScene): ClockLook {
-    val bmp = loadSmallBitmap(context, scene.background) ?: return ClockLook(0, Color(0xFFEDEFF2), false)
-    val w = bmp.width
-    val h = bmp.height
-    val px = IntArray(w * h)
-    bmp.getPixels(px, 0, w, 0, 0, w, h)
-    bmp.recycle()
-    fun region(x0: Int, x1: Int, y0: Int, y1: Int): FloatArray {
-        var r = 0f; var g = 0f; var b = 0f; var l = 0f; var l2 = 0f; var n = 0
-        for (y in y0 until y1) for (x in x0 until x1) {
-            val c = px[y * w + x]
-            val cr = ((c shr 16) and 0xFF) / 255f; val cg = ((c shr 8) and 0xFF) / 255f; val cb = (c and 0xFF) / 255f
-            val lum = 0.2126f * cr + 0.7152f * cg + 0.0722f * cb
-            r += cr; g += cg; b += cb; l += lum; l2 += lum * lum; n++
-        }
-        if (n == 0) return floatArrayOf(0.5f, 0.5f, 0.5f, 0.5f, 0f)
-        val mean = l / n
-        return floatArrayOf(r / n, g / n, b / n, mean, kotlin.math.sqrt((l2 / n - mean * mean).coerceAtLeast(0f)))
-    }
-    val top = (h * 0.18f).toInt()
-    val bottom = ((scene.skyline ?: 0.6f) * h).toInt().coerceIn(top + 2, h)
-    val regions = (0..2).map { i -> region(w * i / 3, w * (i + 1) / 3, top, bottom) }
-    val best = regions.minOf { it[4] }
-    val candidates = (0..2).filter { regions[it][4] <= best * 1.4f + 0.01f }
-    val pick = candidates.random()
-    val m = regions[pick]
-    val lum = m[3]
-    val color = if (lum > 0.5f) {
-        // Bright sky: a darker, muted tone of the sky itself.
-        val grey = lum * 0.62f
-        Color(
-            (m[0] * 0.62f * 0.6f + grey * 0.4f).coerceIn(0f, 1f),
-            (m[1] * 0.62f * 0.6f + grey * 0.4f).coerceIn(0f, 1f),
-            (m[2] * 0.66f * 0.6f + grey * 0.4f).coerceIn(0f, 1f)
-        )
-    } else {
-        // Dark sky: a light tint of it.
-        Color(m[0] * 0.2f + 0.8f, m[1] * 0.2f + 0.8f, m[2] * 0.2f + 0.8f)
-    }
-    val topBand = region(0, w, 0, (h * 0.16f).toInt().coerceAtLeast(1))
-    return ClockLook(pick - 1, color, darkInk = topBand[3] > 0.62f)
-}
+/** Calm colour backgrounds for the start screen; one is picked now and then. */
+private val COLOR_SCENES = listOf(
+    ColorScene(listOf(Color(0xFF0B2E6B), Color(0xFF1B6CA8), Color(0xFF14A3A8)), Color(0xFF6FE3E0)),
+    ColorScene(listOf(Color(0xFF2E1A5E), Color(0xFF8E3F7E), Color(0xFFE07A6A)), Color(0xFFFFB38A)),
+    ColorScene(listOf(Color(0xFF0E3B3A), Color(0xFF1C6E58), Color(0xFF6FA84A)), Color(0xFFB6E36F)),
+    ColorScene(listOf(Color(0xFF18123F), Color(0xFF452A86), Color(0xFFB0479E)), Color(0xFFE98BE0)),
+    ColorScene(listOf(Color(0xFF131C2E), Color(0xFF26405E), Color(0xFF4A7AA0)), Color(0xFF9CC7EA))
+)
 
 /** Places the element so its vertical centre is at [y] from the top. */
 private fun Modifier.layoutCenteredAt(y: Dp): Modifier = this.layout { measurable, constraints ->
@@ -261,9 +177,9 @@ private fun Modifier.layoutCenteredAt(y: Dp): Modifier = this.layout { measurabl
     }
 }
 
-/** The current dashboard picture; the other pages show it blurred behind their glass. */
+/** The current dashboard colours; the other pages show them darkened behind their glass. */
 object GlassBackdrop {
-    var picture by mutableStateOf<Any?>(null)
+    var brush by mutableStateOf<Brush?>(null)
 }
 
 private data class DockItem(val id: String, val label: String, val icon: ImageVector, val art: Int? = null)
@@ -303,28 +219,19 @@ fun DashboardScreen(
     }
     val source = state.playlist
 
-    // ---------- background: built-in depth wallpapers (clock between the layers) or own pictures
-    val wallpaper = com.azeyn.player.ui.BackgroundVideoSetting.image
-    val scenes = remember(wallpaper) {
-        if (wallpaper != null) com.azeyn.player.ui.BackgroundVideoSetting.wallpapers(context).shuffled()
-            .ifEmpty { listOf(java.io.File(wallpaper)) }.map { DepthScene(it, null) }
-        else DEPTH_SCENES.shuffled()
-    }
+    // ---------- background: a colour gradient; changes every 20 minutes, the clock moves with it
+    val scenes = remember { COLOR_SCENES.shuffled() }
     var index by remember { mutableStateOf(0) }
-    LaunchedEffect(scenes) {
-        index = 0
-        while (scenes.size > 1) { delay(20 * 60_000L); index = (index + 1) % scenes.size }
+    var clockAlign by remember { mutableStateOf(-1) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(20 * 60_000L)
+            index = (index + 1) % scenes.size
+            clockAlign = listOf(-1, 0, 1).random()
+        }
     }
-    val scene = scenes.getOrNull(index)
-    val picture = scene?.background
-    LaunchedEffect(picture) { GlassBackdrop.picture = picture }
-    // Clock place and colour per picture, worked out from the picture itself.
-    val looks = remember(scenes) { androidx.compose.runtime.mutableStateMapOf<DepthScene, ClockLook>() }
-    LaunchedEffect(scene) {
-        val s = scene ?: return@LaunchedEffect
-        if (s !in looks) looks[s] = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { analyzeScene(context, s) }
-    }
-    val look = scene?.let { looks[it] }
+    val scene = scenes[index]
+    LaunchedEffect(scene) { GlassBackdrop.brush = scene.brush }
 
     // ---------- dock
     val dock = remember(extraSections) {
@@ -368,45 +275,36 @@ fun DashboardScreen(
             compact -> DpSize(48.dp, 48.dp)
             else -> DpSize(58.dp, 58.dp)
         }
-        // iOS lock screen: a very large clock whose lower part disappears behind the
-        // foreground (peaks, towers, clouds) of the wallpaper.
-        // Antonio Light is already tall and slim: less stretching, bigger size.
-        val clockSize = if (portrait) (maxWidth.value * 0.48f).coerceIn(120f, 260f).sp
-            else (maxHeight.value * 0.48f).coerceIn(150f, 360f).sp
-        val clockStretch = if (portrait) 1.3f else 1.25f
-        val clockCenterY = maxHeight * (if (portrait) 0.34f else 0.44f)
-        val screenHeight = maxHeight
+        // Large clock in front of the colour background, fully visible.
+        val clockSize = if (portrait) (maxWidth.value * 0.42f).coerceIn(110f, 230f).sp
+            else (maxHeight.value * 0.40f).coerceIn(130f, 300f).sp
+        val clockStretch = if (portrait) 1.25f else 1.2f
+        val clockCenterY = maxHeight * (if (portrait) 0.36f else 0.43f)
         val side = if (portrait) 16.dp else 32.dp
+        val align = if (portrait) 0 else clockAlign
         Crossfade(scene, animationSpec = tween(1600), label = "scene", modifier = Modifier.fillMaxSize()
             .onGloballyPositioned { origin = it.positionInRoot() }) { sc ->
-            Box(Modifier.fillMaxSize()) {
-                if (sc != null) AsyncImage(sc.background, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                // Clock between background and foreground.
-                // With a depth wallpaper the lower third of the clock dips behind the horizon of the picture.
-                val anchor = sc?.skyline?.let { Modifier.layoutDippingBehind(screenHeight * it, clockStretch, minTop = screenHeight * 0.17f) }
-                    ?: Modifier.layoutCenteredAt(clockCenterY)
-                val lk = sc?.let { looks[it] }
-                if (lk != null || sc == null) {
-                    val align = if (portrait) 0 else lk?.align ?: 0
-                    val placement = when (align) {
-                        -1 -> Modifier.align(Alignment.TopStart).padding(start = side)
-                        1 -> Modifier.align(Alignment.TopEnd).padding(end = side)
-                        else -> Modifier.align(Alignment.TopCenter)
-                    }
-                    DepthClock(clockSize, lk?.color ?: Color(0xFFEDEFF2), placement.then(anchor), clockStretch)
-                }
-                sc?.foreground?.let { fg ->
-                    AsyncImage(fg, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                }
-            }
+            Box(Modifier.fillMaxSize().background(sc.brush).drawBehind {
+                drawCircle(
+                    Brush.radialGradient(listOf(sc.glow.copy(alpha = 0.35f), Color.Transparent),
+                        center = Offset(size.width * 0.78f, size.height * 0.22f), radius = size.maxDimension * 0.55f),
+                    radius = size.maxDimension * 0.55f, center = Offset(size.width * 0.78f, size.height * 0.22f)
+                )
+            })
         }
+        val placement = when (align) {
+            -1 -> Modifier.align(Alignment.TopStart).padding(start = side)
+            1 -> Modifier.align(Alignment.TopEnd).padding(end = side)
+            else -> Modifier.align(Alignment.TopCenter)
+        }
+        DepthClock(clockSize, Color.White.copy(alpha = 0.96f), placement.then(Modifier.layoutCenteredAt(clockCenterY)), clockStretch)
         // Soft shade at the top and bottom keeps date and dock readable.
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0f to Color.Black.copy(alpha = if (look?.darkInk == true) 0f else 0.30f), 0.22f to Color.Transparent, 0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.45f)
+            0f to Color.Black.copy(alpha = 0.18f), 0.22f to Color.Transparent, 0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.45f)
         )))
-        CompositionLocalProvider(LocalGlass provides GlassSource(picture, screen, origin)) {
+        CompositionLocalProvider(LocalGlass provides GlassSource(null, screen, origin)) {
             Box(Modifier.fillMaxSize().padding(start = side, end = side, top = 14.dp)) {
-                TopLine(onOpen, portrait, align = look?.align ?: -1, darkInk = look?.darkInk == true)
+                TopLine(onOpen, portrait, align = align)
                 if (source == null) {
                     Glass(Modifier.align(Alignment.Center).clickable(onClick = onAddPlaylist)) {
                         Text(tr("Playlist hinzufügen"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
@@ -536,8 +434,8 @@ private fun RoundGlassButton(icon: ImageVector, label: String, onClick: () -> Un
 }
 
 /**
- * Large clock without outline: solid numerals in a colour taken from the
- * picture, with a soft shadow falling downwards, stretched tall.
+ * Large clock without outline: solid light numerals
+ * with a soft shadow falling downwards, stretched tall.
  */
 @Composable
 private fun DepthClock(size: androidx.compose.ui.unit.TextUnit, color: Color, modifier: Modifier = Modifier, stretch: Float = 1.25f) {
