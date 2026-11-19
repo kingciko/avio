@@ -287,13 +287,14 @@ fun DashboardScreen(
             else (maxHeight.value * 0.48f).coerceIn(150f, 360f).sp
         val clockStretch = if (portrait) 1.3f else 1.25f
         val clockCenterY = maxHeight * (if (portrait) 0.34f else 0.44f)
+        val screenHeight = maxHeight
         Crossfade(scene, animationSpec = tween(1600), label = "scene", modifier = Modifier.fillMaxSize()
             .onGloballyPositioned { origin = it.positionInRoot() }) { sc ->
             Box(Modifier.fillMaxSize()) {
                 if (sc != null) AsyncImage(sc.background, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 // Clock between background and foreground.
                 // With a depth wallpaper the lower third of the clock dips behind the horizon of the picture.
-                val anchor = sc?.skyline?.let { Modifier.layoutDippingBehind(maxHeight * it, clockStretch, minTop = maxHeight * 0.13f) }
+                val anchor = sc?.skyline?.let { Modifier.layoutDippingBehind(screenHeight * it, clockStretch, minTop = screenHeight * 0.13f) }
                     ?: Modifier.layoutCenteredAt(clockCenterY)
                 GlassClock(clockSize, Modifier.align(Alignment.TopCenter).then(anchor), clockStretch)
                 sc?.foreground?.let { fg ->
