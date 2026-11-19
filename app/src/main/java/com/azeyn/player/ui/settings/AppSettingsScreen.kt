@@ -152,7 +152,7 @@ private fun GlassSettings(
                         tr("Hoch/Runter zum Blättern, OK zum Ändern, Zurück zum Schließen"),
                         color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp,
                         modifier = Modifier.padding(top = 4.dp)
-                            .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(50))
+                            .border(0.6.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
                             .padding(horizontal = 16.dp, vertical = 7.dp)
                     )
                 }

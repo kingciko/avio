@@ -91,12 +91,13 @@ fun Modifier.liquidRim(shape: Shape, focused: Boolean = false, tint: Float = 0.0
     )
     .border(
         androidx.compose.foundation.BorderStroke(
-            if (focused) 1.6.dp else 1.dp,
+            if (focused) 1.dp else 0.6.dp,
             androidx.compose.ui.graphics.Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = if (focused) 0.95f else 0.70f),
-                    Color.White.copy(alpha = 0.10f),
-                    Color.White.copy(alpha = if (focused) 0.65f else 0.32f)
+                    // Very fine rim: only a hint of light on the edge.
+                    Color.White.copy(alpha = if (focused) 0.60f else 0.30f),
+                    Color.White.copy(alpha = 0.04f),
+                    Color.White.copy(alpha = if (focused) 0.35f else 0.14f)
                 ),
                 start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset.Infinite
             )

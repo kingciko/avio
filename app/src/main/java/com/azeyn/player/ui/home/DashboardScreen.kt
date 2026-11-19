@@ -185,6 +185,74 @@ private fun Modifier.layoutDippingBehind(horizon: Dp, stretch: Float, minTop: Dp
     }
 }
 
+/**
+ * How the clock looks on a picture: where it sits (-1 left, 0 centre, 1 right),
+ * its colour taken from the sky behind it, and whether the text at the top
+ * needs dark ink because the picture is bright there.
+ */
+private class ClockLook(val align: Int, val color: Color, val darkInk: Boolean)
+
+/** Small copy of a wallpaper (asset, file or path) for colour sampling. */
+private fun loadSmallBitmap(context: android.content.Context, model: Any): android.graphics.Bitmap? = runCatching {
+    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 16 }
+    when (model) {
+        is java.io.File -> android.graphics.BitmapFactory.decodeFile(model.path, opts)
+        is String -> if (model.startsWith("file:///android_asset/"))
+            context.assets.open(model.removePrefix("file:///android_asset/")).use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+        else android.graphics.BitmapFactory.decodeFile(model.removePrefix("file://"), opts)
+        else -> null
+    }
+}.getOrNull()
+
+/**
+ * Looks at the sky of the picture (above the horizon, below the date) in three
+ * columns, puts the clock where the sky is calmest (a little random between
+ * similar places, so it moves now and then) and takes its colour from there:
+ * a darker, muted tone on a bright sky, a light tint on a dark one.
+ */
+private fun analyzeScene(context: android.content.Context, scene: DepthScene): ClockLook {
+    val bmp = loadSmallBitmap(context, scene.background) ?: return ClockLook(0, Color(0xFFEDEFF2), false)
+    val w = bmp.width
+    val h = bmp.height
+    val px = IntArray(w * h)
+    bmp.getPixels(px, 0, w, 0, 0, w, h)
+    bmp.recycle()
+    fun region(x0: Int, x1: Int, y0: Int, y1: Int): FloatArray {
+        var r = 0f; var g = 0f; var b = 0f; var l = 0f; var l2 = 0f; var n = 0
+        for (y in y0 until y1) for (x in x0 until x1) {
+            val c = px[y * w + x]
+            val cr = ((c shr 16) and 0xFF) / 255f; val cg = ((c shr 8) and 0xFF) / 255f; val cb = (c and 0xFF) / 255f
+            val lum = 0.2126f * cr + 0.7152f * cg + 0.0722f * cb
+            r += cr; g += cg; b += cb; l += lum; l2 += lum * lum; n++
+        }
+        if (n == 0) return floatArrayOf(0.5f, 0.5f, 0.5f, 0.5f, 0f)
+        val mean = l / n
+        return floatArrayOf(r / n, g / n, b / n, mean, kotlin.math.sqrt((l2 / n - mean * mean).coerceAtLeast(0f)))
+    }
+    val top = (h * 0.18f).toInt()
+    val bottom = ((scene.skyline ?: 0.6f) * h).toInt().coerceIn(top + 2, h)
+    val regions = (0..2).map { i -> region(w * i / 3, w * (i + 1) / 3, top, bottom) }
+    val best = regions.minOf { it[4] }
+    val candidates = (0..2).filter { regions[it][4] <= best * 1.4f + 0.01f }
+    val pick = candidates.random()
+    val m = regions[pick]
+    val lum = m[3]
+    val color = if (lum > 0.5f) {
+        // Bright sky: a darker, muted tone of the sky itself.
+        val grey = lum * 0.62f
+        Color(
+            (m[0] * 0.62f * 0.6f + grey * 0.4f).coerceIn(0f, 1f),
+            (m[1] * 0.62f * 0.6f + grey * 0.4f).coerceIn(0f, 1f),
+            (m[2] * 0.66f * 0.6f + grey * 0.4f).coerceIn(0f, 1f)
+        )
+    } else {
+        // Dark sky: a light tint of it.
+        Color(m[0] * 0.2f + 0.8f, m[1] * 0.2f + 0.8f, m[2] * 0.2f + 0.8f)
+    }
+    val topBand = region(0, w, 0, (h * 0.16f).toInt().coerceAtLeast(1))
+    return ClockLook(pick - 1, color, darkInk = topBand[3] > 0.62f)
+}
+
 /** Places the element so its vertical centre is at [y] from the top. */
 private fun Modifier.layoutCenteredAt(y: Dp): Modifier = this.layout { measurable, constraints ->
     val p = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
@@ -198,7 +266,19 @@ object GlassBackdrop {
     var picture by mutableStateOf<Any?>(null)
 }
 
-private data class DockItem(val id: String, val label: String, val icon: ImageVector)
+private data class DockItem(val id: String, val label: String, val icon: ImageVector, val art: Int? = null)
+
+/** App-style tile pictures for the dock (falls back to the line symbol). */
+private fun dockArt(id: String): Int? = when {
+    id == "Live TV" -> com.azeyn.player.R.drawable.dock_live
+    id == "Filme" -> com.azeyn.player.R.drawable.dock_movies
+    id == "Serien" -> com.azeyn.player.R.drawable.dock_series
+    id == "Sport" -> com.azeyn.player.R.drawable.dock_sport
+    id == "Einstellungen" -> com.azeyn.player.R.drawable.dock_settings
+    id.contains("plex", ignoreCase = true) -> com.azeyn.player.R.drawable.dock_plex
+    id.contains("aio", ignoreCase = true) -> com.azeyn.player.R.drawable.dock_aiostreams
+    else -> null
+}
 
 /**
  * The start screen of the preview. [extraSections] are Jellyfin/Emby/Plex/
@@ -238,6 +318,13 @@ fun DashboardScreen(
     val scene = scenes.getOrNull(index)
     val picture = scene?.background
     LaunchedEffect(picture) { GlassBackdrop.picture = picture }
+    // Clock place and colour per picture, worked out from the picture itself.
+    val looks = remember(scenes) { androidx.compose.runtime.mutableStateMapOf<DepthScene, ClockLook>() }
+    LaunchedEffect(scene) {
+        val s = scene ?: return@LaunchedEffect
+        if (s !in looks) looks[s] = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { analyzeScene(context, s) }
+    }
+    val look = scene?.let { looks[it] }
 
     // ---------- dock
     val dock = remember(extraSections) {
@@ -248,7 +335,7 @@ fun DashboardScreen(
             DockItem("Sport", "Sport", AzIcons.Sport)
         ) + extraSections.map { DockItem(it, it, if (it == "Downloads") AzIcons.Download else AzIcons.Playlist) } +
             DockItem("Einstellungen", "Einstellungen", AzIcons.Settings)
-    }
+    }.map { it.copy(art = dockArt(it.id)) }
     var active by remember { mutableStateOf(state.dockFocus) }
     val dockFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusSoon(dockFocus) }
@@ -275,10 +362,11 @@ fun DashboardScreen(
         var origin by remember { mutableStateOf(Offset.Zero) }
         val portrait = maxHeight > maxWidth
         val compact = maxHeight < 460.dp
+        // Only the app pictures on the dock, no names; the dock is just a few pixels larger.
         val dockTile = when {
-            portrait -> DpSize(50.dp, 50.dp)
-            compact -> DpSize(76.dp, 60.dp)
-            else -> DpSize(92.dp, 74.dp)
+            portrait -> DpSize(44.dp, 44.dp)
+            compact -> DpSize(48.dp, 48.dp)
+            else -> DpSize(58.dp, 58.dp)
         }
         // iOS lock screen: a very large clock whose lower part disappears behind the
         // foreground (peaks, towers, clouds) of the wallpaper.
@@ -288,15 +376,25 @@ fun DashboardScreen(
         val clockStretch = if (portrait) 1.3f else 1.25f
         val clockCenterY = maxHeight * (if (portrait) 0.34f else 0.44f)
         val screenHeight = maxHeight
+        val side = if (portrait) 16.dp else 32.dp
         Crossfade(scene, animationSpec = tween(1600), label = "scene", modifier = Modifier.fillMaxSize()
             .onGloballyPositioned { origin = it.positionInRoot() }) { sc ->
             Box(Modifier.fillMaxSize()) {
                 if (sc != null) AsyncImage(sc.background, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 // Clock between background and foreground.
                 // With a depth wallpaper the lower third of the clock dips behind the horizon of the picture.
-                val anchor = sc?.skyline?.let { Modifier.layoutDippingBehind(screenHeight * it, clockStretch, minTop = screenHeight * 0.13f) }
+                val anchor = sc?.skyline?.let { Modifier.layoutDippingBehind(screenHeight * it, clockStretch, minTop = screenHeight * 0.17f) }
                     ?: Modifier.layoutCenteredAt(clockCenterY)
-                GlassClock(clockSize, Modifier.align(Alignment.TopCenter).then(anchor), clockStretch)
+                val lk = sc?.let { looks[it] }
+                if (lk != null || sc == null) {
+                    val align = if (portrait) 0 else lk?.align ?: 0
+                    val placement = when (align) {
+                        -1 -> Modifier.align(Alignment.TopStart).padding(start = side)
+                        1 -> Modifier.align(Alignment.TopEnd).padding(end = side)
+                        else -> Modifier.align(Alignment.TopCenter)
+                    }
+                    DepthClock(clockSize, lk?.color ?: Color(0xFFEDEFF2), placement.then(anchor), clockStretch)
+                }
                 sc?.foreground?.let { fg ->
                     AsyncImage(fg, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
@@ -304,12 +402,11 @@ fun DashboardScreen(
         }
         // Soft shade at the top and bottom keeps date and dock readable.
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0f to Color.Black.copy(alpha = 0.30f), 0.22f to Color.Transparent, 0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.45f)
+            0f to Color.Black.copy(alpha = if (look?.darkInk == true) 0f else 0.30f), 0.22f to Color.Transparent, 0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.45f)
         )))
         CompositionLocalProvider(LocalGlass provides GlassSource(picture, screen, origin)) {
-            val side = if (portrait) 16.dp else 32.dp
             Box(Modifier.fillMaxSize().padding(start = side, end = side, top = 14.dp)) {
-                TopLine(onOpen, portrait)
+                TopLine(onOpen, portrait, align = look?.align ?: -1, darkInk = look?.darkInk == true)
                 if (source == null) {
                     Glass(Modifier.align(Alignment.Center).clickable(onClick = onAddPlaylist)) {
                         Text(tr("Playlist hinzufügen"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
@@ -319,7 +416,7 @@ fun DashboardScreen(
             }
             // The dock stays fixed at the bottom of the start screen.
             Box(Modifier.align(Alignment.BottomCenter).padding(start = side, end = side, bottom = 14.dp)) {
-                Dock(dock, active, dockFocus, dockTile, labels = !portrait, onFocus = { active = it; state.dockFocus = it }, onOpen = onOpen)
+                Dock(dock, active, dockFocus, dockTile, labels = false, onFocus = { active = it; state.dockFocus = it }, onOpen = onOpen)
             }
         }
     }
@@ -333,8 +430,18 @@ fun DashboardScreen(
 
 // ------------------------------------------------------------------ top: greeting, date, weather, buttons
 
+/** "Guten Morgen", "Guten Tag" or "Guten Abend" by the time of day. */
+private fun greeting(now: Long): String {
+    val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
+    return when (hour) {
+        in 5..10 -> "Guten Morgen"
+        in 11..17 -> "Guten Tag"
+        else -> "Guten Abend"
+    }
+}
+
 @Composable
-private fun TopLine(onOpen: (String) -> Unit, portrait: Boolean) {
+private fun TopLine(onOpen: (String) -> Unit, portrait: Boolean, align: Int = -1, darkInk: Boolean = false) {
     val context = LocalContext.current
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(30_000); value = System.currentTimeMillis() } }
     val weather by produceState<com.azeyn.player.data.WeatherNow?>(null) {
@@ -344,32 +451,56 @@ private fun TopLine(onOpen: (String) -> Unit, portrait: Boolean) {
         }
     }
     val date = SimpleDateFormat("EEEE, d. MMMM", Locale.getDefault()).format(Date(now))
-    val weatherText = weather?.let { w -> "  ·  " + w.temperature.toInt() + "° " + tr(weatherWord(w.code)) }.orEmpty()
-    if (portrait) {
-        // Upright: buttons on top, greeting and date below, all centred.
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                RoundGlassButton(AzIcons.Search, "Suche") { onOpen("Suche") }
-                RoundGlassButton(AzIcons.Guide, "TV-Guide") { onOpen("EPG") }
-                RoundGlassButton(AzIcons.Star, "Favoriten") { onOpen("Favoriten") }
-            }
-            Spacer(Modifier.height(14.dp))
-            // Like the iOS lock screen: only the date (and weather) above the clock.
-            Text(date, color = Color.White.copy(alpha = 0.95f), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-            if (weatherText.isNotEmpty()) Text(weatherText.removePrefix("  ·  "), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp,
-                fontWeight = FontWeight.Medium)
+    val weatherText = weather?.let { w -> "  ·  " + w.temperature.toInt() + "° " + tr(weatherWord(w.code)) }.orEmpty().trimEnd()
+    // Greeting with the name of the signed-in profile (left out for the unnamed first profile).
+    val profile = com.azeyn.player.data.Profiles.current
+    val name = profile.name.takeUnless { profile.id == com.azeyn.player.data.Profiles.DEFAULT_ID && it == "Profil 1" }
+    val hello = tr(greeting(now)) + (name?.let { ", $it" } ?: "")
+    // Dark ink on a bright sky, white on a dark one.
+    val ink = if (darkInk) Color(0xFF23272D) else Color.White
+    val textShadow = if (darkInk) null else androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 2f), 8f)
+    @Composable
+    fun Texts(alignment: Alignment.Horizontal, big: Boolean) {
+        Column(horizontalAlignment = alignment) {
+            Text(hello, color = ink.copy(alpha = 0.82f), fontSize = if (big) 18.sp else 16.sp, fontWeight = FontWeight.Medium,
+                style = androidx.compose.ui.text.TextStyle(shadow = textShadow))
+            Text(date + weatherText, color = ink.copy(alpha = 0.96f), fontSize = if (big) 23.sp else 19.sp, fontWeight = FontWeight.SemiBold,
+                style = androidx.compose.ui.text.TextStyle(shadow = textShadow))
         }
-        return
     }
-    Box(Modifier.fillMaxWidth()) {
-        Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(6.dp))
-            Text(date + weatherText, color = Color.White.copy(alpha = 0.95f), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        }
-        Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    @Composable
+    fun Buttons() {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             RoundGlassButton(AzIcons.Search, "Suche") { onOpen("Suche") }
             RoundGlassButton(AzIcons.Guide, "TV-Guide") { onOpen("EPG") }
             RoundGlassButton(AzIcons.Star, "Favoriten") { onOpen("Favoriten") }
+        }
+    }
+    if (portrait) {
+        // Upright: buttons on top, greeting, date and weather below, centred like the clock.
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.align(Alignment.End)) { Buttons() }
+            Spacer(Modifier.height(14.dp))
+            Texts(Alignment.CenterHorizontally, big = false)
+        }
+        return
+    }
+    // The text follows the clock: left, centre or right (then beside the buttons).
+    Box(Modifier.fillMaxWidth()) {
+        when (align) {
+            1 -> Row(Modifier.align(Alignment.TopEnd), verticalAlignment = Alignment.Top) {
+                Box(Modifier.padding(top = 4.dp)) { Texts(Alignment.End, big = true) }
+                Spacer(Modifier.width(22.dp))
+                Buttons()
+            }
+            0 -> {
+                Box(Modifier.align(Alignment.TopCenter).padding(top = 4.dp)) { Texts(Alignment.CenterHorizontally, big = true) }
+                Box(Modifier.align(Alignment.TopEnd)) { Buttons() }
+            }
+            else -> {
+                Box(Modifier.align(Alignment.TopStart).padding(top = 4.dp)) { Texts(Alignment.Start, big = true) }
+                Box(Modifier.align(Alignment.TopEnd)) { Buttons() }
+            }
         }
     }
 }
@@ -405,40 +536,24 @@ private fun RoundGlassButton(icon: ImageVector, label: String, onClick: () -> Un
 }
 
 /**
- * Large clock in "glass" letters: a soft see-through fill with a light
- * gradient, a bright outline and a faint shadow.
+ * Large clock without outline: solid numerals in a colour taken from the
+ * picture, with a soft shadow falling downwards, stretched tall.
  */
 @Composable
-private fun GlassClock(size: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier, stretch: Float = 1.7f) {
+private fun DepthClock(size: androidx.compose.ui.unit.TextUnit, color: Color, modifier: Modifier = Modifier, stretch: Float = 1.25f) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) { value = System.currentTimeMillis(); delay(1_000L * (60 - Calendar.getInstance().get(Calendar.SECOND)).coerceAtLeast(1)) }
     }
     val text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now))
-    val density = LocalDensity.current
-    // "Stretchy time": tall display numerals (Inter Display, modelled on SF Pro Display).
-    val base = androidx.compose.ui.text.TextStyle(
-        fontFamily = com.azeyn.player.ui.Antonio, fontWeight = FontWeight.Light, fontSize = size, letterSpacing = 0.sp
+    val px = with(LocalDensity.current) { size.toPx() }
+    val tint by androidx.compose.animation.animateColorAsState(color, tween(1200), label = "clockColor")
+    val style = androidx.compose.ui.text.TextStyle(
+        fontFamily = com.azeyn.player.ui.Antonio, fontWeight = FontWeight.Light, fontSize = size, letterSpacing = 0.sp,
+        color = tint,
+        shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.28f), Offset(0f, px / 26f), px / 14f)
     )
-    val px = with(density) { size.toPx() }
-    val rim = (px / 90f).coerceIn(1.5f, 3.5f)
-    val diagonal = Brush.linearGradient(
-        listOf(Color.White.copy(alpha = 0.98f), Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.70f)),
-        start = Offset.Zero, end = Offset.Infinite
-    )
-    // Stretched tall like the iOS "stretchy" clock.
     Box(modifier.graphicsLayer { scaleY = stretch }) {
-        // Soft shadow under the glass.
-        Text(text, style = base.copy(color = Color.Black.copy(alpha = 0.10f),
-            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, px / 30f), px / 8f)))
-        // Glass body: almost clear, a little brighter at the top.
-        Text(text, style = base.copy(brush = Brush.verticalGradient(
-            0f to Color.White.copy(alpha = 0.42f), 0.5f to Color.White.copy(alpha = 0.17f), 1f to Color.White.copy(alpha = 0.28f)
-        )))
-        // Light rim: bright upper-left, fading, lit again lower-right (refraction edge).
-        Text(text, style = base.copy(brush = diagonal, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = rim)))
-        // Inner specular line, shifted up-left.
-        Text(text, modifier = Modifier.offset { IntOffset(-(rim * 0.8f).toInt(), -(rim * 0.8f).toInt()) },
-            style = base.copy(color = Color.White.copy(alpha = 0.35f), drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = rim * 0.5f)))
+        Text(text, style = style)
     }
 }
 
@@ -446,11 +561,12 @@ private fun GlassClock(size: androidx.compose.ui.unit.TextUnit, modifier: Modifi
 
 @Composable
 private fun Dock(items: List<DockItem>, active: String, first: FocusRequester, tile: DpSize, labels: Boolean, onFocus: (String) -> Unit, onOpen: (String) -> Unit) {
-    Glass(shape = RoundedCornerShape(28.dp)) {
+    // The dock hugs the pictures: only a few pixels around them.
+    Glass(shape = RoundedCornerShape(tile.height * 0.235f + 6.dp)) {
         Row(
-            Modifier.padding(horizontal = if (labels) 18.dp else 10.dp, vertical = 12.dp)
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(if (labels) 14.dp else 8.dp, Alignment.CenterHorizontally),
+            Modifier.horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (tile.height > 50.dp) 12.dp else 9.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEach { item ->
@@ -465,40 +581,32 @@ private fun Dock(items: List<DockItem>, active: String, first: FocusRequester, t
 @Composable
 private fun DockTile(item: DockItem, size: DpSize, label: Boolean, selected: Boolean, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    // Only the symbol sits on the dock: no frame. Focus = larger symbol with a soft light behind it.
-    val scale by animateFloatAsState(if (focused) 1.3f else 1f, tween(180), label = "dock")
-    val glow by animateFloatAsState(if (focused) 1f else 0f, tween(180), label = "glow")
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier
-                .size(size)
-                .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocus() }
-                .clickable(
-                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                    indication = null, onClick = onClick
-                )
-                .drawBehind {
-                    if (glow > 0f) drawCircle(
-                        Brush.radialGradient(
-                            listOf(Color.White.copy(alpha = 0.38f * glow), Color.Transparent),
-                            center = center, radius = this.size.minDimension * 0.7f
-                        ),
-                        radius = this.size.minDimension * 0.7f
-                    )
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
-                Icon(item.icon, contentDescription = tr(item.label),
-                    tint = if (focused || selected) Color.White else Color.White.copy(alpha = 0.78f),
-                    modifier = Modifier.size(if (size.height < 70.dp) 26.dp else 32.dp))
-                if (label) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(tr(item.label), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
-                }
+    // Only the app picture sits on the dock. Focus = slightly larger with a thin white ring.
+    val scale by animateFloatAsState(if (focused) 1.1f else 1f, tween(180), label = "dock")
+    val shape = RoundedCornerShape(size.height * 0.235f)
+    Box(
+        modifier
+            .size(size)
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocus() }
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null, onClick = onClick
+            )
+            .graphicsLayer { scaleX = scale; scaleY = scale },
+        contentAlignment = Alignment.Center
+    ) {
+        if (item.art != null) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(item.art), contentDescription = tr(item.label),
+                contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            // Sections without a picture (e.g. Jellyfin, Downloads): the symbol on a matching tile.
+            Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.16f), shape), contentAlignment = Alignment.Center) {
+                Icon(item.icon, contentDescription = tr(item.label), tint = Color.White, modifier = Modifier.size(size.height * 0.5f))
             }
         }
+        if (focused) Box(Modifier.matchParentSize().border(2.dp, Color.White.copy(alpha = 0.95f), shape))
     }
 }
 
