@@ -48,6 +48,9 @@ val Heros = FontFamily(
     Font(R.font.heros_bold, FontWeight.Bold)
 )
 
+/** Tall clock numerals (Antonio Light, SIL Open Font License), as in tvOS-style launchers. */
+val Antonio = FontFamily(Font(R.font.antonio_light, FontWeight.Light), Font(R.font.antonio_light, FontWeight.Normal))
+
 /** Clock and date on the start screen (Bebas Neue by Dharma Type, SIL Open Font License). */
 val BebasNeue = FontFamily(Font(R.font.bebas_neue, FontWeight.Normal))
 
@@ -66,11 +69,11 @@ val Inter = FontFamily(
     Font(R.font.inter_bold, FontWeight.ExtraBold)
 )
 
-/** Material typography of the glass design: TeX Gyre Heros (Helvetica style) everywhere. */
+/** Material typography of the glass design: Inter everywhere. */
 fun interTypography(): androidx.compose.material3.Typography {
     val t = androidx.compose.material3.Typography()
-    // Helvetica-style text (TeX Gyre Heros) everywhere; the clock keeps Bebas Neue.
-    fun androidx.compose.ui.text.TextStyle.inter(w: FontWeight) = copy(fontFamily = Heros, fontWeight = w)
+    // Inter everywhere (like tvOS-style launchers); the clock uses Antonio.
+    fun androidx.compose.ui.text.TextStyle.inter(w: FontWeight) = copy(fontFamily = Inter, fontWeight = w)
     return androidx.compose.material3.Typography(
         displayLarge = t.displayLarge.inter(FontWeight.Bold), displayMedium = t.displayMedium.inter(FontWeight.Bold),
         displaySmall = t.displaySmall.inter(FontWeight.Bold), headlineLarge = t.headlineLarge.inter(FontWeight.Bold),

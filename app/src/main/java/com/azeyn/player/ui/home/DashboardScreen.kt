@@ -48,6 +48,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
@@ -259,10 +260,11 @@ fun DashboardScreen(
         }
         // iOS lock screen: a very large clock whose lower part disappears behind the
         // foreground (peaks, towers, clouds) of the wallpaper.
-        val clockSize = if (portrait) (maxWidth.value * 0.40f).coerceIn(100f, 230f).sp
-            else (maxHeight.value * 0.40f).coerceIn(120f, 290f).sp
-        val clockStretch = if (portrait) 1.8f else 1.7f
-        val clockCenterY = maxHeight * (if (portrait) 0.36f else 0.44f)
+        // Antonio Light is already tall and slim: less stretching, bigger size.
+        val clockSize = if (portrait) (maxWidth.value * 0.48f).coerceIn(120f, 260f).sp
+            else (maxHeight.value * 0.48f).coerceIn(150f, 360f).sp
+        val clockStretch = if (portrait) 1.3f else 1.25f
+        val clockCenterY = maxHeight * (if (portrait) 0.34f else 0.44f)
         Crossfade(scene, animationSpec = tween(1600), label = "scene", modifier = Modifier.fillMaxSize()
             .onGloballyPositioned { origin = it.positionInRoot() }) { sc ->
             Box(Modifier.fillMaxSize()) {
@@ -327,17 +329,16 @@ private fun TopLine(onOpen: (String) -> Unit, portrait: Boolean) {
             }
             Spacer(Modifier.height(14.dp))
             // Like the iOS lock screen: only the date (and weather) above the clock.
-            Text(date.uppercase(), color = Color.White.copy(alpha = 0.95f), fontSize = 24.sp, fontFamily = com.azeyn.player.ui.BebasNeue, letterSpacing = 1.sp)
-            if (weatherText.isNotEmpty()) Text(weatherText.removePrefix("  ·  ").uppercase(), color = Color.White.copy(alpha = 0.85f), fontSize = 20.sp,
-                fontFamily = com.azeyn.player.ui.BebasNeue, letterSpacing = 1.sp)
+            Text(date, color = Color.White.copy(alpha = 0.95f), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            if (weatherText.isNotEmpty()) Text(weatherText.removePrefix("  ·  "), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp,
+                fontWeight = FontWeight.Medium)
         }
         return
     }
     Box(Modifier.fillMaxWidth()) {
         Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(6.dp))
-            Text((date + weatherText).uppercase(), color = Color.White.copy(alpha = 0.95f), fontSize = 28.sp,
-                fontFamily = com.azeyn.player.ui.BebasNeue, letterSpacing = 1.sp)
+            Text(date + weatherText, color = Color.White.copy(alpha = 0.95f), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         }
         Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             RoundGlassButton(AzIcons.Search, "Suche") { onOpen("Suche") }
@@ -390,10 +391,10 @@ private fun GlassClock(size: androidx.compose.ui.unit.TextUnit, modifier: Modifi
     val density = LocalDensity.current
     // "Stretchy time": tall display numerals (Inter Display, modelled on SF Pro Display).
     val base = androidx.compose.ui.text.TextStyle(
-        fontFamily = com.azeyn.player.ui.BebasNeue, fontWeight = FontWeight.Normal, fontSize = size, letterSpacing = 0.sp
+        fontFamily = com.azeyn.player.ui.Antonio, fontWeight = FontWeight.Light, fontSize = size, letterSpacing = 0.sp
     )
     val px = with(density) { size.toPx() }
-    val rim = (px / 80f).coerceIn(1.5f, 4f)
+    val rim = (px / 90f).coerceIn(1.5f, 3.5f)
     val diagonal = Brush.linearGradient(
         listOf(Color.White.copy(alpha = 0.98f), Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.70f)),
         start = Offset.Zero, end = Offset.Infinite
@@ -438,20 +439,33 @@ private fun Dock(items: List<DockItem>, active: String, first: FocusRequester, t
 @Composable
 private fun DockTile(item: DockItem, size: DpSize, label: Boolean, selected: Boolean, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.14f else 1f, tween(180), label = "dock")
-    val shape = RoundedCornerShape(20.dp)
+    // Only the symbol sits on the dock: no frame. Focus = larger symbol with a soft light behind it.
+    val scale by animateFloatAsState(if (focused) 1.3f else 1f, tween(180), label = "dock")
+    val glow by animateFloatAsState(if (focused) 1f else 0f, tween(180), label = "glow")
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier
                 .size(size)
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .liquidGlass(shape, focused = focused, tint = if (selected && !focused) 0.12f else 0.07f)
                 .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocus() }
-                .clickable(onClick = onClick),
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null, onClick = onClick
+                )
+                .drawBehind {
+                    if (glow > 0f) drawCircle(
+                        Brush.radialGradient(
+                            listOf(Color.White.copy(alpha = 0.38f * glow), Color.Transparent),
+                            center = center, radius = this.size.minDimension * 0.7f
+                        ),
+                        radius = this.size.minDimension * 0.7f
+                    )
+                },
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(item.icon, contentDescription = tr(item.label), tint = Color.White, modifier = Modifier.size(if (size.height < 70.dp) 24.dp else 30.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
+                Icon(item.icon, contentDescription = tr(item.label),
+                    tint = if (focused || selected) Color.White else Color.White.copy(alpha = 0.78f),
+                    modifier = Modifier.size(if (size.height < 70.dp) 26.dp else 32.dp))
                 if (label) {
                     Spacer(Modifier.height(4.dp))
                     Text(tr(item.label), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
