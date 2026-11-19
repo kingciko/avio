@@ -155,12 +155,34 @@ private fun Glass(modifier: Modifier = Modifier, shape: Shape = RoundedCornerSha
     }
 }
 
-/** A wallpaper: background, and optionally a cut-out foreground drawn over the clock. */
-private class DepthScene(val background: Any, val foreground: Any?)
+/**
+ * A wallpaper: background, optionally a cut-out foreground drawn over the clock,
+ * and where the foreground starts in the middle of the picture (fraction of the
+ * height), so the clock can dip behind it.
+ */
+private class DepthScene(val background: Any, val foreground: Any?, val skyline: Float? = null)
 
-/** Built-in wallpapers (made for AVIO, see scripts/generate-wallpapers.py). */
-private val DEPTH_SCENES = listOf("alpen", "mondnacht", "skyline", "wolkenmeer", "duene", "nebelwald").map {
-    DepthScene("file:///android_asset/wallpapers/${it}_bg.webp", "file:///android_asset/wallpapers/${it}_fg.webp")
+/** Built-in depth wallpapers (foreground cut out with a depth map). */
+private val DEPTH_SCENES = listOf(
+    "dschungel" to 0.517f, "fjord" to 0.561f, "canyon" to 0.533f,
+    "vulkan" to 0.387f, "highlands" to 0.515f, "sternennacht" to 0.714f
+).map { (name, skyline) ->
+    DepthScene("file:///android_asset/wallpapers/${name}_bg.webp", "file:///android_asset/wallpapers/${name}_fg.webp", skyline)
+}
+
+/**
+ * Places the clock so about a third of its (stretched) height lies below
+ * [horizon]; never higher than [minTop] (room for the date).
+ */
+private fun Modifier.layoutDippingBehind(horizon: Dp, stretch: Float, minTop: Dp): Modifier = this.layout { measurable, constraints ->
+    val p = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+    layout(p.width, p.height) {
+        val visual = p.height * stretch
+        val visualTop = (horizon.roundToPx() - visual * 0.66f).coerceAtLeast(minTop.toPx())
+        // The layer is scaled around its centre: shift so the visual top lands at visualTop.
+        val top = visualTop + (visual - p.height) / 2f
+        p.place(0, top.toInt())
+    }
 }
 
 /** Places the element so its vertical centre is at [y] from the top. */
@@ -270,7 +292,10 @@ fun DashboardScreen(
             Box(Modifier.fillMaxSize()) {
                 if (sc != null) AsyncImage(sc.background, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 // Clock between background and foreground.
-                GlassClock(clockSize, Modifier.align(Alignment.TopCenter).layoutCenteredAt(clockCenterY), clockStretch)
+                // With a depth wallpaper the lower third of the clock dips behind the horizon of the picture.
+                val anchor = sc?.skyline?.let { Modifier.layoutDippingBehind(maxHeight * it, clockStretch, minTop = maxHeight * 0.13f) }
+                    ?: Modifier.layoutCenteredAt(clockCenterY)
+                GlassClock(clockSize, Modifier.align(Alignment.TopCenter).then(anchor), clockStretch)
                 sc?.foreground?.let { fg ->
                     AsyncImage(fg, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
