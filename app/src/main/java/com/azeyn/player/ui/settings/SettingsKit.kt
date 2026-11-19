@@ -28,6 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -51,6 +54,26 @@ import com.azeyn.player.ui.tr
  * instead of long rows of buttons.
  */
 
+/**
+ * Sub-pages of the settings (glass design): a choice with many options opens
+ * as its own page in the content area instead of a pop-up. Back returns to
+ * the row that opened it.
+ */
+internal class SettingsNav {
+    class Page(val title: String, val origin: String?, val content: @Composable () -> Unit)
+    val stack = androidx.compose.runtime.mutableStateListOf<Page>()
+    /** Title of the row to focus again after going back (rows are composed anew). */
+    var restore by mutableStateOf<String?>(null)
+    fun push(title: String, origin: String?, content: @Composable () -> Unit) { stack.add(Page(title, origin, content)) }
+    fun pop() { stack.removeLastOrNull()?.let { restore = it.origin } }
+    fun clear() { stack.clear() }
+}
+
+internal val LocalSettingsNav = androidx.compose.runtime.staticCompositionLocalOf<SettingsNav?> { null }
+
+/** Ink colour on the white focus pill of the glass design. */
+internal val FocusInk = Color(0xFF1B1E24)
+
 /** Places [cards] in as many columns as fit (each at least [minWidth] wide). */
 @Composable
 internal fun SettingsGrid(minWidth: Dp = 340.dp, cards: List<@Composable () -> Unit>) {
@@ -70,6 +93,16 @@ internal fun SettingsGrid(minWidth: Dp = 340.dp, cards: List<@Composable () -> U
 /** A titled group of settings. */
 @Composable
 internal fun SettingsCard(title: String, description: String? = null, content: @Composable () -> Unit) {
+    if (Az.glassDesign) {
+        // Section: small caps heading, then the rows (each row is its own glass field).
+        Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr(title).uppercase(java.util.Locale.getDefault()), color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp, modifier = Modifier.padding(start = 6.dp, top = 6.dp))
+            description?.let { Text(tr(it), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp)) }
+            content()
+        }
+        return
+    }
     Column(
         Modifier.fillMaxWidth().glass(RoundedCornerShape(if (Az.glassDesign) 20.dp else 6.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -95,6 +128,34 @@ internal fun SettingField(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    if (Az.glassDesign) {
+        val shape = RoundedCornerShape(18.dp)
+        val scale by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.02f else 1f, label = "row")
+        Row(
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+                .then(
+                    if (focused) Modifier.shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                        .background(Color.White.copy(alpha = 0.94f), shape)
+                    else Modifier.clip(shape).liquidRim(shape, tint = 0.09f)
+                )
+                .onFocusChanged { focused = it.isFocused }
+                .clickable(onClick = onClick)
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(tr(title), color = if (focused) FocusInk else Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
+            if (leading != null) { leading(); Spacer(Modifier.width(8.dp)) }
+            Text(value, color = if (focused) FocusInk.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.8f), fontSize = 15.sp,
+                fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (arrow == "›") Text("  ›", color = if (focused) FocusInk.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.6f), fontSize = 18.sp)
+        }
+        return
+    }
     val shape = RoundedCornerShape(Az.corner)
     Row(
         modifier
@@ -126,6 +187,56 @@ internal fun SettingField(
 internal fun ActionField(title: String, value: String = "", onClick: () -> Unit) =
     SettingField(title, value, arrow = "›", onClick = onClick)
 
+/** One option on a settings sub-page: glass row, white when focused, check mark when chosen. */
+@Composable
+private fun OptionRow(text: String, hint: String?, chosen: Boolean, modifier: Modifier, leading: (@Composable () -> Unit)?, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .then(
+                if (focused) Modifier.shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                    .background(Color.White.copy(alpha = 0.94f), shape)
+                else Modifier.clip(shape).liquidRim(shape, tint = if (chosen) 0.16f else 0.09f)
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (leading != null) { leading(); Spacer(Modifier.width(12.dp)) }
+        Column(Modifier.weight(1f)) {
+            Text(text, color = if (focused) FocusInk else Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            hint?.let { Text(tr(it), color = if (focused) FocusInk.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.65f), fontSize = 13.sp, maxLines = 2) }
+        }
+        if (chosen) Text("✓", color = if (focused) FocusInk else Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** List of options as a settings sub-page; focus starts on the chosen one. */
+@Composable
+internal fun <T> OptionsPage(
+    options: List<T>,
+    selected: (T) -> Boolean,
+    label: (T) -> String,
+    description: String?,
+    hint: (T) -> String?,
+    leading: (@Composable (T) -> Unit)?,
+    onPick: (T) -> Unit
+) {
+    val first = remember { FocusRequester() }
+    val start = options.indexOfFirst(selected).coerceAtLeast(0)
+    LaunchedEffect(Unit) { focusSoon(first) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        description?.let { Text(tr(it), color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp)) }
+        options.forEachIndexed { i, option ->
+            val lead: (@Composable () -> Unit)? = if (leading != null) ({ leading(option) }) else null
+            OptionRow(label(option), hint(option), selected(option), if (i == start) Modifier.focusRequester(first) else Modifier, lead) { onPick(option) }
+        }
+    }
+}
+
 /** Pop-up list; the chosen entry is marked and gets the focus. */
 @Composable
 internal fun <T> ChoiceDialog(
@@ -140,6 +251,17 @@ internal fun <T> ChoiceDialog(
     onDismiss: () -> Unit,
     onPick: (T) -> Unit
 ) {
+    // Glass design: no pop-up, the list opens as a sub-page of the settings.
+    val nav = LocalSettingsNav.current
+    if (Az.glassDesign && nav != null) {
+        LaunchedEffect(Unit) {
+            nav.push(title, null) {
+                OptionsPage(options, selected, label, description, hint, leading) { o -> onPick(o); if (!multi) nav.pop() }
+            }
+            onDismiss()
+        }
+        return
+    }
     val first = remember { FocusRequester() }
     val start = options.indexOfFirst(selected).coerceAtLeast(0)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (start - 2).coerceAtLeast(0))
@@ -194,6 +316,29 @@ internal fun <T> SelectSetting(
 ) {
     var open by remember { mutableStateOf(false) }
     val shown: (@Composable () -> Unit)? = if (leading != null) ({ leading(selected) }) else null
+    val nav = LocalSettingsNav.current
+    if (Az.glassDesign && nav != null) {
+        val origin = remember { FocusRequester() }
+        // Coming back from this row's page: the focus returns here.
+        LaunchedEffect(nav.restore) {
+            if (nav.restore == title && nav.stack.isEmpty()) { nav.restore = null; focusSoon(origin) }
+        }
+        // Up to three choices: OK switches to the next one. More: own page, which stays open after choosing.
+        val small = options.size <= 3
+        SettingField(title, label(selected), modifier = Modifier.focusRequester(origin), leading = shown, arrow = if (small) "" else "›") {
+            val action = {
+                if (small) {
+                    val i = options.indexOf(selected)
+                    onSelect(options[(i + 1) % options.size])
+                } else nav.push(title, title) {
+                    var current by remember { mutableStateOf(selected) }
+                    OptionsPage(options, { it == current }, label, description, hint, leading) { current = it; onSelect(it) }
+                }
+            }
+            if (guard != null) guard { action() } else action()
+        }
+        return
+    }
     SettingField(title, label(selected), leading = shown) {
         if (guard != null) guard { open = true } else open = true
     }

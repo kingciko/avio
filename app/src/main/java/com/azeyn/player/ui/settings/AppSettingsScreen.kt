@@ -5,6 +5,13 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -68,6 +75,19 @@ fun AppSettingsScreen(
     var message by remember { mutableStateOf<String?>(null) }
     var category by remember { mutableStateOf(SettingsCategory.GENERAL) }
     val say: (String) -> Unit = { message = it }
+    val content: @Composable () -> Unit = {
+        when (category) {
+            SettingsCategory.GENERAL -> GeneralTab(say)
+            SettingsCategory.PLAYLISTS -> PlaylistsTab(onAddPlaylist, onEditPlaylist, onDeletePlaylist, playlistsVersion, onDataRefreshed, say)
+            SettingsCategory.PLAYBACK -> PlaybackTab(say)
+            SettingsCategory.LOOK -> LookTab()
+            SettingsCategory.MEDIA -> MediaTab(say)
+        }
+    }
+    if (Az.glassDesign) {
+        GlassSettings(category, { category = it; message = null }, message, content)
+        return
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp),
@@ -84,18 +104,132 @@ fun AppSettingsScreen(
             Text(it, color = Az.Cyan, fontSize = 14.sp,
                 modifier = Modifier.fillMaxWidth().background(Az.Surface, RoundedCornerShape(4.dp)).padding(horizontal = 12.dp, vertical = 8.dp))
         }
-        when (category) {
-            SettingsCategory.GENERAL -> GeneralTab(say)
-            SettingsCategory.PLAYLISTS -> PlaylistsTab(onAddPlaylist, onEditPlaylist, onDeletePlaylist, playlistsVersion, onDataRefreshed, say)
-            SettingsCategory.PLAYBACK -> PlaybackTab(say)
-            SettingsCategory.LOOK -> LookTab()
-            SettingsCategory.MEDIA -> MediaTab(say)
+        content()
+    }
+}
+
+/**
+ * Glass design: categories on the left (symbol tile + name, white pill when
+ * focused), the chosen category on the right. A choice with many options
+ * opens as a sub-page on the right; Back returns to the row it came from.
+ * On a narrow (upright) phone the categories sit in a row above the content.
+ */
+@Composable
+private fun GlassSettings(
+    category: SettingsCategory,
+    onCategory: (SettingsCategory) -> Unit,
+    message: String?,
+    content: @Composable () -> Unit
+) {
+    val nav = remember { SettingsNav() }
+    val categoryFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { com.azeyn.player.ui.focusSoon(categoryFocus) }
+    LaunchedEffect(category) { nav.clear() }
+    androidx.activity.compose.BackHandler(enabled = nav.stack.isNotEmpty()) { nav.pop() }
+    androidx.compose.runtime.CompositionLocalProvider(LocalSettingsNav provides nav) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= 640.dp
+            val right: @Composable (Modifier) -> Unit = { modifier ->
+                Column(modifier) {
+                    val page = nav.stack.lastOrNull()
+                    Text(tr(page?.title ?: category.label), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 6.dp, bottom = 12.dp))
+                    message?.let {
+                        Text(it, color = Color.White, fontSize = 14.sp,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+                                .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp))
+                    }
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (page != null) {
+                            ActionField("‹  " + tr("Zurück")) { nav.pop() }
+                            page.content()
+                        } else content()
+                    }
+                    Text(
+                        tr("Hoch/Runter zum Blättern, OK zum Ändern, Zurück zum Schließen"),
+                        color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                            .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(50))
+                            .padding(horizontal = 16.dp, vertical = 7.dp)
+                    )
+                }
+            }
+            if (wide) {
+                Row(Modifier.fillMaxSize().padding(start = 40.dp, end = 40.dp, top = 30.dp, bottom = 20.dp)) {
+                    Column(Modifier.width(300.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(tr("Einstellungen"), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
+                        SettingsCategory.entries.forEach { c ->
+                            CategoryRow(c, c == category, modifier = if (c == category) Modifier.focusRequester(categoryFocus) else Modifier) { onCategory(c) }
+                        }
+                    }
+                    Spacer(Modifier.width(32.dp))
+                    right(Modifier.weight(1f).fillMaxHeight())
+                }
+            } else {
+                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp)) {
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+                        items(SettingsCategory.entries.size) { i ->
+                            val c = SettingsCategory.entries[i]
+                            CategoryRow(c, c == category, compact = true,
+                                modifier = if (c == category) Modifier.focusRequester(categoryFocus) else Modifier) { onCategory(c) }
+                        }
+                    }
+                    right(Modifier.weight(1f).fillMaxWidth())
+                }
+            }
         }
     }
 }
 
-private enum class SettingsCategory(val label: String) {
-    GENERAL("Allgemein"), PLAYLISTS("Playlists"), PLAYBACK("Wiedergabe"), LOOK("Darstellung"), MEDIA("Mediathek")
+/** A category on the left: rounded glass symbol tile and name; white pill while focused. */
+@Composable
+private fun CategoryRow(category: SettingsCategory, selected: Boolean, compact: Boolean = false, modifier: Modifier = Modifier, onSelect: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier
+            .then(if (compact) Modifier else Modifier.fillMaxWidth())
+            .then(
+                when {
+                    focused -> Modifier.shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                        .background(Color.White.copy(alpha = 0.94f), shape)
+                    selected -> Modifier.clip(shape).background(Color.White.copy(alpha = 0.14f), shape)
+                    else -> Modifier
+                }
+            )
+            .onFocusChanged {
+                focused = it.isFocused
+                // On the TV the content follows the focus, like the tvOS settings.
+                if (it.isFocused && !selected) onSelect()
+            }
+            .clickable(onClick = onSelect)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
+                .background(if (focused) FocusInk.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center
+        ) {
+            androidx.compose.material3.Icon(category.icon, contentDescription = null,
+                tint = if (focused) FocusInk else Color.White, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(tr(category.label), color = if (focused) FocusInk else Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, modifier = Modifier.padding(end = 10.dp))
+    }
+}
+
+private enum class SettingsCategory(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    GENERAL("Allgemein", com.azeyn.player.ui.AzIcons.Settings),
+    PLAYLISTS("Playlists", com.azeyn.player.ui.AzIcons.Playlist),
+    PLAYBACK("Wiedergabe", com.azeyn.player.ui.AzIcons.Play),
+    LOOK("Darstellung", com.azeyn.player.ui.AzIcons.Image),
+    MEDIA("Mediathek", com.azeyn.player.ui.AzIcons.Series)
 }
 
 private fun formatDate(ms: Long): String = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(ms))

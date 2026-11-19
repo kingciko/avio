@@ -48,4 +48,7 @@ object AzIcons {
     }
     val Star by lazy { icon("star", "M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21z") }
     val Guide by lazy { icon("guide", "M3,4h18v2H3V4zM3,8h7v5H3V8zM12,8h9v2h-9V8zM12,11h9v2h-9v-2zM3,15h18v2H3v-2zM3,19h12v2H3v-2z") }
+    val Image by lazy {
+        icon("image", "M21,19V5c0,-1.1 -0.9,-2 -2,-2H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2zM8.5,13.5l2.5,3.01L14.5,12l4.5,6H5l3.5,-4.5z")
+    }
 }
