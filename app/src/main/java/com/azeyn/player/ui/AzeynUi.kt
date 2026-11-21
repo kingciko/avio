@@ -1,5 +1,6 @@
 package com.azeyn.player.ui
 
+import androidx.compose.ui.composed
 import com.azeyn.player.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -418,7 +419,7 @@ fun Modifier.neonFrame(focused: Boolean): Modifier =
  * a little lower, they swing into place one after another ([order] staggers
  * them). Each poster only does this once (also when scrolled out and back).
  */
-fun Modifier.flyIn3d(order: Int): Modifier = androidx.compose.ui.composed {
+fun Modifier.flyIn3d(order: Int): Modifier = composed {
     var done by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val progress = remember { androidx.compose.animation.core.Animatable(if (done) 1f else 0f) }
     LaunchedEffect(Unit) {
