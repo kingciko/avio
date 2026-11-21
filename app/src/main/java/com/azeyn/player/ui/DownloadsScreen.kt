@@ -1,5 +1,7 @@
 package com.azeyn.player.ui
 
+import androidx.compose.ui.draw.clip
+
 import com.azeyn.player.ui.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,7 +79,7 @@ fun DownloadsScreen(openFullscreen: ((@Composable () -> Unit)?) -> Unit) {
                         }
                     }
                 ) {
-                    NetImage(entry.posterUrl, Modifier.size(width = 44.dp, height = 62.dp))
+                    NetImage(entry.posterUrl, Modifier.size(width = 44.dp, height = 62.dp).clip(com.azeyn.player.ui.Az.cardShape))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

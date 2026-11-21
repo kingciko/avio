@@ -66,6 +66,47 @@ object Az {
     val Error = Color(0xFFFF5A5F)
     val Glass = Color(0x14FFFFFF)
     val GlassEdge = Color(0x22FFFFFF)
+    /** Poster and card shape: rounded corners. */
+    val cardShape: Shape = RoundedCornerShape(16.dp)
+}
+
+/**
+ * Glass: see-through tinted body, a light sheen from the top and a very fine
+ * rim of light. [liquidGlass] adds a soft shadow and clips to the shape.
+ */
+fun Modifier.liquidRim(shape: Shape, focused: Boolean = false, tint: Float = 0.08f): Modifier = this
+    .background(Color.White.copy(alpha = if (focused) tint + 0.16f else tint), shape)
+    .background(
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = if (focused) 0.26f else 0.16f), 0.45f to Color.Transparent, 1f to Color.White.copy(alpha = 0.06f)
+        ), shape
+    )
+    .border(
+        androidx.compose.foundation.BorderStroke(
+            if (focused) 1.dp else 0.6.dp,
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = if (focused) 0.60f else 0.30f),
+                    Color.White.copy(alpha = 0.04f),
+                    Color.White.copy(alpha = if (focused) 0.35f else 0.14f)
+                ),
+                start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset.Infinite
+            )
+        ), shape
+    )
+
+fun Modifier.liquidGlass(shape: Shape, focused: Boolean = false, tint: Float = 0.08f): Modifier = this
+    .shadow(if (focused) 18.dp else 8.dp, shape, clip = false,
+        ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
+    .clip(shape)
+    .liquidRim(shape, focused, tint)
+
+/** Panel over a playing video (channel list, groups): rounded dark glass with a little space to the edge. */
+fun Modifier.overlayPanel(): Modifier {
+    val shape = RoundedCornerShape(26.dp)
+    return this.padding(8.dp)
+        .background(Color(0xFF0E1216).copy(alpha = 0.50f), shape)
+        .liquidGlass(shape, tint = 0.06f)
 }
 
 /**
@@ -370,4 +411,4 @@ fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false): Modifier {
 /** Poster/card focus: fine frame in the muted accent colour (the card also lifts and casts a shadow). */
 fun Modifier.neonFrame(focused: Boolean): Modifier =
     if (!focused) this
-    else this.border(2.dp, Az.AccentSoft.copy(alpha = 0.7f), androidx.compose.ui.graphics.RectangleShape)
+    else this.border(2.dp, Az.AccentSoft.copy(alpha = 0.7f), Az.cardShape)

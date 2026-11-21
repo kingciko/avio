@@ -636,7 +636,7 @@ private fun FocusTile(width: Dp, onClick: () -> Unit, content: @Composable (Bool
 @Composable
 private fun PosterTile(title: String, caption: String?, posterUrl: String?, progress: Float?, onClick: () -> Unit) {
     FocusTile(112.dp, onClick) { focused ->
-        val shape = androidx.compose.ui.graphics.RectangleShape
+        val shape = Az.cardShape
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .neonGlow(shape, focused)
@@ -745,7 +745,7 @@ private fun NewRow(title: String, items: List<VodItem>?, onOpen: (VodItem) -> Un
 @Composable
 private fun MoreTile(onClick: () -> Unit) {
     FocusTile(112.dp, onClick) { focused ->
-        val shape = androidx.compose.ui.graphics.RectangleShape
+        val shape = Az.cardShape
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .then(
@@ -787,7 +787,7 @@ private fun formatClock(ms: Long): String {
 @Composable
 private fun SportsMoreTile(onClick: () -> Unit) {
     FocusTile(112.dp, onClick) { focused ->
-        val shape = androidx.compose.ui.graphics.RectangleShape
+        val shape = Az.cardShape
         Box(
             Modifier.fillMaxWidth().height(138.dp)
                 .then(if (focused) Modifier.clip(shape).background(Color.White) else Modifier.glass(shape, strong = true)),

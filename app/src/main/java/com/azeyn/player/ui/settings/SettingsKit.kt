@@ -50,6 +50,22 @@ import com.azeyn.player.ui.tr
  * instead of long rows of buttons.
  */
 
+/**
+ * Sub-pages of the settings: a choice with many options opens as its own page
+ * in the content area instead of a pop-up. Back returns to the row that opened it.
+ */
+internal class SettingsNav {
+    class Page(val title: String, val origin: String?, val content: @Composable () -> Unit)
+    val stack = androidx.compose.runtime.mutableStateListOf<Page>()
+    /** Title of the row to focus again after going back (rows are composed anew). */
+    var restore by mutableStateOf<String?>(null)
+    fun push(title: String, origin: String?, content: @Composable () -> Unit) { stack.add(Page(title, origin, content)) }
+    fun pop() { stack.removeLastOrNull()?.let { restore = it.origin } }
+    fun clear() { stack.clear() }
+}
+
+internal val LocalSettingsNav = androidx.compose.runtime.staticCompositionLocalOf<SettingsNav?> { null }
+
 /** Places [cards] in as many columns as fit (each at least [minWidth] wide). */
 @Composable
 internal fun SettingsGrid(minWidth: Dp = 340.dp, cards: List<@Composable () -> Unit>) {
@@ -120,7 +136,43 @@ internal fun SettingField(
 internal fun ActionField(title: String, value: String = "", onClick: () -> Unit) =
     SettingField(title, value, arrow = "›", onClick = onClick)
 
-/** Pop-up list; the chosen entry is marked and gets the focus. */
+/** One option on a settings sub-page: check mark when chosen. */
+@Composable
+private fun OptionRow(text: String, hint: String?, chosen: Boolean, modifier: Modifier, leading: (@Composable () -> Unit)?, onClick: () -> Unit) {
+    FocusRow(onClick = onClick, selected = chosen, modifier = modifier.heightIn(min = 48.dp)) {
+        if (leading != null) { leading(); Spacer(Modifier.width(10.dp)) }
+        Column(Modifier.weight(1f)) {
+            Text(text, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            hint?.let { Text(tr(it), color = Az.Muted, fontSize = 12.sp, maxLines = 2) }
+        }
+        Text(if (chosen) "✓" else "", color = Az.Cyan, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** List of options as a settings sub-page; focus starts on the chosen one. */
+@Composable
+internal fun <T> OptionsPage(
+    options: List<T>,
+    selected: (T) -> Boolean,
+    label: (T) -> String,
+    description: String?,
+    hint: (T) -> String?,
+    leading: (@Composable (T) -> Unit)?,
+    onPick: (T) -> Unit
+) {
+    val first = remember { FocusRequester() }
+    val start = options.indexOfFirst(selected).coerceAtLeast(0)
+    LaunchedEffect(Unit) { focusSoon(first) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        description?.let { Text(tr(it), color = Az.Muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp)) }
+        options.forEachIndexed { i, option ->
+            val lead: (@Composable () -> Unit)? = if (leading != null) ({ leading(option) }) else null
+            OptionRow(label(option), hint(option), selected(option), if (i == start) Modifier.focusRequester(first) else Modifier, lead) { onPick(option) }
+        }
+    }
+}
+
+/** Pop-up list; the chosen entry is marked and gets the focus. Inside the settings: a sub-page instead. */
 @Composable
 internal fun <T> ChoiceDialog(
     title: String,
@@ -134,6 +186,16 @@ internal fun <T> ChoiceDialog(
     onDismiss: () -> Unit,
     onPick: (T) -> Unit
 ) {
+    val nav = LocalSettingsNav.current
+    if (nav != null) {
+        LaunchedEffect(Unit) {
+            nav.push(title, null) {
+                OptionsPage(options, selected, label, description, hint, leading) { o -> onPick(o); if (!multi) nav.pop() }
+            }
+            onDismiss()
+        }
+        return
+    }
     val first = remember { FocusRequester() }
     val start = options.indexOfFirst(selected).coerceAtLeast(0)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (start - 2).coerceAtLeast(0))
@@ -188,6 +250,29 @@ internal fun <T> SelectSetting(
 ) {
     var open by remember { mutableStateOf(false) }
     val shown: (@Composable () -> Unit)? = if (leading != null) ({ leading(selected) }) else null
+    val nav = LocalSettingsNav.current
+    if (nav != null) {
+        val origin = remember { FocusRequester() }
+        // Coming back from this row's page: the focus returns here.
+        LaunchedEffect(nav.restore) {
+            if (nav.restore == title && nav.stack.isEmpty()) { nav.restore = null; focusSoon(origin) }
+        }
+        // Up to three choices: OK switches to the next one. More: own page, which stays open after choosing.
+        val small = options.size <= 3
+        SettingField(title, label(selected), modifier = Modifier.focusRequester(origin), leading = shown, arrow = if (small) "" else "›") {
+            val action = {
+                if (small) {
+                    val i = options.indexOf(selected)
+                    onSelect(options[(i + 1) % options.size])
+                } else nav.push(title, title) {
+                    var current by remember { mutableStateOf(selected) }
+                    OptionsPage(options, { it == current }, label, description, hint, leading) { current = it; onSelect(it) }
+                }
+            }
+            if (guard != null) guard { action() } else action()
+        }
+        return
+    }
     SettingField(title, label(selected), leading = shown) {
         if (guard != null) guard { open = true } else open = true
     }
