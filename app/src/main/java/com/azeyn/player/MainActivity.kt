@@ -407,8 +407,12 @@ private fun AzeynApp() {
                         .background(com.azeyn.player.ui.Az.Rail)
                         .onFocusChanged { railFocused = it.hasFocus }
                 ) {
+                // Scrollable: on short (landscape phone) screens all entries stay reachable.
+                BoxWithConstraints(Modifier.fillMaxHeight()) {
+                val railHeight = maxHeight
                 Column(
-                    Modifier.fillMaxHeight()
+                    Modifier.verticalScroll(rememberScrollState())
+                        .heightIn(min = railHeight)
                         .padding(horizontal = 10.dp, vertical = 18.dp)
                         // Nothing lies left of the menu: keep focus here instead of losing it off-screen.
                         .onPreviewKeyEvent { event ->
@@ -420,17 +424,21 @@ private fun AzeynApp() {
                                     contentEntry.focus?.let { it(); true } ?: false
                                 else -> false
                             }
-                        }
+                        },
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
                 ) {
                     // Top: AVIO; the sections sit in the middle; profile and Settings at the bottom.
                     Brand(compact = !railOpen)
-                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.height(12.dp))
+                    Column {
                     sections.forEach {
                         NavItem(navIcon(it), it, selected == it && !showAdd, railOpen,
                             if (selected == it) Modifier.focusRequester(navFocus) else Modifier
                         ) { selected = it; showAdd = false; statusMessage = null }
                     }
-                    Spacer(Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Column {
                     com.azeyn.player.ui.ProfileButton(expanded = railOpen) { showProfiles = true }
                     Spacer(Modifier.height(4.dp))
                     NavItem(com.azeyn.player.ui.AzIcons.Settings, "Settings", (selected == "Einstellungen" || selected == "Playlists") && !showAdd, railOpen,
@@ -438,6 +446,8 @@ private fun AzeynApp() {
                     ) {
                         selected = "Einstellungen"; showAdd = false; statusMessage = null
                     }
+                    }
+                }
                 }
                 }
             }
