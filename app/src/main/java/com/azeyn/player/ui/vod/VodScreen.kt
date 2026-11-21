@@ -1,5 +1,6 @@
 package com.azeyn.player.ui.vod
 
+import com.azeyn.player.ui.flyIn3d
 import com.azeyn.player.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -312,6 +313,7 @@ fun VodScreen(
                     itemsIndexed(gridItems, key = { _, it -> it.key }) { index, item ->
                         Box(
                             (if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier)
+                                .flyIn3d(index)
                                 .onFocusChanged { if (it.hasFocus) focusedIndex = index }
                         ) {
                             PosterCard(item.name, item.posterUrl, item.rating?.let { "★ $it" }) { state.returnFocus = true; state.detail = item }

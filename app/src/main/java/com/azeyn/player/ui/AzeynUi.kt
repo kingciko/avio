@@ -412,3 +412,32 @@ fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false): Modifier {
 fun Modifier.neonFrame(focused: Boolean): Modifier =
     if (!focused) this
     else this.border(2.dp, Az.AccentSoft.copy(alpha = 0.7f), Az.cardShape)
+
+/**
+ * Posters fly in in 3D the first time they appear: turned away, smaller and
+ * a little lower, they swing into place one after another ([order] staggers
+ * them). Each poster only does this once (also when scrolled out and back).
+ */
+fun Modifier.flyIn3d(order: Int): Modifier = androidx.compose.ui.composed {
+    var done by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val progress = remember { androidx.compose.animation.core.Animatable(if (done) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!done) {
+            kotlinx.coroutines.delay((order % 10) * 45L)
+            progress.animateTo(1f, androidx.compose.animation.core.tween(560, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            done = true
+        }
+    }
+    this.graphicsLayer {
+        val rest = 1f - progress.value
+        cameraDistance = 14f * density
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+        rotationY = 70f * rest
+        rotationX = -14f * rest
+        translationX = 90.dp.toPx() * rest
+        translationY = 36.dp.toPx() * rest
+        scaleX = 1f - 0.25f * rest
+        scaleY = 1f - 0.25f * rest
+        alpha = progress.value
+    }
+}

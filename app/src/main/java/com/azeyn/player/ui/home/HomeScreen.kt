@@ -1,5 +1,7 @@
 package com.azeyn.player.ui.home
 
+import com.azeyn.player.ui.flyIn3d
+import androidx.compose.foundation.lazy.itemsIndexed
 import com.azeyn.player.ui.tr
 import com.azeyn.player.data.displayLogo
 import androidx.compose.animation.Crossfade
@@ -615,7 +617,7 @@ private fun SectionHeader(title: String, count: Int? = null) {
 @Composable
 private fun Shelf(entries: List<ShelfEntry>, tile: @Composable (ShelfEntry) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(entries, key = { it.url }) { tile(it) }
+        itemsIndexed(entries, key = { _, it -> it.url }) { index, entry -> Box(Modifier.flyIn3d(index)) { tile(entry) } }
     }
 }
 
@@ -734,8 +736,8 @@ private fun NewRow(title: String, items: List<VodItem>?, onOpen: (VodItem) -> Un
         return
     }
     LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(items.take(ROW_MAX), key = { it.key }) { item ->
-            PosterTile(item.name, item.rating?.takeIf { it.isNotBlank() && it != "0" }?.let { "★ $it" }, item.posterUrl, null) { onOpen(item) }
+        itemsIndexed(items.take(ROW_MAX), key = { _, it -> it.key }) { index, item ->
+            Box(Modifier.flyIn3d(index)) { PosterTile(item.name, item.rating?.takeIf { it.isNotBlank() && it != "0" }?.let { "★ $it" }, item.posterUrl, null) { onOpen(item) } }
         }
         if (items.size > ROW_MAX) item(key = "more") { MoreTile(onShowAll) }
     }
