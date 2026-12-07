@@ -326,13 +326,13 @@ fun VodScreen(
 @Composable
 fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val scale by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.08f else 1f, label = "poster")
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.06f else 1f, label = "poster")
+    val shape = RoundedCornerShape(com.azeyn.player.ui.AzRadii.poster)
     Column(
         Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            // Neon glow in the accent colour behind every poster.
-            .neonGlow(androidx.compose.ui.graphics.RectangleShape, focused)
-            .clip(androidx.compose.ui.graphics.RectangleShape)
+            .neonGlow(shape, focused)
+            .clip(shape)
             .background(if (focused) Az.Elevated else Az.Surface)
             .neonFrame(focused)
             .onFocusChanged { focused = it.isFocused }
@@ -342,16 +342,16 @@ fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () ->
             NetImage(posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             badge?.let {
                 Text(
-                    it, color = Az.Cyan, fontSize = 11.sp,
+                    it, color = Az.Accent, fontSize = 11.sp,
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
-                        .background(Color.Black.copy(alpha = 0.6f), androidx.compose.ui.graphics.RectangleShape)
+                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(com.azeyn.player.ui.AzRadii.xs))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
         }
         Text(
             // Always two lines, so every tile in a row has the same height.
-            title, color = Color.White, fontSize = 12.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            title, color = Az.Text, fontSize = 12.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
             lineHeight = 15.sp, modifier = Modifier.padding(8.dp)
         )
     }
@@ -548,7 +548,7 @@ private fun SeriesDetail(
                         }
                     }) {
                         Text("${episode.number}", color = Az.Cyan, modifier = Modifier.width(36.dp))
-                        Text(episode.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        Text(episode.title, color = Az.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f))
                         Text("▶", color = Az.Muted)
                     }
@@ -584,7 +584,7 @@ private fun DetailFrame(
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 ActionButton("←  Zurück", onClick = onBack)
                 Spacer(Modifier.height(12.dp))
-                Text(item.name, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text(item.name, color = Az.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 val chips = listOfNotNull(meta?.year, meta?.duration, meta?.genre, (meta?.rating ?: item.rating)?.let { "★ $it" })
                 if (chips.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
@@ -592,7 +592,7 @@ private fun DetailFrame(
                 }
                 meta?.plot?.let {
                     Spacer(Modifier.height(12.dp))
-                    Text(it, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 21.sp)
+                    Text(it, color = Az.Text.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 21.sp)
                 }
                 meta?.director?.let {
                     Spacer(Modifier.height(8.dp))
@@ -610,12 +610,12 @@ private fun DetailFrame(
 private fun ActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Text(tr(label),
-        color = Color.White,
+        color = Az.Text,
         fontWeight = FontWeight.SemiBold,
         modifier = modifier
             .then(
                 if (focused) Modifier.neonFocus(true)
-                else Modifier.clip(RoundedCornerShape(3.dp)).background(if (primary) Az.Violet else Az.Elevated)
+                else Modifier.clip(RoundedCornerShape(com.azeyn.player.ui.AzRadii.xs)).background(if (primary) Az.Violet else Az.Elevated)
             )
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)

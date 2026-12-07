@@ -84,17 +84,17 @@ fun TvTextField(
             autoCorrectEnabled = false
         ),
         keyboardActions = KeyboardActions(onNext = { finish() }, onDone = { finish() }),
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(AzRadii.sm),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Color.White,
-            unfocusedTextColor = Color.White,
-            focusedBorderColor = Color.White,
-            unfocusedBorderColor = Color.White.copy(alpha = 0.28f),
-            focusedLabelColor = Color.White,
-            unfocusedLabelColor = Color.White.copy(alpha = 0.7f),
-            focusedContainerColor = Color.White.copy(alpha = 0.16f),
-            unfocusedContainerColor = Color.White.copy(alpha = 0.05f),
-            cursorColor = Az.Cyan
+            focusedTextColor = Az.Text,
+            unfocusedTextColor = Az.Text,
+            focusedBorderColor = Az.Accent,
+            unfocusedBorderColor = Az.Secondary,
+            focusedLabelColor = Az.Accent,
+            unfocusedLabelColor = Az.Muted,
+            focusedContainerColor = Az.Surface,
+            unfocusedContainerColor = Az.Surface,
+            cursorColor = Az.Accent
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -117,14 +117,14 @@ fun TvTextField(
     )
 }
 
-/** Pill button for forms: blue when chosen, white while focused, glass otherwise. */
+/** Pill button for forms: accent when chosen, focus ring while focused. */
 @Composable
 fun TvPill(label: String, selected: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(AzRadii.chip)
     Text(
         tr(label),
-        color = Color.White,
+        color = Az.Text,
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -132,13 +132,13 @@ fun TvPill(label: String, selected: Boolean = false, modifier: Modifier = Modifi
             .then(
                 when {
                     focused -> Modifier.neonFocus(true)
-                    selected -> Modifier.clip(shape).background(Az.AccentSoft.copy(alpha = 0.16f))
-                    else -> Modifier.glass(shape)
+                    selected -> Modifier.clip(shape).background(Az.SelectedFill)
+                    else -> Modifier.clip(shape).background(Az.Secondary)
                 }
             )
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 3.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
     )
 }
 

@@ -2,33 +2,29 @@ package com.azeyn.player.ui.live
 
 import com.azeyn.player.ui.tr
 import com.azeyn.player.data.displayLogo
-import androidx.compose.foundation.layout.Arrangement
-import com.azeyn.player.ui.neonGlow
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.offset
-import com.azeyn.player.ui.neonFocus
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,13 +32,12 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -53,23 +48,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.ui.PlayerView
+import com.azeyn.player.data.FavoriteItem
+import com.azeyn.player.data.FavoritesRepository
 import com.azeyn.player.data.LiveCatalog
 import com.azeyn.player.data.LiveChannel
 import com.azeyn.player.data.LiveGroup
-import com.azeyn.player.data.EpgProgram
 import com.azeyn.player.data.NowNext
 import com.azeyn.player.data.PlaylistConfig
 import com.azeyn.player.data.PlaylistRepository
 import com.azeyn.player.ui.Az
+import com.azeyn.player.ui.AzCategoryItem
+import com.azeyn.player.ui.AzChannelRow
+import com.azeyn.player.ui.AzPrimaryButton
+import com.azeyn.player.ui.AzRadii
+import com.azeyn.player.ui.AzSecondaryButton
+import com.azeyn.player.ui.AzSpace
 import com.azeyn.player.ui.FocusRow
-import com.azeyn.player.ui.glass
+import com.azeyn.player.ui.LocalContentEntry
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.SectionSearchField
-import com.azeyn.player.ui.searchKey
 import com.azeyn.player.ui.focusItem
+import com.azeyn.player.ui.searchKey
 import com.azeyn.player.ui.stopAtBottom
-import com.azeyn.player.ui.LocalContentEntry
-import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
@@ -98,14 +100,13 @@ class LiveTvState {
     /** Stream address in use (the HLS variant after a .ts read error). */
     private var playingUrl: String? = null
 
-    /** Starts [channel] in the preview window. */
+    /** Starts [channel] in the preview window. Explicit action only — never on mere focus. */
     fun play(context: android.content.Context, playlistId: String, channel: LiveChannel) {
         val p = player ?: com.azeyn.player.playback.PlayerFactory.create(context, live = true).also { created ->
             created.addListener(object : androidx.media3.common.Player.Listener {
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     com.azeyn.player.data.AppLog.e("LivePreview", "${error.errorCodeName} · ${previewChannel?.name}", error)
                     if (com.azeyn.player.playback.PlayerFactory.recoverFromAudioError(context, created, error)) return
-                    // .ts not readable: try the HLS variant of the same channel once.
                     val alt = playingUrl?.let { com.azeyn.player.playback.PlayerFactory.alternativeLiveUrl(it) }
                     if (error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED && alt != null) {
                         com.azeyn.player.data.AppLog.i("LivePreview", "Versuche HLS statt TS · ${previewChannel?.name}")
@@ -126,6 +127,13 @@ class LiveTvState {
         runCatching { com.azeyn.player.data.RecentChannels.add(context.applicationContext, playlistId, channel) }
     }
 
+    fun stopPreview() {
+        player?.playWhenReady = false
+        player?.stop()
+        previewChannel = null
+        playingUrl = null
+    }
+
     /** Stops the channel when Live TV is left. */
     fun release() {
         player?.release()
@@ -135,10 +143,8 @@ class LiveTvState {
 }
 
 /**
- * Live TV browser: groups on the left, a search field and the channel list on
- * the right. Moving onto a group shows its channels; right from a group jumps
- * to the first channel; left from a channel returns to the selected group.
- * Typing in the search field searches all channels of the playlist.
+ * Live TV: three columns — categories | channel list | preview + info.
+ * Focusing a channel never starts the preview; only explicit play does.
  */
 @Composable
 fun LiveTvScreen(
@@ -161,19 +167,23 @@ fun LiveTvScreen(
     if (source == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (playlistsLoaded) Text(tr("Füge zuerst in den Einstellungen eine Playlist hinzu."), color = Az.Muted)
-            else CircularProgressIndicator(color = Az.Cyan)
+            else CircularProgressIndicator(color = Az.Accent)
         }
         return
     }
 
     val catalog = remember(source.id) { com.azeyn.player.data.Catalogs.live(context, source) }
-    // Groups of every playlist, loaded together so switching between them is instant.
     var groupsByPlaylist by remember { mutableStateOf<Map<String, List<LiveGroup>>>(emptyMap()) }
     val groups = groupsByPlaylist[source.id] ?: emptyList()
     var channels by remember(source.id) { mutableStateOf<List<LiveChannel>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val favoritesRepo = remember(context) { FavoritesRepository(context.applicationContext) }
+    var favoriteKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(Unit) {
+        favoriteKeys = runCatching { favoritesRepo.all().map { it.key }.toSet() }.getOrDefault(emptySet())
+    }
 
     LaunchedEffect(playlists) {
         loading = true
@@ -204,7 +214,7 @@ fun LiveTvScreen(
     if (loading) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator(color = Az.Cyan)
+                CircularProgressIndicator(color = Az.Accent)
                 Text(tr("Sender werden geladen …"), color = Az.Muted)
             }
         }
@@ -219,8 +229,6 @@ fun LiveTvScreen(
     val firstChannelFocus = remember { FocusRequester() }
     val channelListState = rememberLazyListState()
     val groupListState = rememberLazyListState()
-    // Rows of the group column: with several playlists each one gets a header
-    // that folds its groups in and out.
     val multi = playlists.size > 1
     val entries = remember(groupsByPlaylist, multi, state.expanded.toList()) {
         playlists.flatMap { p ->
@@ -240,19 +248,16 @@ fun LiveTvScreen(
         scope.launch { groupListState.focusItem(target, selectedGroupFocus) }
     }
 
-    // From the side menu, focus enters at the remembered group (first time: "Alle Sender").
     val entry = LocalContentEntry.current
     DisposableEffect(entry, entries) {
         entry.focus = { focusSelectedGroup() }
         onDispose { entry.focus = null }
     }
-    val previewFocus = remember { FocusRequester() }
     LaunchedEffect(channels) {
         if (state.returnFocus && channels.isNotEmpty()) {
             state.returnFocus = false
-            // Back from full screen: focus the channel that is playing.
             val playing = channels.indexOfFirst { it.key == state.previewChannel?.key }
-            if (playing >= 0) channelListState.focusItem(playing, previewFocus) else focusSelectedGroup()
+            if (playing >= 0) channelListState.focusItem(playing, firstChannelFocus) else focusSelectedGroup()
         }
     }
 
@@ -272,28 +277,65 @@ fun LiveTvScreen(
         }
     }
 
-    Row(Modifier.fillMaxSize()) {
+    fun playLive(index: Int) {
+        val channel = channels.getOrNull(index) ?: return
+        com.azeyn.player.data.PinPrompt.ask(
+            com.azeyn.player.data.ParentalControl.channelReason(source.id, channel.groupId)
+        ) {
+            runCatching { com.azeyn.player.data.RecentChannels.add(context.applicationContext, source.id, channel) }
+            openFull(channels, index)
+        }
+    }
+
+    fun toggleFavorite(channel: LiveChannel) {
+        val key = FavoritesRepository.key(source.id, channel.key)
+        val item = FavoriteItem(key, source.id, channel.name, "Live TV", channel.streamUrl)
+        val on = key !in favoriteKeys
+        scope.launch {
+            runCatching { favoritesRepo.setFavorite(item, on) }.onSuccess {
+                favoriteKeys = if (on) favoriteKeys + key else favoriteKeys - key
+            }
+        }
+    }
+
+    val infoChannel = state.focusedChannel ?: state.previewChannel ?: channels.firstOrNull()
+    val nowNext by produceState<NowNext?>(null, infoChannel?.key, catalog) {
+        value = null
+        val ch = infoChannel ?: return@produceState
+        kotlinx.coroutines.delay(200)
+        value = if (catalog.hasEpg) catalog.nowNext(ch) else null
+    }
+
+    Row(Modifier.fillMaxSize().padding(horizontal = AzSpace.md, vertical = AzSpace.sm)) {
+        // Column 1: categories
         LazyColumn(
             state = groupListState,
             modifier = Modifier
-                // Right from any group always lands on the first channel.
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
                         focusFirstChannel(); true
                     } else false
                 }
                 .stopAtBottom()
-                .width(220.dp).fillMaxHeight().padding(top = 12.dp, bottom = 12.dp, end = 8.dp).padding(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .width(220.dp)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(AzRadii.card))
+                .background(Az.Surface)
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
+            item {
+                Text(tr("Kategorien"), color = Az.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+            }
             itemsIndexed(entries) { _, row ->
                 if (row.header) {
                     val open = row.playlist.id in state.expanded
                     FocusRow(onClick = {
                         if (open) state.expanded.remove(row.playlist.id) else state.expanded.add(row.playlist.id)
                     }) {
-                        Text(if (open) "▾" else "▸", color = Az.Cyan, modifier = Modifier.width(18.dp))
-                        Text(row.playlist.name.uppercase(), color = Az.Cyan, fontSize = 12.sp, letterSpacing = 1.sp,
+                        Text(if (open) "▾" else "▸", color = Az.Accent, modifier = Modifier.width(18.dp))
+                        Text(row.playlist.name.uppercase(), color = Az.Accent, fontSize = 12.sp, letterSpacing = 1.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     return@itemsIndexed
@@ -301,357 +343,174 @@ fun LiveTvScreen(
                 val group = row.group
                 val id = group?.id
                 val isSelected = row.playlist.id == source.id && id == state.groupId && !searching
-                FocusRow(
-                    onClick = { state.playlistId = row.playlist.id; state.groupId = id; state.query = "" },
+                AzCategoryItem(
+                    label = group?.name ?: tr("Alle Sender"),
+                    selected = isSelected,
                     modifier = (if (isSelected) Modifier.focusRequester(selectedGroupFocus) else Modifier)
                         .padding(start = if (multi) 10.dp else 0.dp),
-                    selected = isSelected,
-                    onFocused = { if (!searching) { state.playlistId = row.playlist.id; state.groupId = id } }
-                ) {
-                    Text(
-                        group?.name ?: tr("Alle Sender"),
-                        color = if (isSelected) Az.Cyan else Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                    onFocused = { if (!searching) { state.playlistId = row.playlist.id; state.groupId = id } },
+                    onClick = { state.playlistId = row.playlist.id; state.groupId = id; state.query = "" }
+                )
+            }
+        }
+
+        Spacer(Modifier.width(AzSpace.sm))
+
+        // Column 2: channel list
+        var channelsFocused by remember { mutableStateOf(false) }
+        androidx.activity.compose.BackHandler(enabled = channelsFocused) { focusSelectedGroup() }
+        Column(
+            Modifier
+                .weight(1.15f)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(AzRadii.card))
+                .background(Az.Surface)
+                .padding(12.dp)
+                .onFocusChanged { channelsFocused = it.hasFocus }
+        ) {
+            SectionSearchField(query = state.query, onQueryChange = { state.query = it }, placeholder = tr("Sender suchen"))
+            Spacer(Modifier.height(10.dp))
+            Text(tr("Sender"), color = Az.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            LazyColumn(
+                state = channelListState,
+                modifier = Modifier.fillMaxSize().stopAtBottom(),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (channels.isEmpty()) {
+                    item {
+                        Text(
+                            if (searching) tr("Keine Sender gefunden.") else tr("Keine Sender in dieser Gruppe."),
+                            color = Az.Muted, modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                }
+                itemsIndexed(channels, key = { _, c -> c.key }) { index, channel ->
+                    val favKey = FavoritesRepository.key(source.id, channel.key)
+                    val selected = channel.key == state.focusedChannel?.key || channel.key == state.previewChannel?.key
+                    ChannelListRow(
+                        channel = channel,
+                        catalog = catalog,
+                        favorite = favKey in favoriteKeys,
+                        selected = selected,
+                        modifier = if (index == 0) Modifier.focusRequester(firstChannelFocus) else Modifier,
+                        onLeft = { if (!searching) focusSelectedGroup() },
+                        onFocused = { state.focusedChannel = channel },
+                        onClick = { playLive(index) },
+                        onFavorite = { toggleFavorite(channel) }
                     )
                 }
             }
         }
-        // Back from the guide (or search) steps to the groups; from there the menu takes over.
-        var channelsFocused by remember { mutableStateOf(false) }
-        androidx.activity.compose.BackHandler(enabled = channelsFocused) { focusSelectedGroup() }
 
-        fun playLive(index: Int) {
-            val channel = channels.getOrNull(index) ?: return
-            // Locked groups need the parental PIN first.
-            com.azeyn.player.data.PinPrompt.ask(
-                com.azeyn.player.data.ParentalControl.channelReason(source.id, channel.groupId)
+        Spacer(Modifier.width(AzSpace.sm))
+
+        // Column 3: preview + info (preview starts only via explicit button)
+        Column(
+            Modifier
+                .weight(0.95f)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(AzRadii.card))
+                .background(Az.Surface)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(tr("Vorschau"), color = Az.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(AzRadii.poster))
+                    .background(Az.Secondary),
+                contentAlignment = Alignment.Center
             ) {
-                state.previewChannel = channel
-                runCatching { com.azeyn.player.data.RecentChannels.add(context.applicationContext, source.id, channel) }
-                openFull(channels, index)
-            }
-        }
-
-        fun playCatchup(channel: LiveChannel, program: EpgProgram) {
-            // Catch-up plays like a recording (pause, seek) and is not kept in "Weiterschauen".
-            scope.launch {
-                val url = catalog.catchupUrl(channel, program) ?: return@launch
-                com.azeyn.player.data.AppLog.i("Catchup", "${channel.name} · ${program.title}")
-                com.azeyn.player.data.PinPrompt.ask(
-                    com.azeyn.player.data.ParentalControl.channelReason(source.id, channel.groupId)
-                ) {
-                    openFullscreen {
-                        com.azeyn.player.ui.player.VodPlayerScreen(
-                            queue = listOf(
-                                com.azeyn.player.ui.player.PlayerEntry(
-                                    title = program.title,
-                                    subtitle = channel.name + " · " + java.text.SimpleDateFormat("EE dd.MM. HH:mm", java.util.Locale.getDefault())
-                                        .format(java.util.Date(program.startMs)),
-                                    streamUrl = url,
-                                    favoriteKey = "catchup:" + channel.key,
-                                    meta = channel.name,
-                                    keepHistory = false
-                                )
-                            ),
-                            startIndex = 0,
-                            playlistId = source.id,
-                            onClose = { openFullscreen(null) }
-                        )
+                val preview = state.previewChannel
+                val player = state.player
+                if (preview != null && player != null) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            PlayerView(ctx).apply {
+                                useController = false
+                                this.player = player
+                            }
+                        },
+                        update = { it.player = player }
+                    )
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NetImage(infoChannel?.displayLogo, Modifier.size(64.dp))
+                        Text(tr("Vorschau startet nicht automatisch"), color = Az.Muted, fontSize = 12.sp)
                     }
                 }
             }
-        }
-
-        // What the remote is on: channel and (optionally) one programme, shown above the guide.
-        var focusedInfo by remember { mutableStateOf<Pair<LiveChannel, EpgProgram?>?>(null) }
-        val nowMs by produceState(System.currentTimeMillis()) {
-            while (true) { kotlinx.coroutines.delay(30_000); value = System.currentTimeMillis() }
-        }
-
-        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp, vertical = 8.dp)
-            .onFocusChanged { channelsFocused = it.hasFocus }) {
-            SectionSearchField(
-                query = state.query,
-                onQueryChange = { state.query = it },
-                placeholder = tr("Sender suchen")
-            )
-            Spacer(Modifier.height(6.dp))
-            GuideInfo(focusedInfo, nowMs)
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                // Timeline: from the last half hour, 3 hours wide (2 hours on small screens).
-                val stripWidth = maxWidth - GUIDE_CELL - 4.dp
-                val windowMinutes = if (stripWidth < 420.dp) 120 else 180
-                val windowStart = nowMs - nowMs % (30 * 60_000L)
-                val windowEnd = windowStart + windowMinutes * 60_000L
-                val dpPerMin = stripWidth.value / windowMinutes
-                Column(Modifier.fillMaxSize()) {
-                    TimeHeader(windowStart, windowMinutes, dpPerMin)
-                    Box(Modifier.fillMaxSize()) {
-                        LazyColumn(
-                            state = channelListState,
-                            modifier = Modifier.fillMaxSize().stopAtBottom(),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            if (channels.isEmpty()) {
-                                item {
-                                    Text(
-                                        if (searching) tr("Keine Sender gefunden.") else tr("Keine Sender in dieser Gruppe."),
-                                        color = Az.Muted, modifier = Modifier.padding(16.dp)
-                                    )
-                                }
-                            }
-                            itemsIndexed(channels, key = { _, c -> c.key }) { index, channel ->
-                                val isPlaying = channel.key == state.previewChannel?.key
-                                GuideRow(
-                                    channel = channel,
-                                    number = index + 1,
-                                    catalog = catalog,
-                                    playing = isPlaying,
-                                    windowStart = windowStart,
-                                    windowEnd = windowEnd,
-                                    nowMs = nowMs,
-                                    dpPerMin = dpPerMin,
-                                    cellModifier = (if (index == 0) Modifier.focusRequester(firstChannelFocus) else Modifier)
-                                        .then(if (isPlaying) Modifier.focusRequester(previewFocus) else Modifier),
-                                    onLeft = { if (!searching) focusSelectedGroup() },
-                                    onFocusChannel = { state.focusedChannel = channel; focusedInfo = channel to null },
-                                    onFocusProgram = { p -> focusedInfo = channel to p },
-                                    onPlay = { playLive(index) },
-                                    onProgram = { p ->
-                                        val now = System.currentTimeMillis()
-                                        when {
-                                            p.startMs <= now && now < p.endMs -> playLive(index)
-                                            p.startMs > now -> {
-                                                val set = com.azeyn.player.data.Reminders.toggle(
-                                                    com.azeyn.player.data.Reminder(source.id, channel.key, channel.name, p.title, p.startMs)
-                                                )
-                                                android.widget.Toast.makeText(
-                                                    context, if (set) "Erinnerung gesetzt: ${p.title}" else tr("Erinnerung entfernt"),
-                                                    android.widget.Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
-                                            channel.archiveDays > 0 -> playCatchup(channel, p)
-                                            else -> android.widget.Toast.makeText(
-                                                context, tr("Für diesen Sender gibt es keine Aufzeichnungen."), android.widget.Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                        // Accent line at the current time across all rows.
-                        val nowX = GUIDE_CELL + 4.dp + ((nowMs - windowStart) / 60_000f * dpPerMin).dp
-                        Box(Modifier.offset(x = nowX).width(2.dp).fillMaxHeight().background(Az.Cyan.copy(alpha = 0.8f)))
-                    }
+            Text(infoChannel?.name ?: tr("Kein Sender gewählt"), color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val now = nowNext?.now
+            if (now != null) {
+                Text(now.title, color = Az.Accent, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                now.description?.let { Text(it, color = Az.Muted, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis) }
+                nowNext?.next?.let { next ->
+                    Text(tr("Als Nächstes") + ": " + next.title, color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+            } else {
+                Text(tr("Keine Programminfo"), color = Az.Muted, fontSize = 13.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AzPrimaryButton("Abspielen", {
+                    val ch = infoChannel ?: return@AzPrimaryButton
+                    val index = channels.indexOfFirst { it.key == ch.key }.coerceAtLeast(0)
+                    playLive(index)
+                }, modifier = Modifier.weight(1f))
+                AzSecondaryButton(
+                    if (state.previewChannel?.key == infoChannel?.key) "Stop" else "Vorschau",
+                    {
+                        val ch = infoChannel ?: return@AzSecondaryButton
+                        if (state.previewChannel?.key == ch.key) state.stopPreview()
+                        else com.azeyn.player.data.PinPrompt.ask(
+                            com.azeyn.player.data.ParentalControl.channelReason(source.id, ch.groupId)
+                        ) { state.play(context, source.id, ch) }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
 }
 
-private val GUIDE_CELL = 190.dp
-private val GUIDE_ROW = 56.dp
-
-/** Above the guide: the programme (or channel) the remote is on, with what OK does. */
 @Composable
-private fun GuideInfo(info: Pair<LiveChannel, EpgProgram?>?, nowMs: Long) {
-    val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-    // Fixed height (so the guide does not jump), with room for two lines of description.
-    Column(Modifier.fillMaxWidth().height(88.dp).padding(horizontal = 4.dp, vertical = 2.dp)) {
-        val (channel, program) = info ?: return@Column
-        if (program == null) {
-            Text(channel.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                tr("OK: Live ansehen") + if (channel.archiveDays > 0) " · Catch-up ${channel.archiveDays} Tag(e)" else "",
-                color = Az.Muted, fontSize = 12.sp
-            )
-            return@Column
-        }
-        val hint = when {
-            program.startMs <= nowMs && nowMs < program.endMs -> "OK: Live ansehen"
-            program.startMs > nowMs -> "OK: Erinnerung an/aus"
-            channel.archiveDays > 0 -> "OK: Aufzeichnung ansehen"
-            else -> "Vorbei"
-        }
-        Text(program.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            channel.name + " · " + clock.format(java.util.Date(program.startMs)) + " – " + clock.format(java.util.Date(program.endMs)) + " · " + hint,
-            color = Az.Cyan, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
-        )
-        program.description?.let {
-            Text(it, color = Az.Muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp))
-        }
-    }
-}
-
-/** Time marks every half hour above the programme rows. */
-@Composable
-private fun TimeHeader(windowStart: Long, windowMinutes: Int, dpPerMin: Float) {
-    val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-    Box(Modifier.fillMaxWidth().height(22.dp)) {
-        for (m in 0 until windowMinutes step 30) {
-            Text(
-                clock.format(java.util.Date(windowStart + m * 60_000L)),
-                color = Az.Muted, fontSize = 12.sp,
-                modifier = Modifier.offset(x = GUIDE_CELL + 4.dp + (m * dpPerMin).dp)
-            )
-        }
-    }
-}
-
-/**
- * One channel of the guide: number, logo and name, then its programmes as
- * blocks on the timeline. OK on the channel plays it live; Left goes back to
- * the groups.
- */
-@Composable
-private fun GuideRow(
+private fun ChannelListRow(
     channel: LiveChannel,
-    number: Int,
     catalog: LiveCatalog,
-    playing: Boolean,
-    windowStart: Long,
-    windowEnd: Long,
-    nowMs: Long,
-    dpPerMin: Float,
-    cellModifier: Modifier,
+    favorite: Boolean,
+    selected: Boolean,
+    modifier: Modifier,
     onLeft: () -> Unit,
-    onFocusChannel: () -> Unit,
-    onFocusProgram: (EpgProgram) -> Unit,
-    onPlay: () -> Unit,
-    onProgram: (EpgProgram) -> Unit
+    onFocused: () -> Unit,
+    onClick: () -> Unit,
+    onFavorite: () -> Unit
 ) {
-    // Reloads when the extra guide (Germany/Turkey) has new data.
-    val info by produceState<NowNext?>(initialValue = null, channel.key, com.azeyn.player.data.ExtraEpg.version) {
-        // Fast scrolling passes rows by without loading anything.
-        kotlinx.coroutines.delay(250)
+    val info by produceState<NowNext?>(null, channel.key) {
+        kotlinx.coroutines.delay(220)
         value = if (catalog.hasEpg) catalog.nowNext(channel) else null
     }
-    // Past programmes (catch-up) only once the row is used.
-    var wantArchive by remember(channel.key) { mutableStateOf(false) }
-    val past by produceState<List<EpgProgram>>(initialValue = emptyList(), channel.key, wantArchive) {
-        if (wantArchive && channel.archiveDays > 0) value = catalog.archive(channel).filter { it.endMs > windowStart }
-    }
-    Row(Modifier.fillMaxWidth().height(GUIDE_ROW), verticalAlignment = Alignment.CenterVertically) {
-        var cellFocused by remember { mutableStateOf(false) }
-        Row(
-            cellModifier.width(GUIDE_CELL).fillMaxHeight()
-                .neonFocus(cellFocused, playing)
-                .onFocusChanged {
-                    cellFocused = it.isFocused
-                    if (it.isFocused) { onFocusChannel(); wantArchive = true }
-                }
-                .onPreviewKeyEvent { e ->
-                    if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft) { onLeft(); true } else false
-                }
-                .clickable(onClick = onPlay)
-                .padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("$number", color = Az.Muted, fontSize = 12.sp, modifier = Modifier.width(28.dp))
-            NetImage(channel.displayLogo, Modifier.size(34.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(channel.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp, modifier = Modifier.weight(1f))
-        }
-        Box(Modifier.weight(1f).fillMaxHeight().padding(start = 4.dp)) {
-            val programs = (past + listOfNotNull(info?.now, info?.next) + (info?.later ?: emptyList()))
-                .filter { it.endMs > windowStart && it.startMs < windowEnd }
-                .distinctBy { it.startMs }
-                .sortedBy { it.startMs }
-            if (programs.isEmpty()) {
-                Box(
-                    Modifier.fillMaxSize().background(Az.Elevated.copy(alpha = 0.45f), androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
-                        .padding(horizontal = 10.dp),
-                    contentAlignment = Alignment.CenterStart
-                ) { Text(tr("Keine Infos"), color = Az.Muted, fontSize = 12.sp) }
-            }
-            programs.forEach { p ->
-                val start = maxOf(p.startMs, windowStart)
-                val end = minOf(p.endMs, windowEnd)
-                val x = ((start - windowStart) / 60_000f * dpPerMin).dp
-                val w = (((end - start) / 60_000f * dpPerMin) - 3f).coerceAtLeast(6f).dp
-                ProgramBlock(
-                    program = p,
-                    nowMs = nowMs,
-                    reminded = com.azeyn.player.data.Reminders.items.any {
-                        it.playlistId == catalog.playlist.id && it.channelKey == channel.key && it.startMs == p.startMs
-                    },
-                    modifier = Modifier.offset(x = x).width(w).fillMaxHeight(),
-                    onFocus = { onFocusProgram(p); wantArchive = true },
-                    onClick = { onProgram(p) }
-                )
-            }
-        }
-    }
-}
-
-/** A programme on the timeline: running ones tinted with the accent, past ones dimmed. */
-@Composable
-private fun ProgramBlock(program: EpgProgram, nowMs: Long, reminded: Boolean, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val running = program.startMs <= nowMs && nowMs < program.endMs
-    val past = program.endMs <= nowMs
-    val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-    Box(
-        modifier
-            .then(
-                if (focused) Modifier.neonFocus(true)
-                else Modifier.background(
-                    when {
-                        running -> Az.AccentSoft.copy(alpha = 0.16f)
-                        past -> Color.White.copy(alpha = 0.04f)
-                        else -> Az.Elevated.copy(alpha = 0.7f)
-                    },
-                    androidx.compose.foundation.shape.RoundedCornerShape(3.dp)
-                )
-            )
-            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocus() }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Column {
-            Text(
-                (if (reminded) "🔔 " else "") + program.title,
-                color = if (past) Color.White.copy(alpha = 0.55f) else Color.White,
-                fontSize = 13.sp, fontWeight = if (running) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
-            Text(clock.format(java.util.Date(program.startMs)), color = Az.Muted, fontSize = 11.sp, maxLines = 1)
-        }
-    }
-}
-
-/** "On now" title with a thin progress bar for one channel row. */
-@Composable
-private fun NowLine(catalog: LiveCatalog, channel: LiveChannel) {
-    val info by produceState<NowNext?>(initialValue = null, channel.key) {
-        // Fast scrolling passes rows by without loading anything.
-        kotlinx.coroutines.delay(300)
-        value = catalog.nowNext(channel)
-    }
     val now = info?.now
-    if (now == null) {
-        Text(tr("Keine Programminfo"), color = Az.Muted, fontSize = 12.sp, maxLines = 1)
-        return
+    val progress = now?.let {
+        val total = (it.endMs - it.startMs).coerceAtLeast(1L)
+        ((System.currentTimeMillis() - it.startMs).toFloat() / total).coerceIn(0f, 1f)
     }
-    val total = (now.endMs - now.startMs).coerceAtLeast(1L)
-    val fraction = ((System.currentTimeMillis() - now.startMs).toFloat() / total.toFloat()).coerceIn(0f, 1f)
-    Text(now.title, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    info?.next?.let { next ->
-        Text(
-            java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(next.startMs)) + "  " + next.title,
-            color = Az.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
-        )
-    }
-    Spacer(Modifier.height(4.dp))
-    LinearProgressIndicator(
-        progress = { fraction },
-        modifier = Modifier.fillMaxWidth().height(3.dp),
-        color = Az.Cyan,
-        trackColor = Az.Elevated
+    AzChannelRow(
+        name = channel.name,
+        logoUrl = channel.displayLogo,
+        nowTitle = now?.title,
+        progress = progress,
+        favorite = favorite,
+        selected = selected,
+        onClick = onClick,
+        onFavorite = onFavorite,
+        onFocused = onFocused,
+        modifier = modifier.onPreviewKeyEvent { e ->
+            if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft) { onLeft(); true } else false
+        }
     )
 }

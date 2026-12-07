@@ -3,7 +3,6 @@ package com.azeyn.player.ui
 import com.azeyn.player.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -25,7 +24,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.LaunchedEffect
@@ -41,36 +39,44 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.azeyn.player.data.AccentSetting
+import com.azeyn.player.data.ThemeSetting
 
 /**
- * AVIO colours: deep navy surfaces with calm blues.
- * [Cyan] is the soft, washed-out blue used for highlights and progress;
- * [Violet] is the stronger blue used for focus and primary buttons.
- * (Names kept from the first palette so existing screens pick up the change.)
+ * IPTV PLAYER colour tokens. Light/Dark and accent react to [ThemeSetting]
+ * and [AccentSetting] so every screen updates when the user changes them.
  */
 object Az {
-    /** Black page, anthracite menu, dark grey Material surfaces. */
-    val Bg = Color(0xFF000000)
-    val Surface = Color(0xFF16171A)
-    val Elevated = Color(0xFF24262B)
-    val SurfaceSolid = Color(0xFF16171A)
-    val ElevatedSolid = Color(0xFF24262B)
-    val Rail = Color(0xFF141518)
-    /** The accent colour washed out towards grey: for focus and selection, never bright. */
-    val AccentSoft: Color get() = androidx.compose.ui.graphics.lerp(com.azeyn.player.data.AccentSetting.color, Color(0xFF8A9099), 0.45f)
-    /** Neon accent from the settings, full strength: lines, text highlights, glow. */
-    val Cyan: Color get() = com.azeyn.player.data.AccentSetting.color
-    /** Accent for filled areas (focus, chosen tiles): a bit darker so white text stays readable. */
-    val Violet: Color get() = androidx.compose.ui.graphics.lerp(com.azeyn.player.data.AccentSetting.color, Color.Black, 0.35f)
-    val Muted = Color(0xFF9A9FA8)
-    val Error = Color(0xFFFF5A5F)
-    val Glass = Color(0x14FFFFFF)
-    val GlassEdge = Color(0x22FFFFFF)
+    private val dark get() = ThemeSetting.isDark
+
+    val Bg: Color get() = if (dark) Color(0xFF15191F) else Color(0xFFF1F3F6)
+    val Surface: Color get() = if (dark) Color(0xFF20262E) else Color(0xFFFFFFFF)
+    val Secondary: Color get() = if (dark) Color(0xFF2B323C) else Color(0xFFE7EAF0)
+    val Text: Color get() = if (dark) Color(0xFFF0F3F7) else Color(0xFF252B35)
+    val Muted: Color get() = if (dark) Color(0xFF9AA3AE) else Color(0xFF5C6675)
+
+    /** Alias used by older screens for elevated panels. */
+    val Elevated: Color get() = Secondary
+    val SurfaceSolid: Color get() = Surface
+    val ElevatedSolid: Color get() = Secondary
+    val Rail: Color get() = if (dark) Color(0xFF1A1F26) else Color(0xFFFFFFFF)
+
+    val Accent: Color get() = AccentSetting.color
+    val AccentSoft: Color get() = androidx.compose.ui.graphics.lerp(Accent, if (dark) Color(0xFF8A9099) else Color(0xFFB0B6BF), 0.35f)
+    /** Accent used for highlights and progress (legacy name kept). */
+    val Cyan: Color get() = Accent
+    /** Filled primary controls (legacy name kept). */
+    val Violet: Color get() = Accent
+    val Error = Color(0xFFE53935)
+    val Glass: Color get() = if (dark) Color(0x14FFFFFF) else Color(0x14000000)
+    val GlassEdge: Color get() = if (dark) Color(0x22FFFFFF) else Color(0x22000000)
+    val FocusFill: Color get() = Accent.copy(alpha = if (dark) 0.22f else 0.14f)
+    val SelectedFill: Color get() = Accent.copy(alpha = if (dark) 0.14f else 0.10f)
 }
 
 /**
- * A full-width row that can be reached with the remote. It turns violet while
- * focused; [onFocused] fires once each time focus arrives.
+ * A full-width row that can be reached with the remote. Clear accent focus
+ * ring; [onFocused] fires once each time focus arrives.
  */
 @Composable
 fun FocusRow(
@@ -123,22 +129,20 @@ fun SectionSearchField(
     val tv = remember { isTvDevice(context) }
     var editing by remember { mutableStateOf(false) }
     if (tv && !editing) {
-        // TV: only a small magnifier button; passing it never opens the keyboard,
-        // OK switches to typing.
         var focused by remember { mutableStateOf(false) }
         androidx.compose.foundation.layout.Row(
             modifier
-                .clip(RoundedCornerShape(4.dp))
-                .then(if (focused) Modifier.neonFocus(true) else Modifier.background(Az.Surface))
+                .clip(RoundedCornerShape(AzRadii.sm))
+                .then(if (focused) Modifier.neonFocus(true) else Modifier.background(Az.Surface, RoundedCornerShape(AzRadii.sm)))
                 .onFocusChanged { focused = it.isFocused }
                 .clickable { editing = true }
                 .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
-            androidx.compose.material3.Icon(AzIcons.Search, contentDescription = tr("Suchen"), tint = Color.White,
+            androidx.compose.material3.Icon(AzIcons.Search, contentDescription = tr("Suchen"), tint = Az.Text,
                 modifier = Modifier.size(18.dp))
             androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
-            Text(query.ifBlank { tr("Suchen") }, color = if (query.isBlank()) Az.Muted else Color.White, fontSize = 14.sp, maxLines = 1)
+            Text(query.ifBlank { tr("Suchen") }, color = if (query.isBlank()) Az.Muted else Az.Text, fontSize = 14.sp, maxLines = 1)
         }
         return
     }
@@ -150,8 +154,8 @@ fun SectionSearchField(
         onValueChange = onQueryChange,
         placeholder = { Text(tr(placeholder), color = Az.Muted, fontSize = 14.sp) },
         singleLine = true,
-        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp),
-        shape = RoundedCornerShape(4.dp),
+        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = Az.Text),
+        shape = RoundedCornerShape(AzRadii.sm),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
             imeAction = androidx.compose.ui.text.input.ImeAction.Search
         ),
@@ -159,17 +163,16 @@ fun SectionSearchField(
             onSearch = { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }
         ),
         colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Az.Cyan,
-            unfocusedBorderColor = Az.Elevated,
-            focusedTextColor = Color.White,
-            unfocusedTextColor = Color.White,
+            focusedBorderColor = Az.Accent,
+            unfocusedBorderColor = Az.Secondary,
+            focusedTextColor = Az.Text,
+            unfocusedTextColor = Az.Text,
             focusedContainerColor = Az.Surface,
             unfocusedContainerColor = Az.Surface,
-            cursorColor = Az.Cyan
+            cursorColor = Az.Accent
         ),
         modifier = modifier.fillMaxWidth().focusRequester(field)
             .onFocusChanged {
-                // TV: leaving the field turns it back into the magnifier button.
                 if (it.isFocused) hadFocus = true else if (hadFocus && tv) { hadFocus = false; editing = false }
             }
             .tvSearchKeys(focusManager)
@@ -193,14 +196,11 @@ fun searchKey(value: String): String = value.lowercase()
     .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
     .replace(Regex("[^a-z0-9]+"), " ").trim()
 
-/**
- * Frosted glass surface: a soft white sheen, a light top edge and a hairline
- * border, as used for panels, cards and the side menu.
- */
-fun Modifier.glass(shape: Shape = RoundedCornerShape(4.dp), strong: Boolean = false): Modifier =
-    this.clip(shape).background(if (strong) Az.Elevated else Az.Surface)
+/** Surface panel for cards and side panels. */
+fun Modifier.glass(shape: Shape = RoundedCornerShape(AzRadii.card), strong: Boolean = false): Modifier =
+    this.clip(shape).background(if (strong) Az.Secondary else Az.Surface)
 
-/** Kept for callers; the Material look has no extra lighting. */
+/** Kept for callers; no extra lighting in the Material look. */
 fun Modifier.glassLight(): Modifier = this
 
 /**
@@ -234,8 +234,8 @@ suspend fun focusSoon(requester: androidx.compose.ui.focus.FocusRequester) {
 }
 
 /**
- * Compact choice tile for settings: glass when idle, blue when chosen,
- * white while focused. Several sit side by side in a row.
+ * Compact choice tile for settings: surface when idle, accent when chosen,
+ * strong focus ring while focused.
  */
 @Composable
 fun ChoiceTile(
@@ -245,31 +245,30 @@ fun ChoiceTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    // Slim: the marked area sits just a few pixels around the text.
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(3.dp)
+    val shape = RoundedCornerShape(AzRadii.chip)
     androidx.compose.foundation.layout.Row(
         modifier
             .then(
                 when {
                     focused -> Modifier.neonFocus(true)
-                    selected -> Modifier.clip(shape).background(Az.AccentSoft.copy(alpha = 0.14f))
-                    else -> Modifier.glass(shape)
+                    selected -> Modifier.clip(shape).background(Az.SelectedFill)
+                    else -> Modifier.clip(shape).background(Az.Surface)
                 }
             )
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
-            .padding(start = 9.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+            .padding(start = 12.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
         Text(
-            (if (selected) "✓ " else "") + tr(title), color = Color.White, fontSize = 14.sp,
+            (if (selected) "✓ " else "") + tr(title), color = Az.Text, fontSize = 14.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
         subtitle?.let {
             Text(
-                "  " + tr(it), color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp,
+                "  " + tr(it), color = Az.Muted, fontSize = 11.sp,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
@@ -284,8 +283,7 @@ class ContentEntry {
 val LocalContentEntry = androidx.compose.runtime.staticCompositionLocalOf { ContentEntry() }
 
 /**
- * Down at the end of a list stays there instead of jumping into the side
- * menu (which sits beside the list and would otherwise be picked).
+ * Down at the end of a list stays there instead of jumping into the nav.
  */
 fun Modifier.stopAtBottom(): Modifier = this
     .focusProperties {
@@ -295,79 +293,43 @@ fun Modifier.stopAtBottom(): Modifier = this
     }
     .focusGroup()
 
-/**
- * Glowing neon tube from top to bottom (used between menu and page): a bright
- * core in the accent colour with a soft halo around it.
- */
+/** Accent divider between nav and page (legacy neon line, now a calm bar). */
 @Composable
 fun NeonLine(modifier: Modifier = Modifier) {
-    val accent = Az.Cyan
-    Box(modifier.width(22.dp).drawBehind { drawStripes(accent, vertical = true) })
+    Box(modifier.width(3.dp).background(Az.Accent.copy(alpha = 0.55f), RoundedCornerShape(2.dp)))
 }
 
-/**
- * Four hair-thin stripes like the AVIO mark: 1 and 3 glow softly in the
- * accent colour, 2 and 4 are faint silver.
- */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStripes(accent: Color, vertical: Boolean) {
-    val gap = 2.5.dp.toPx()
-    val center = if (vertical) size.width / 2f else size.height / 2f
-    val length = if (vertical) size.height else size.width
-    val thin = 1.dp.toPx()
-    fun line(pos: Float, color: Color, width: Float) {
-        if (vertical) drawLine(color, androidx.compose.ui.geometry.Offset(pos, 0f), androidx.compose.ui.geometry.Offset(pos, length), width)
-        else drawLine(color, androidx.compose.ui.geometry.Offset(0f, pos), androidx.compose.ui.geometry.Offset(length, pos), width)
-    }
-    listOf(-1.5f, -0.5f, 0.5f, 1.5f).forEachIndexed { i, step ->
-        val pos = center + step * gap
-        if (i % 2 == 0) {
-            // Soft glow under the lit stripes.
-            line(pos, accent.copy(alpha = 0.12f), 5.dp.toPx())
-            line(pos, accent.copy(alpha = 0.95f), thin)
-        } else {
-            line(pos, Color(0xFFC9CED6).copy(alpha = 0.28f), thin)
-        }
-    }
-}
-
-/** Neon glow behind a poster or card in the accent colour (stronger while focused). */
+/** Soft elevation behind posters/cards; stronger while focused. */
 fun Modifier.neonGlow(shape: Shape, focused: Boolean): Modifier = this.shadow(
-    // Neutral dark shadow (no coloured glow): a little stronger while focused.
-    elevation = if (focused) 18.dp else 6.dp,
+    elevation = if (focused) 12.dp else 4.dp,
     shape = shape,
-    ambientColor = Color.Black,
-    spotColor = Color.Black
+    ambientColor = Color.Black.copy(alpha = 0.18f),
+    spotColor = Color.Black.copy(alpha = 0.14f)
 )
 
-/** Horizontal neon tube (e.g. along the top edge of the live info bar). */
 @Composable
 fun NeonLineHorizontal(modifier: Modifier = Modifier) {
-    val accent = Az.Cyan
-    Box(modifier.height(18.dp).drawBehind { drawStripes(accent, vertical = false) })
+    Box(modifier.height(3.dp).background(Az.Accent.copy(alpha = 0.55f), RoundedCornerShape(2.dp)))
 }
 
 /**
- * Focus marker (variant C): a slightly sunken field with a hint of the accent
- * colour and a glowing neon bar on the left; "selected but not focused" is a
- * faint lighter field. Corners are almost square.
+ * Remote focus marker: clear accent ring + soft fill (not a tiny tint alone).
  */
 fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false): Modifier {
-    val shape = RoundedCornerShape(3.dp)
+    val shape = RoundedCornerShape(AzRadii.sm)
     return when {
-        // Variant D1: the field lifts a little, casts a shadow and is softly tinted
-        // in the muted (greyed) accent colour.
         focused -> this
-            .graphicsLayer { scaleX = 1.03f; scaleY = 1.03f }
-            .shadow(10.dp, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+            .graphicsLayer { scaleX = 1.02f; scaleY = 1.02f }
+            .shadow(8.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.16f))
             .clip(shape)
-            .background(Color(0xFF1C1E22))
-            .background(Az.AccentSoft.copy(alpha = 0.28f))
-        selected -> this.clip(shape).background(Az.AccentSoft.copy(alpha = 0.14f))
+            .background(Az.FocusFill)
+            .border(FocusRingWidth, Az.Accent, shape)
+        selected -> this.clip(shape).background(Az.SelectedFill)
         else -> this
     }
 }
 
-/** Poster/card focus: fine frame in the muted accent colour (the card also lifts and casts a shadow). */
+/** Poster/card focus: accent frame. */
 fun Modifier.neonFrame(focused: Boolean): Modifier =
     if (!focused) this
-    else this.border(2.dp, Az.AccentSoft.copy(alpha = 0.7f), androidx.compose.ui.graphics.RectangleShape)
+    else this.border(FocusRingWidth, Az.Accent, RoundedCornerShape(AzRadii.poster))

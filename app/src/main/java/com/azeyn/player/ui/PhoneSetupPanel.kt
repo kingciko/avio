@@ -77,7 +77,7 @@ fun PhoneSetupPanel(onReceived: (PhonePlaylist) -> Unit, onDismiss: () -> Unit) 
                 else Text(if (failed) tr("Kein Netzwerk") else "…", color = Color.Black)
             }
             Column(Modifier.width(320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr("Per Handy eingeben"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Per Handy eingeben"), color = Az.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
                     tr("1. Handy ins gleiche WLAN wie den Fernseher.\n") +
                         "2. QR-Code mit der Kamera scannen.\n" +

@@ -73,7 +73,7 @@ fun AppSettingsScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(tr("Einstellungen"), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(tr("Einstellungen"), color = Az.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 4.dp)) {
             items(SettingsCategory.entries.size) { i ->
                 val c = SettingsCategory.entries[i]
@@ -81,8 +81,8 @@ fun AppSettingsScreen(
             }
         }
         message?.let {
-            Text(it, color = Az.Cyan, fontSize = 14.sp,
-                modifier = Modifier.fillMaxWidth().background(Az.Surface, RoundedCornerShape(4.dp)).padding(horizontal = 12.dp, vertical = 8.dp))
+            Text(it, color = Az.Accent, fontSize = 14.sp,
+                modifier = Modifier.fillMaxWidth().background(Az.Surface, RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm)).padding(horizontal = 12.dp, vertical = 8.dp))
         }
         when (category) {
             SettingsCategory.GENERAL -> GeneralTab(say)
@@ -95,7 +95,7 @@ fun AppSettingsScreen(
 }
 
 private enum class SettingsCategory(val label: String) {
-    GENERAL("Allgemein"), PLAYLISTS("Playlists"), PLAYBACK("Wiedergabe"), LOOK("Darstellung"), MEDIA("Mediathek")
+    LOOK("Erscheinungsbild"), GENERAL("Allgemein"), PLAYLISTS("Konten"), PLAYBACK("Wiedergabe"), MEDIA("Mediathek")
 }
 
 private fun formatDate(ms: Long): String = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(ms))
@@ -132,7 +132,7 @@ private fun GeneralTab(say: (String) -> Unit) {
                     scope.launch {
                         val found = com.azeyn.player.data.UpdateChecker.check(context)
                         checking = false
-                        if (found != null) available = found else say(tr("AVIO ist auf dem neuesten Stand."))
+                        if (found != null) available = found else say(tr("IPTV PLAYER ist auf dem neuesten Stand."))
                     }
                 }
                 available?.let { com.azeyn.player.ui.UpdateDialog(it, onDismiss = { available = null }) }
@@ -167,8 +167,8 @@ private fun GeneralTab(say: (String) -> Unit) {
             }
         },
         {
-            SettingsCard("Über AVIO") {
-                com.azeyn.player.ui.AvioLogo(size = 28.sp, showClaim = true)
+            SettingsCard("Über IPTV PLAYER") {
+                com.azeyn.player.ui.IptvBrand()
                 Text(tr("Version ") + com.azeyn.player.BuildConfig.VERSION_NAME + " (" + com.azeyn.player.BuildConfig.VERSION_CODE + ")" +
                     " · Signatur " + com.azeyn.player.data.AppLog.signature(context), color = Az.Muted, fontSize = 12.sp)
                 var licensesPanel by remember { mutableStateOf(false) }
@@ -195,10 +195,10 @@ private fun WeatherField(say: (String) -> Unit) {
     SettingField("Wetter", place?.name ?: tr("Aus")) { open = true }
     if (open) androidx.compose.ui.window.Dialog(onDismissRequest = { open = false }) {
         Column(
-            Modifier.width(460.dp).background(Az.ElevatedSolid, RoundedCornerShape(6.dp)).padding(16.dp),
+            Modifier.width(460.dp).background(Az.ElevatedSolid, RoundedCornerShape(com.azeyn.player.ui.AzRadii.md)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(tr("Wetter"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Wetter"), color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(tr("Ort für das Wetter neben der Uhr (Daten von Open-Meteo)."), color = Az.Muted, fontSize = 12.sp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 com.azeyn.player.ui.TvTextField(query, { query = it }, "Ort eingeben, z. B. Hamburg", Modifier.weight(1f),
@@ -216,7 +216,7 @@ private fun WeatherField(say: (String) -> Unit) {
                     com.azeyn.player.data.WeatherRepository.setPlace(context, found)
                     place = found; open = false
                     say(tr("Wetter eingestellt: ") + found.name)
-                }) { Text(found.name, color = Color.White, modifier = Modifier.weight(1f)) }
+                }) { Text(found.name, color = Az.Text, modifier = Modifier.weight(1f)) }
             }
             if (place != null) FocusRow(onClick = {
                 com.azeyn.player.data.WeatherRepository.setPlace(context, null); place = null; open = false
@@ -340,6 +340,28 @@ private fun LookTab() {
     val context = LocalContext.current
     SettingsGrid(cards = listOf<@Composable () -> Unit>(
         {
+            SettingsCard("Theme & Akzent", "Erscheinungsbild der App. Änderungen gelten sofort und bleiben gespeichert.") {
+                val theme = com.azeyn.player.data.ThemeSetting
+                SelectSetting(
+                    "Theme",
+                    com.azeyn.player.data.AppThemeMode.entries,
+                    theme.mode,
+                    { tr(it.label) },
+                    description = "Hell oder Dunkel für alle Bildschirme."
+                ) { theme.set(context, it) }
+                val accent = com.azeyn.player.data.AccentSetting
+                val current = accent.presets.firstOrNull { it.second == accent.color } ?: accent.presets.first()
+                SelectSetting(
+                    "Akzentfarbe",
+                    accent.presets,
+                    current,
+                    { tr(it.first) },
+                    description = "Aktive Navigation, Buttons, Fokusrahmen und Status.",
+                    leading = { ColorDot(it.second) }
+                ) { accent.set(context, it.second) }
+            }
+        },
+        {
             SettingsCard("Sprache & Größe") {
                 val chosen = remember { com.azeyn.player.data.AppLanguage.chosen(context) }
                 val languages = com.azeyn.player.data.AppLanguage.choices
@@ -355,43 +377,36 @@ private fun LookTab() {
                     { tr(it.label) }, hint = { it.description }) { com.azeyn.player.data.UiSizeSetting.set(context, it) }
                 val fit = com.azeyn.player.ui.ScreenFit
                 SelectSetting("Bildrand (Overscan)", fit.overscanLabels.indices.toList(), fit.overscan, { tr(fit.overscanLabels[it]) },
-                    description = "Schneidet dein Fernseher die Ränder ab, rückt AVIO Menüs und Listen etwas nach innen.") {
+                    description = "Schneidet dein Fernseher die Ränder ab, rückt Menüs und Listen etwas nach innen.") {
                     fit.setOverscan(context, it)
                 }
                 SelectSetting("Senderliste im Player", fit.listLabels.indices.toList(), fit.listWidth, { tr(fit.listLabels[it]) },
                     description = "Breite von Gruppen- und Senderliste beim Live-TV-Schauen.") { fit.setListWidth(context, it) }
             }
         },
-        { SettingsCard("Farbe & Hintergrund") { AccentAndBackground() } }
+        { SettingsCard("Hintergrund") { BackgroundSettings() } }
     ))
 }
 
-/** Neon colour (7 presets) and background (animated, black or own wallpaper). */
 @Composable
-private fun AccentAndBackground() {
+private fun BackgroundSettings() {
     val context = LocalContext.current
-    val accent = com.azeyn.player.data.AccentSetting
-    val current = accent.presets.firstOrNull { it.second == accent.color } ?: accent.presets.first()
-    SelectSetting("Neonfarbe", accent.presets, current, { tr(it.first) },
-        description = "Farbe der Leuchtlinie am Menü, der Auswahl und des Leuchtens hinter den Postern.",
-        leading = { ColorDot(it.second) }) { accent.set(context, it.second) }
-
     val bg = com.azeyn.player.ui.BackgroundVideoSetting
     var wallpapers by remember { mutableStateOf(bg.wallpapers(context)) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null && bg.addWallpaper(context, uri)) wallpapers = bg.wallpapers(context)
     }
-    val options = listOf("anim", "black") + wallpapers.map { it.absolutePath }
-    val selected = bg.image ?: if (bg.enabled) "anim" else "black"
+    val options = listOf("anim", "solid") + wallpapers.map { it.absolutePath }
+    val selected = bg.image ?: if (bg.enabled) "anim" else "solid"
     SelectSetting("Hintergrund", options, selected, { key ->
         when (key) {
             "anim" -> tr("Animiert")
-            "black" -> tr("Schwarz")
+            "solid" -> tr("Einfarbig (Theme)")
             else -> tr("Eigenes Bild") + " " + (wallpapers.indexOfFirst { it.absolutePath == key } + 1)
         }
-    }, hint = { key -> when (key) { "anim" -> "Wellen in Endlosschleife"; "black" -> "Ruhig und sparsam"; else -> null } },
+    }, hint = { key -> when (key) { "anim" -> "Dezente Bewegung"; "solid" -> "Ruhig, dem Theme folgend"; else -> null } },
         leading = { key ->
-            if (key != "anim" && key != "black") coil3.compose.AsyncImage(
+            if (key != "anim" && key != "solid") coil3.compose.AsyncImage(
                 model = java.io.File(key), contentDescription = null,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.size(width = 40.dp, height = 22.dp)
@@ -399,7 +414,7 @@ private fun AccentAndBackground() {
         }) { key ->
         when (key) {
             "anim" -> bg.set(context, true)
-            "black" -> bg.set(context, false)
+            "solid" -> bg.set(context, false)
             else -> bg.setImage(context, key)
         }
     }

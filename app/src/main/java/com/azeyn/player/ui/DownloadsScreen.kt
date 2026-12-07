@@ -45,7 +45,7 @@ fun DownloadsScreen(openFullscreen: ((@Composable () -> Unit)?) -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(tr("Downloads"), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(tr("Downloads"), color = Az.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(tr("Filme und Folgen aus Jellyfin, Emby und Plex auf diesem Gerät – ohne Internet abspielbar."), color = Az.Muted, fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))
         if (Downloads.items.isEmpty()) {
@@ -80,7 +80,7 @@ fun DownloadsScreen(openFullscreen: ((@Composable () -> Unit)?) -> Unit) {
                     NetImage(entry.posterUrl, Modifier.size(width = 44.dp, height = 62.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(entry.title, color = Az.Text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         entry.subtitle?.let { Text(it, color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         when {
                             status.done -> Text(tr("▶ Bereit – OK zum Abspielen"), color = Az.Cyan, fontSize = 12.sp)

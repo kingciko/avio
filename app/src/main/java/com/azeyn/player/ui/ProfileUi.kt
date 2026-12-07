@@ -77,10 +77,10 @@ fun ProfileButton(expanded: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         ProfileAvatar(Profiles.current, 40.dp,
-            Modifier.border(if (focused) 2.dp else 0.dp, Color.White, CircleShape))
+            Modifier.border(if (focused) 2.dp else 0.dp, Az.Text, CircleShape))
         if (expanded) {
             Spacer(Modifier.width(10.dp))
-            Text(Profiles.current.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(Profiles.current.name, color = Az.Text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -102,7 +102,7 @@ fun ProfileDialog(onDismiss: () -> Unit) {
             Modifier.width(460.dp).background(Az.ElevatedSolid, RoundedCornerShape(6.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(tr("Wer schaut?"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Wer schaut?"), color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Profiles.items.toList().forEachIndexed { i, profile ->
                 // Two separate targets side by side: the profile (OK = switch) and "Bearbeiten"
                 // (Right from the profile), so the button can be reached with the remote.
@@ -119,7 +119,7 @@ fun ProfileDialog(onDismiss: () -> Unit) {
                     ) {
                         ProfileAvatar(profile, 36.dp)
                         Spacer(Modifier.width(12.dp))
-                        Text(profile.name + if (profile.kids) tr("  · Kinder") else "", color = Color.White, modifier = Modifier.weight(1f),
+                        Text(profile.name + if (profile.kids) tr("  · Kinder") else "", color = Az.Text, modifier = Modifier.weight(1f),
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     TvPill("Bearbeiten") { editing = profile }
@@ -153,7 +153,7 @@ private fun ProfileEditor(profile: Profile?, onDone: () -> Unit) {
             Modifier.width(520.dp).background(Az.ElevatedSolid, RoundedCornerShape(6.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(if (profile == null) tr("Neues Profil") else tr("Profil bearbeiten"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (profile == null) tr("Neues Profil") else tr("Profil bearbeiten"), color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Preview of how the profile will look.
                 ProfileAvatar(Profile("preview", name.ifBlank { "?" }, picture = ownPhoto, avatar = avatar), 56.dp)

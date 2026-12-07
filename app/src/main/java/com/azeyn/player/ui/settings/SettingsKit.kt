@@ -70,10 +70,10 @@ internal fun SettingsGrid(minWidth: Dp = 340.dp, cards: List<@Composable () -> U
 @Composable
 internal fun SettingsCard(title: String, description: String? = null, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().glass(RoundedCornerShape(6.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(com.azeyn.player.ui.AzRadii.card)).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(tr(title), color = Az.Cyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        Text(tr(title), color = Az.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         description?.let { Text(tr(it), color = Az.Muted, fontSize = 12.sp) }
         content()
     }
@@ -88,18 +88,18 @@ internal fun SettingField(
     title: String,
     value: String,
     modifier: Modifier = Modifier,
-    valueColor: Color = Color.White,
+    valueColor: Color = Az.Text,
     arrow: String = "▾",
     leading: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm)
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
-            .then(if (focused) Modifier.neonFocus(true) else Modifier.background(Az.Surface.copy(alpha = 0.55f), shape))
+            .then(if (focused) Modifier.neonFocus(true) else Modifier.background(Az.Secondary, shape))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -140,10 +140,10 @@ internal fun <T> ChoiceDialog(
     LaunchedEffect(Unit) { focusSoon(first) }
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(440.dp).background(Az.ElevatedSolid, RoundedCornerShape(6.dp)).padding(16.dp),
+            Modifier.width(440.dp).background(Az.ElevatedSolid, RoundedCornerShape(com.azeyn.player.ui.AzRadii.dialog)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(tr(title), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(tr(title), color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             description?.let { Text(tr(it), color = Az.Muted, fontSize = 12.sp) }
             Spacer(Modifier.size(2.dp))
             LazyColumn(Modifier.heightIn(max = 380.dp), state = listState, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -157,15 +157,15 @@ internal fun <T> ChoiceDialog(
                     ) {
                         if (leading != null) { leading(option); Spacer(Modifier.width(10.dp)) }
                         Column(Modifier.weight(1f)) {
-                            Text(label(option), color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(label(option), color = Az.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             hint(option)?.let { Text(tr(it), color = Az.Muted, fontSize = 12.sp, maxLines = 2) }
                         }
-                        Text(if (on) "✓" else "", color = Az.Cyan, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(if (on) "✓" else "", color = Az.Accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 if (multi) item {
                     FocusRow(onClick = onDismiss) {
-                        Text(tr("Fertig"), color = Az.Cyan, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(tr("Fertig"), color = Az.Accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -206,5 +206,5 @@ internal fun SwitchSetting(title: String, on: Boolean, description: String? = nu
 /** Small colour dot for the accent choice. */
 @Composable
 internal fun ColorDot(color: Color, size: Dp = 18.dp) {
-    Box(Modifier.size(size).background(color, CircleShape).border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape))
+    Box(Modifier.size(size).background(color, CircleShape).border(1.dp, Az.Text.copy(alpha = 0.35f), CircleShape))
 }

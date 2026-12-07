@@ -104,13 +104,17 @@ fun SearchScreen(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focusManager.moveFocus(FocusDirection.Down) }),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Az.Cyan,
-                unfocusedBorderColor = Az.Elevated,
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedLabelColor = Az.Cyan,
-                unfocusedLabelColor = Az.Muted
+                focusedBorderColor = Az.Accent,
+                unfocusedBorderColor = Az.Secondary,
+                focusedTextColor = Az.Text,
+                unfocusedTextColor = Az.Text,
+                focusedLabelColor = Az.Accent,
+                unfocusedLabelColor = Az.Muted,
+                focusedContainerColor = Az.Surface,
+                unfocusedContainerColor = Az.Surface,
+                cursorColor = Az.Accent
             ),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm),
             // On a TV remote, up/down leave the field instead of moving the cursor.
             modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -171,7 +175,7 @@ private fun ResultRow(title: String, imageUrl: String?, onClick: () -> Unit) {
     FocusRow(onClick = onClick) {
         NetImage(imageUrl, Modifier.size(40.dp))
         Spacer(Modifier.width(12.dp))
-        Text(title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(title, color = Az.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }
 

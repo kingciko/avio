@@ -95,7 +95,7 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 whenText(event),
-                color = Color.White, fontSize = if (live) 10.sp else 14.sp, fontWeight = FontWeight.Bold,
+                color = Az.Text, fontSize = if (live) 10.sp else 14.sp, fontWeight = FontWeight.Bold,
                 modifier = if (live) Modifier.background(Az.Error, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp) else Modifier
             )
             Spacer(Modifier.weight(1f))
@@ -112,7 +112,7 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
             TeamLine(fixture.home!!, fixture.homeLogo, fixture.scoreHome.takeIf { live })
             TeamLine(fixture.away!!, fixture.awayLogo, fixture.scoreAway.takeIf { live })
         } else {
-            Text(event.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2,
+            Text(event.title, color = Az.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2,
                 overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.weight(1f))
@@ -132,9 +132,9 @@ private fun TeamLine(name: String, logo: String?, score: Int?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (logo != null) NetImage(logo, Modifier.size(20.dp)) else Spacer(Modifier.width(20.dp))
         Spacer(Modifier.width(8.dp))
-        Text(name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1,
+        Text(name, color = Az.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (score != null) Text(score.toString(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        if (score != null) Text(score.toString(), color = Az.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
 
@@ -157,7 +157,7 @@ internal fun SportsOverviewScreen(
     LaunchedEffect(bySport.isNotEmpty()) { if (bySport.isNotEmpty()) focusSoon(first) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 40.dp, end = 32.dp, top = 26.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Sport"), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Sport"), color = Az.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(12.dp))
             Text(tr("Heute und morgen in deiner Playlist"), color = Az.Muted, fontSize = 14.sp)
         }
@@ -175,7 +175,7 @@ internal fun SportsOverviewScreen(
                     firstRow = false
                     item(key = "h_" + sport.name) {
                         Row(Modifier.padding(start = 40.dp, top = 18.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(sport.icon + "  " + tr(sport.label), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Text(sport.icon + "  " + tr(sport.label), color = Az.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.width(10.dp))
                             Text(list.size.toString(), color = Az.Muted, fontSize = 13.sp)
                         }
@@ -207,7 +207,7 @@ internal fun SportChannelPicker(event: SportEvent, onDismiss: () -> Unit, onPlay
         ) {
             Text(
                 event.title + (event.fixture?.takeIf { event.isLive() }?.score?.let { "   $it" } ?: ""),
-                color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
+                color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
             )
             Text(
                 listOfNotNull(event.sport.icon + " " + tr(event.sport.label), event.competition, whenText(event)).joinToString(" · "),
@@ -223,7 +223,7 @@ internal fun SportChannelPicker(event: SportEvent, onDismiss: () -> Unit, onPlay
                     ) {
                         NetImage(channel.displayLogo, Modifier.size(36.dp))
                         Spacer(Modifier.width(12.dp))
-                        Text(channel.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(channel.name, color = Az.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text("▶", color = Az.Cyan)
                     }
                 }

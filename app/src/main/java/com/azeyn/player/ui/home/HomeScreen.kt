@@ -249,7 +249,7 @@ fun HomeScreen(
             Spacer(Modifier.height(18.dp))
             Text(tr("ONE PLAYER. ALL ENTERTAINMENT."), color = Az.Cyan, fontSize = 13.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            Text(tr("Live TV, Filme und Serien – mit deiner eigenen Playlist."), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
+            Text(tr("Live TV, Filme und Serien – mit deiner eigenen Playlist."), color = Az.Text.copy(alpha = 0.85f), fontSize = 16.sp)
             Spacer(Modifier.height(22.dp))
             HomeButton("Playlist hinzufügen", onClick = onAddPlaylist)
         }
@@ -353,7 +353,7 @@ fun HomeScreen(
                         Icon(AzIcons.Playlist, null, tint = Az.Cyan, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(tr("Eigene Mediathek mit Jellyfin, Emby oder Plex?"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(tr("Eigene Mediathek mit Jellyfin, Emby oder Plex?"), color = Az.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text(tr("In den Settings verbinden – dann erscheint der Server im Menü."), color = Az.Muted, fontSize = 12.sp)
                         }
                         Text("›", color = Az.Muted, fontSize = 20.sp)
@@ -461,13 +461,13 @@ private fun TopBar(source: PlaylistConfig) {
         weather?.let { w ->
             Text(w.symbol, fontSize = 18.sp)
             Spacer(Modifier.width(6.dp))
-            Text("${kotlin.math.round(w.temperature).toInt()}°", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("${kotlin.math.round(w.temperature).toInt()}°", color = Az.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(16.dp))
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)),
-                color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold
+                color = Az.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold
             )
             Text(
                 SimpleDateFormat("d. MMMM yyyy", Locale.GERMAN).format(Date(now)),
@@ -563,7 +563,7 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
 private fun Chip(text: String, accent: Boolean = false) {
     Text(
         text, color = if (accent) Color(0xFFFFD27A) else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.glass(RoundedCornerShape(4.dp)).padding(horizontal = 10.dp, vertical = 4.dp)
+        modifier = Modifier.glass(RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm)).padding(horizontal = 10.dp, vertical = 4.dp)
     )
 }
 
@@ -571,7 +571,7 @@ private fun Chip(text: String, accent: Boolean = false) {
 private fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, primary: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "pill")
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm)
     Row(
         Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -601,12 +601,12 @@ private fun SectionHeader(title: String, count: Int? = null) {
         Modifier.padding(start = 40.dp, end = 32.dp, top = 22.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(tr(title), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr(title), color = Az.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         if (count != null && count > 0) {
             Spacer(Modifier.width(10.dp))
             Text(
                 "$count", color = Az.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.glass(RoundedCornerShape(4.dp)).padding(horizontal = 7.dp, vertical = 1.dp)
+                modifier = Modifier.glass(RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm)).padding(horizontal = 7.dp, vertical = 1.dp)
             )
         }
     }
@@ -651,7 +651,7 @@ private fun PosterTile(title: String, caption: String?, posterUrl: String?, prog
                     Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2A4A80), Color(0xFF0E1A30)))),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                    Text(title, color = Az.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                         maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(12.dp))
                 }
             }
@@ -661,7 +661,7 @@ private fun PosterTile(title: String, caption: String?, posterUrl: String?, prog
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, color = Az.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // Always one caption line, so rows never change height while scrolling.
         Text(caption ?: " ", color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -671,31 +671,31 @@ private fun PosterTile(title: String, caption: String?, posterUrl: String?, prog
 private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> Unit) {
     val info by produceState<NowNext?>(null, channel.key) { value = runCatching { catalog.nowNext(channel) }.getOrNull() }
     FocusTile(230.dp, onClick) { focused ->
-        val shape = RoundedCornerShape(4.dp)
+        val shape = RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm)
         Column(
             Modifier.fillMaxWidth()
                 .shadow(if (focused) 14.dp else 0.dp, shape)
                 .then(
-                    if (focused) Modifier.clip(shape).background(Color(0xE61C2840)).border(2.dp, Color.White, shape)
+                    if (focused) Modifier.clip(shape).background(Az.FocusFill).border(2.dp, Az.Accent, shape)
                     else Modifier.glass(shape)
                 )
                 .padding(14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(36.dp).clip(RoundedCornerShape(4.dp))
+                    Modifier.size(36.dp).clip(RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm))
                         .background(Brush.linearGradient(listOf(Color(0xFF3A63B8), Color(0xFF1A2C66)))),
                     contentAlignment = Alignment.Center
                 ) {
                     if (channel.displayLogo.isNullOrBlank()) {
-                        Text(initials(channel.name), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(initials(channel.name), color = Az.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     } else {
                         NetImage(channel.displayLogo, Modifier.fillMaxSize().padding(4.dp))
                     }
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(channel.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    Text(channel.name, color = Az.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(info?.now?.title ?: tr("Live"), color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -710,7 +710,7 @@ private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> 
                 val fraction = if (now != null) {
                     ((System.currentTimeMillis() - now.startMs).toFloat() / (now.endMs - now.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
                 } else 0f
-                Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f))) {
+                Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Az.Secondary)) {
                     Box(Modifier.fillMaxWidth(fraction).height(3.dp).background(Color(0xFFE5484D)))
                 }
                 if (now != null) {
@@ -808,7 +808,7 @@ private fun HomeButton(label: String, onClick: () -> Unit) {
         color = if (focused) Color.Black else Color.White,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm))
             .background(if (focused) Color.White else Az.Violet)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)

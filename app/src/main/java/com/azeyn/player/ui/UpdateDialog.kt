@@ -83,7 +83,7 @@ fun UpdateDialog(info: UpdateInfo, onDismiss: () -> Unit) {
             Modifier.width(460.dp).clip(RoundedCornerShape(20.dp)).background(Az.ElevatedSolid).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(tr("Update verfügbar"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Update verfügbar"), color = Az.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("AVIO ${info.versionName} ist da.", color = Az.Cyan, fontSize = 15.sp)
             info.notes?.let { Text(it, color = Az.Muted, fontSize = 13.sp, maxLines = 4) }
             if (downloading) {
