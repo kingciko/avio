@@ -8,6 +8,7 @@ build/
 android/.gradle/
 .gradle/
 android/local.properties
+local.properties
 
 # Built in CI by scripts/build-ffmpeg-extension.sh
 app/libs/*.aar

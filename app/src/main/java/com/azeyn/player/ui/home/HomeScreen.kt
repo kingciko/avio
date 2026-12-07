@@ -47,13 +47,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -84,6 +81,7 @@ import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.glass
 import com.azeyn.player.ui.glassLight
+import com.azeyn.player.ui.isTvDevice
 import com.azeyn.player.ui.neonGlow
 import com.azeyn.player.ui.neonFocus
 import com.azeyn.player.ui.neonFrame
@@ -495,23 +493,24 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
             .onFocusChanged { focusedInside = it.hasFocus }
     ) {
         Crossfade(current, animationSpec = tween(900), label = "hero", modifier = Modifier.align(Alignment.TopEnd)) { hero ->
-            NetImage(
-                hero.meta?.backdropUrl ?: hero.item.posterUrl,
-                Modifier.fillMaxWidth(0.68f).fillMaxHeight()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            Brush.horizontalGradient(0f to Color.Transparent, 0.45f to Color.Black),
-                            blendMode = BlendMode.DstIn
-                        )
-                        drawRect(
-                            Brush.verticalGradient(0.55f to Color.Black, 1f to Color.Transparent),
-                            blendMode = BlendMode.DstIn
-                        )
-                    },
-                contentScale = ContentScale.Crop
-            )
+            // Soft edge fades via overlays — avoid Offscreen + DstIn (crashes some TV GPUs).
+            Box(Modifier.fillMaxWidth(0.68f).fillMaxHeight()) {
+                NetImage(
+                    hero.meta?.backdropUrl ?: hero.item.posterUrl,
+                    Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.horizontalGradient(0f to Color.Black, 0.45f to Color.Transparent)
+                    )
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black)
+                    )
+                )
+            }
         }
         Column(
             Modifier.align(Alignment.CenterStart).padding(start = 40.dp, top = 30.dp).widthIn(max = 560.dp)
@@ -625,11 +624,12 @@ private fun Shelf(entries: List<ShelfEntry>, tile: @Composable (ShelfEntry) -> U
 @Composable
 private fun FocusTile(width: Dp, onClick: () -> Unit, content: @Composable (Boolean) -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "tile")
+    val tv = remember { isTvDevice(LocalContext.current) }
+    val scale by animateFloatAsState(if (focused && !tv) 1.06f else 1f, label = "tile")
     Column(
         Modifier
             .width(width)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .then(if (tv) Modifier else Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
     ) { content(focused) }

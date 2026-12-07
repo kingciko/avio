@@ -125,8 +125,12 @@ fun BackdropLayer(state: BackdropState, modifier: Modifier = Modifier, blur: Dp 
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         colorFilter = desaturate,
+                        // Skip extra blur when already frosted, and never soft-blur on TV GPUs.
                         modifier = layer.graphicsLayer { scaleX = 1.06f; scaleY = 1.06f }
-                            .then(if (blur > 0.dp) Modifier else Modifier.blur(6.dp))
+                            .then(
+                                if (blur > 0.dp || android.os.Build.VERSION.SDK_INT < 31) Modifier
+                                else Modifier.blur(6.dp)
+                            )
                     )
                 }
             }

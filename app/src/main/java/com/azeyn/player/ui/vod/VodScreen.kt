@@ -63,6 +63,7 @@ import com.azeyn.player.data.VodSeason
 import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.glass
+import com.azeyn.player.ui.isTvDevice
 import com.azeyn.player.ui.neonGlow
 import com.azeyn.player.ui.neonFocus
 import com.azeyn.player.ui.neonFrame
@@ -213,7 +214,8 @@ fun VodScreen(
     val scope = rememberCoroutineScope()
 
     fun focusSelectedGroup() {
-        val target = entries.indexOfFirst { !it.header && it.playlist.id == source.id && it.group?.id == state.groupId }.coerceAtLeast(0)
+        val target = entries.indexOfFirst { !it.header && it.playlist.id == source.id && it.group?.id == state.groupId }
+        if (target < 0) return
         scope.launch { groupListState.focusItem(target, selectedGroupFocus) }
     }
 
@@ -328,10 +330,11 @@ fun VodScreen(
 @Composable
 fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val scale by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.08f else 1f, label = "poster")
+    val tv = remember { isTvDevice(LocalContext.current) }
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (focused && !tv) 1.08f else 1f, label = "poster")
     Column(
         Modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .then(if (tv) Modifier else Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
             // Neon glow in the accent colour behind every poster.
             .neonGlow(Az.cardShape, focused)
             .clip(Az.cardShape)

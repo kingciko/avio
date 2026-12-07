@@ -39,6 +39,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -392,12 +393,18 @@ fun NeonLineHorizontal(modifier: Modifier = Modifier) {
  * Focus marker (variant C): a slightly sunken field with a hint of the accent
  * colour and a glowing neon bar on the left; "selected but not focused" is a
  * faint lighter field. Corners are almost square.
+ *
+ * On Android TV we skip scale + elevation: those graphicsLayer/shadow updates on
+ * the first remote key were crashing weak TV GPUs (RenderThread / libhwui).
  */
-fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false): Modifier {
+fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false): Modifier = composed {
+    val tv = isTvDevice(LocalContext.current)
     val shape = RoundedCornerShape(3.dp)
-    return when {
-        // Variant D1: the field lifts a little, casts a shadow and is softly tinted
-        // in the muted (greyed) accent colour.
+    when {
+        focused && tv -> this
+            .clip(shape)
+            .background(Color(0xFF1C1E22))
+            .background(Az.AccentSoft.copy(alpha = 0.28f))
         focused -> this
             .graphicsLayer { scaleX = 1.03f; scaleY = 1.03f }
             .shadow(10.dp, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
@@ -418,8 +425,12 @@ fun Modifier.neonFrame(focused: Boolean): Modifier =
  * Posters fly in in 3D the first time they appear: turned away, smaller and
  * a little lower, they swing into place one after another ([order] staggers
  * them). Each poster only does this once (also when scrolled out and back).
+ *
+ * Disabled on Android TV — many simultaneous 3D graphicsLayer updates on the
+ * first DPAD focus crash RenderThread on typical STB GPUs.
  */
 fun Modifier.flyIn3d(order: Int): Modifier = composed {
+    if (isTvDevice(LocalContext.current)) return@composed this
     var done by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val progress = remember { androidx.compose.animation.core.Animatable(if (done) 1f else 0f) }
     LaunchedEffect(Unit) {

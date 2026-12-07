@@ -236,7 +236,8 @@ fun LiveTvScreen(
     }
 
     fun focusSelectedGroup() {
-        val target = entries.indexOfFirst { !it.header && it.playlist.id == source.id && it.group?.id == state.groupId }.coerceAtLeast(0)
+        val target = entries.indexOfFirst { !it.header && it.playlist.id == source.id && it.group?.id == state.groupId }
+        if (target < 0) return
         scope.launch { groupListState.focusItem(target, selectedGroupFocus) }
     }
 

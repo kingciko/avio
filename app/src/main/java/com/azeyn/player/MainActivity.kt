@@ -421,7 +421,7 @@ private fun AzeynApp() {
                                 androidx.compose.ui.input.key.Key.DirectionLeft -> true
                                 // Right: into the page at its remembered group, not the item beside the menu.
                                 androidx.compose.ui.input.key.Key.DirectionRight ->
-                                    contentEntry.focus?.let { it(); true } ?: false
+                                    contentEntry.focus?.let { runCatching { it() }; true } ?: false
                                 else -> false
                             }
                         },
@@ -441,7 +441,7 @@ private fun AzeynApp() {
                     Column {
                     com.azeyn.player.ui.ProfileButton(expanded = railOpen) { showProfiles = true }
                     Spacer(Modifier.height(4.dp))
-                    NavItem(com.azeyn.player.ui.AzIcons.Settings, "Settings", (selected == "Einstellungen" || selected == "Playlists") && !showAdd, railOpen,
+                    NavItem(com.azeyn.player.ui.AzIcons.Settings, "Einstellungen", (selected == "Einstellungen" || selected == "Playlists") && !showAdd, railOpen,
                         if (selected == "Einstellungen" || selected == "Playlists") Modifier.focusRequester(navFocus) else Modifier
                     ) {
                         selected = "Einstellungen"; showAdd = false; statusMessage = null
