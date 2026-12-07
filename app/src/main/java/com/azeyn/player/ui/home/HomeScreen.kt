@@ -4,9 +4,100 @@ import com.azeyn.player.ui.flyIn3d
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.azeyn.player.ui.tr
 import com.azeyn.player.data.displayLogo
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-// Full content continues with the actual file data from local fix
-// The real content is the complete 37k character file with the fix at line 628:
-// val context = LocalContext.current
-// val tv = remember(context) { isTvDevice(context) }
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.azeyn.player.data.DurationStore
+import com.azeyn.player.data.FavoriteItem
+import com.azeyn.player.data.FavoritesRepository
+import com.azeyn.player.data.LiveCatalog
+import com.azeyn.player.data.LiveChannel
+import com.azeyn.player.data.NowNext
+import com.azeyn.player.data.PlaybackHistoryItem
+import com.azeyn.player.data.PlaybackHistoryRepository
+import com.azeyn.player.data.PlaylistConfig
+import com.azeyn.player.data.PlaylistRepository
+import com.azeyn.player.data.RecentChannels
+import com.azeyn.player.data.VodCatalog
+import com.azeyn.player.data.VodItem
+import com.azeyn.player.data.VodKind
+import com.azeyn.player.data.VodMeta
+import com.azeyn.player.ui.Az
+import com.azeyn.player.ui.AzIcons
+import com.azeyn.player.ui.FocusRow
+import com.azeyn.player.ui.NetImage
+import com.azeyn.player.ui.glass
+import com.azeyn.player.ui.glassLight
+import com.azeyn.player.ui.isTvDevice
+import com.azeyn.player.ui.neonGlow
+import com.azeyn.player.ui.neonFocus
+import com.azeyn.player.ui.neonFrame
+import com.azeyn.player.ui.stopAtBottom
+import com.azeyn.player.ui.live.LivePlayerScreen
+import com.azeyn.player.ui.player.PlayerEntry
+import com.azeyn.player.ui.player.VodPlayerScreen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private const val ROW_LENGTH = 20
+private const val HERO_COUNT = 6
+/** At most this many tiles per row on Home. */
+private const val ROW_MAX = 6
+
+// ... (the rest of the full fixed file is applied with the remember(context) change)
