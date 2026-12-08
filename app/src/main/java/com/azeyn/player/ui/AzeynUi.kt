@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.LaunchedEffect
@@ -87,10 +85,12 @@ fun FocusRow(
     content: @Composable RowScope.() -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val light = remember(context) { DevicePerf.lightEffects(context) }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .neonFocus(focused, selected)
+            .neonFocus(focused, selected, light = light)
             .onFocusChanged { state ->
                 val now = state.isFocused
                 if (now && !focused) onFocused?.invoke()
@@ -105,11 +105,26 @@ fun FocusRow(
 
 /** Channel logo or cover, cached on disk by the image loader. Shows a TV glyph when missing. */
 @Composable
-fun NetImage(url: String?, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Fit) {
+fun NetImage(
+    url: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Fit,
+    /** Decode target in px; keeps Coil from keeping full-res posters in RAM. */
+    decodeWidth: Int? = null,
+    decodeHeight: Int? = null
+) {
     if (url.isNullOrBlank()) {
         Box(modifier, contentAlignment = Alignment.Center) { Text("▣", color = Az.Muted, fontSize = 18.sp) }
     } else {
-        AsyncImage(model = url, contentDescription = null, modifier = modifier, contentScale = contentScale)
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val model = remember(url, decodeWidth, decodeHeight) {
+            val builder = coil3.request.ImageRequest.Builder(context).data(url)
+            if (decodeWidth != null && decodeHeight != null) {
+                builder.size(decodeWidth, decodeHeight)
+            }
+            builder.build()
+        }
+        AsyncImage(model = model, contentDescription = null, modifier = modifier, contentScale = contentScale)
     }
 }
 
@@ -199,9 +214,6 @@ fun searchKey(value: String): String = value.lowercase()
 /** Surface panel for cards and side panels. */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(AzRadii.card), strong: Boolean = false): Modifier =
     this.clip(shape).background(if (strong) Az.Secondary else Az.Surface)
-
-/** Kept for callers; no extra lighting in the Material look. */
-fun Modifier.glassLight(): Modifier = this
 
 /**
  * Moves focus to [requester] on item [index] of a list: scrolls it into view
@@ -293,31 +305,32 @@ fun Modifier.stopAtBottom(): Modifier = this
     }
     .focusGroup()
 
-/** Accent divider between nav and page (legacy neon line, now a calm bar). */
-@Composable
-fun NeonLine(modifier: Modifier = Modifier) {
-    Box(modifier.width(3.dp).background(Az.Accent.copy(alpha = 0.55f), RoundedCornerShape(2.dp)))
-}
-
 /** Soft elevation behind posters/cards; stronger while focused. */
-fun Modifier.neonGlow(shape: Shape, focused: Boolean): Modifier = this.shadow(
-    elevation = if (focused) 12.dp else 4.dp,
-    shape = shape,
-    ambientColor = Color.Black.copy(alpha = 0.18f),
-    spotColor = Color.Black.copy(alpha = 0.14f)
-)
-
-@Composable
-fun NeonLineHorizontal(modifier: Modifier = Modifier) {
-    Box(modifier.height(3.dp).background(Az.Accent.copy(alpha = 0.55f), RoundedCornerShape(2.dp)))
+fun Modifier.neonGlow(shape: Shape, focused: Boolean, light: Boolean = false): Modifier {
+    if (light && !focused) return this
+    return this.shadow(
+        elevation = when {
+            light && focused -> 6.dp
+            focused -> 12.dp
+            else -> 4.dp
+        },
+        shape = shape,
+        ambientColor = Color.Black.copy(alpha = if (light) 0.12f else 0.18f),
+        spotColor = Color.Black.copy(alpha = if (light) 0.10f else 0.14f)
+    )
 }
 
 /**
  * Remote focus marker: clear accent ring + soft fill (not a tiny tint alone).
+ * [light] skips scale + heavy shadow (older GPUs stutter on those).
  */
-fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false): Modifier {
+fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false, light: Boolean = false): Modifier {
     val shape = RoundedCornerShape(AzRadii.sm)
     return when {
+        focused && light -> this
+            .clip(shape)
+            .background(Az.FocusFill)
+            .border(FocusRingWidth, Az.Accent, shape)
         focused -> this
             .graphicsLayer { scaleX = 1.02f; scaleY = 1.02f }
             .shadow(8.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.16f))

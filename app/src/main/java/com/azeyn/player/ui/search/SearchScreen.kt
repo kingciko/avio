@@ -51,6 +51,7 @@ import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.live.LivePlayerScreen
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 
 private const val MAX_RESULTS = 25
@@ -86,12 +87,24 @@ fun SearchScreen(
         }
         delay(350)
         busy = true
-        live = runCatching { liveCatalog!!.channels(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
-            .getOrDefault(emptyList())
-        movies = runCatching { movieCatalog!!.items(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
-            .getOrDefault(emptyList())
-        series = runCatching { seriesCatalog!!.items(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
-            .getOrDefault(emptyList())
+        val result = kotlinx.coroutines.coroutineScope {
+            val liveJob = async(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { liveCatalog!!.channels(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
+                    .getOrDefault(emptyList())
+            }
+            val movieJob = async(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { movieCatalog!!.items(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
+                    .getOrDefault(emptyList())
+            }
+            val seriesJob = async(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { seriesCatalog!!.items(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
+                    .getOrDefault(emptyList())
+            }
+            Triple(liveJob.await(), movieJob.await(), seriesJob.await())
+        }
+        live = result.first
+        movies = result.second
+        series = result.third
         busy = false
     }
 

@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +35,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -61,28 +59,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.azeyn.player.data.DurationStore
 import com.azeyn.player.data.FavoriteItem
 import com.azeyn.player.data.FavoritesRepository
 import com.azeyn.player.data.LiveCatalog
 import com.azeyn.player.data.LiveChannel
 import com.azeyn.player.data.NowNext
-import com.azeyn.player.data.PlaybackHistoryItem
 import com.azeyn.player.data.PlaybackHistoryRepository
 import com.azeyn.player.data.PlaylistConfig
 import com.azeyn.player.data.PlaylistRepository
 import com.azeyn.player.data.RecentChannels
-import com.azeyn.player.data.VodCatalog
 import com.azeyn.player.data.VodItem
 import com.azeyn.player.data.VodKind
 import com.azeyn.player.data.VodMeta
 import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.AzIcons
-import com.azeyn.player.ui.FocusRow
+import com.azeyn.player.ui.DevicePerf
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.glass
-import com.azeyn.player.ui.glassLight
 import com.azeyn.player.ui.neonGlow
 import com.azeyn.player.ui.neonFocus
 import com.azeyn.player.ui.neonFrame
@@ -90,6 +84,7 @@ import com.azeyn.player.ui.stopAtBottom
 import com.azeyn.player.ui.live.LivePlayerScreen
 import com.azeyn.player.ui.player.PlayerEntry
 import com.azeyn.player.ui.player.VodPlayerScreen
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -100,6 +95,11 @@ private const val ROW_LENGTH = 20
 private const val HERO_COUNT = 6
 /** At most this many tiles per row on Home. */
 private const val ROW_MAX = 6
+/** Poster decode target for shelf tiles (2:3 at ~112 dp on 2x). */
+private const val POSTER_DECODE_W = 224
+private const val POSTER_DECODE_H = 336
+private const val HERO_DECODE_W = 960
+private const val HERO_DECODE_H = 540
 
 /**
  * Everything the start page shows, kept by the app while other pages or the
@@ -148,12 +148,12 @@ fun HomeScreen(
     onOpenSeries: (VodItem) -> Unit,
     onShowAllMovies: () -> Unit = {},
     onShowAllSeries: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
     openFullscreen: ((@Composable () -> Unit)?) -> Unit,
     state: HomeState = remember { HomeState() }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val lowEnd = remember { DevicePerf.constrained(context) }
     var playlist by state::playlist
     var playlistsLoaded by state::playlistsLoaded
     var heroes by state::heroes
@@ -166,31 +166,63 @@ fun HomeScreen(
     var liveNow by state::liveNow
 
     LaunchedEffect(Unit) {
-        if (!playlistsLoaded) playlist = runCatching { repository.all().firstOrNull() }.getOrNull()
+        if (!playlistsLoaded) {
+            playlist = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { repository.all().firstOrNull() }.getOrNull()
+            }
+        }
         playlistsLoaded = true
     }
     val source = playlist
+    // First paint: newest rows only. Personal shelves + hero details follow after a frame.
     LaunchedEffect(source?.id) {
         if (source == null) return@LaunchedEffect
         val movies = com.azeyn.player.data.Catalogs.vod(context, source, VodKind.MOVIES)
         val series = com.azeyn.player.data.Catalogs.vod(context, source, VodKind.SERIES)
-        // Everything heavy is loaded once and kept; coming back only refreshes
-        // the personal rows (continue watching, favorites, recent channels).
         val firstVisit = state.loadedFor != source.id
-        val newestMovies = if (firstVisit) runCatching { movies.newest(ROW_LENGTH) }.getOrDefault(emptyList()) else newMovies.orEmpty()
         if (firstVisit) {
-            newMovies = newestMovies
-            newSeries = runCatching { series.newest(ROW_LENGTH) }.getOrDefault(emptyList())
+            val newest = kotlinx.coroutines.coroutineScope {
+                val m = async(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { movies.newest(ROW_LENGTH) }.getOrDefault(emptyList())
+                }
+                val s = async(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { series.newest(ROW_LENGTH) }.getOrDefault(emptyList())
+                }
+                m.await() to s.await()
+            }
+            newMovies = newest.first
+            newSeries = newest.second
+            heroes = newest.first.take(HERO_COUNT).map { HeroItem(it) }
+            state.loadedFor = source.id
         }
-
-        // Posters for history and favorites, found by title.
+        // Let the first frames draw before history / favorites / full poster index.
+        kotlinx.coroutines.yield()
+        val history = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { PlaybackHistoryRepository(context.applicationContext).all() }.getOrDefault(emptyList())
+        }
+        val favorites = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { FavoritesRepository(context.applicationContext).all() }.getOrDefault(emptyList())
+        }
+        val neededTitles = LinkedHashSet<String>().apply {
+            history.forEach { add(normalize(it.title)) }
+            favorites.forEach { add(normalize(it.title)) }
+        }
         val posters = state.posters ?: HashMap<String, String>().also { map ->
-            runCatching { (movies.items(null) + series.items(null)) }.getOrDefault(emptyList()).forEach { item ->
+            // Prefer newest covers; only scan full catalogs when personal rows need titles.
+            (newMovies.orEmpty() + newSeries.orEmpty()).forEach { item ->
                 item.posterUrl?.let { map.putIfAbsent(normalize(item.name), it) }
+            }
+            if (neededTitles.any { it !in map }) {
+                runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        (movies.items(null) + series.items(null)).forEach { item ->
+                            item.posterUrl?.let { map.putIfAbsent(normalize(item.name), it) }
+                        }
+                    }
+                }
             }
             state.posters = map
         }
-        val history = runCatching { PlaybackHistoryRepository(context.applicationContext).all() }.getOrDefault(emptyList())
         continueShelf = history.filter { it.positionMs > 0L }.take(ROW_LENGTH).map { entry ->
             val playlistId = entry.playlistId ?: source.id
             ShelfEntry(
@@ -199,39 +231,45 @@ fun HomeScreen(
                 posters[normalize(entry.title)], entry.positionMs, DurationStore.get(context, entry.url)
             )
         }
-        val favorites = runCatching { FavoritesRepository(context.applicationContext).all() }.getOrDefault(emptyList())
         favoriteShelf = favorites.filter { it.subtitle != "Live TV" }.take(ROW_LENGTH).map { fav: FavoriteItem ->
             ShelfEntry(
                 fav.title, fav.subtitle, fav.streamUrl, fav.playlistId, fav.key,
                 posters[normalize(fav.title)], 0L, DurationStore.get(context, fav.streamUrl)
             )
         }
-
         if (!firstVisit) return@LaunchedEffect
-        state.loadedFor = source.id
-        // Feature: newest movies, details loaded one by one.
-        val picks = newestMovies.take(HERO_COUNT)
-        heroes = picks.map { HeroItem(it) }
+        // Hero details: first slide immediately; remaining slides stagger in (slower on low-end).
+        val picks = newMovies.orEmpty().take(HERO_COUNT)
         picks.forEachIndexed { i, item ->
+            if (i > 0) delay(if (lowEnd) 900 else 120)
             runCatching { movies.movieDetails(item) }.onSuccess { (meta, url) ->
                 heroes = heroes.toMutableList().also { list -> if (i < list.size) list[i] = HeroItem(item, meta, url) }
             }
+            kotlinx.coroutines.yield()
         }
     }
     LaunchedEffect(source?.id) {
         if (source == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(if (lowEnd) 400 else 80)
         val recent = RecentChannels.limit(RecentChannels.all(context, source.id))
         if (recent.isEmpty()) return@LaunchedEffect
         if (liveNow.map { it.key } == recent.map { it.key }) return@LaunchedEffect
-        val all = runCatching { com.azeyn.player.data.Catalogs.live(context, source).channels(null) }.getOrDefault(emptyList()).associateBy { it.key }
+        val all = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.azeyn.player.data.Catalogs.live(context, source).channels(null) }.getOrDefault(emptyList())
+        }.associateBy { it.key }
         liveNow = recent.mapNotNull { all[it.key] }
     }
-    // Sport from the guide: loaded with the playlist, refreshed every 10 minutes while Home is open.
+    // Sport guide is expensive (many EPG calls) — defer past first paint, refresh slowly.
     LaunchedEffect(source?.id) {
         if (source == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(if (lowEnd) 2_500 else 800)
         val catalog = com.azeyn.player.data.Catalogs.live(context, source)
         while (true) {
-            sports = runCatching { com.azeyn.player.data.SportsGuide.events(catalog, source.id) }.getOrDefault(sports.orEmpty())
+            sports = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    com.azeyn.player.data.SportsGuide.events(catalog, source.id)
+                }
+            }.getOrDefault(sports.orEmpty())
             kotlinx.coroutines.delay(10 * 60_000L)
         }
     }
@@ -258,7 +296,6 @@ fun HomeScreen(
     }
 
     val liveCatalog = remember(source.id) { com.azeyn.player.data.Catalogs.live(context, source) }
-    val movieCatalog = remember(source.id) { com.azeyn.player.data.Catalogs.vod(context, source, VodKind.MOVIES) }
 
     fun playShelf(entry: ShelfEntry) {
         openFullscreen {
@@ -466,9 +503,11 @@ private fun TopBar(source: PlaylistConfig) {
 private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (HeroItem) -> Unit, onTrailer: (HeroItem) -> Unit) {
     var page by rememberSaveable { mutableIntStateOf(0) }
     var focusedInside by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val light = remember(context) { DevicePerf.lightEffects(context) }
     LaunchedEffect(items.size, focusedInside, page) {
         if (focusedInside || items.size < 2) return@LaunchedEffect
-        delay(9_000)
+        delay(if (light) 14_000 else 9_000)
         page = (page + 1) % items.size
     }
     val current = items[page.coerceIn(0, items.size - 1)]
@@ -479,24 +518,37 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
         Modifier.fillMaxWidth().height(330.dp)
             .onFocusChanged { focusedInside = it.hasFocus }
     ) {
-        Crossfade(current, animationSpec = tween(900), label = "hero", modifier = Modifier.align(Alignment.TopEnd)) { hero ->
+        // Low-end: swap image without Offscreen + DstIn (GPU fill-rate killers on old TVs).
+        if (light) {
             NetImage(
-                hero.meta?.backdropUrl ?: hero.item.posterUrl,
-                Modifier.fillMaxWidth(0.68f).fillMaxHeight()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            Brush.horizontalGradient(0f to Color.Transparent, 0.45f to Color.Black),
-                            blendMode = BlendMode.DstIn
-                        )
-                        drawRect(
-                            Brush.verticalGradient(0.55f to Color.Black, 1f to Color.Transparent),
-                            blendMode = BlendMode.DstIn
-                        )
-                    },
-                contentScale = ContentScale.Crop
+                current.meta?.backdropUrl ?: current.item.posterUrl,
+                Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).fillMaxHeight(),
+                contentScale = ContentScale.Crop,
+                decodeWidth = HERO_DECODE_W,
+                decodeHeight = HERO_DECODE_H
             )
+        } else {
+            Crossfade(current, animationSpec = tween(900), label = "hero", modifier = Modifier.align(Alignment.TopEnd)) { hero ->
+                NetImage(
+                    hero.meta?.backdropUrl ?: hero.item.posterUrl,
+                    Modifier.fillMaxWidth(0.68f).fillMaxHeight()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                Brush.horizontalGradient(0f to Color.Transparent, 0.45f to Color.Black),
+                                blendMode = BlendMode.DstIn
+                            )
+                            drawRect(
+                                Brush.verticalGradient(0.55f to Color.Black, 1f to Color.Transparent),
+                                blendMode = BlendMode.DstIn
+                            )
+                        },
+                    contentScale = ContentScale.Crop,
+                    decodeWidth = HERO_DECODE_W,
+                    decodeHeight = HERO_DECODE_H
+                )
+            }
         }
         // Soft light-to-dark wash so title/meta never sit on a washed-out backdrop alone.
         Box(
@@ -573,16 +625,18 @@ private fun Chip(text: String, accent: Boolean = false) {
 @Composable
 private fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, primary: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "pill")
+    val context = LocalContext.current
+    val light = remember(context) { DevicePerf.lightEffects(context) }
+    val scale by animateFloatAsState(if (focused && !light) 1.06f else 1f, label = "pill")
     val shape = RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm)
     val tint = if (primary) Color.White else Color(0xFF0B1220)
     Row(
         Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .shadow(if (focused) 12.dp else 0.dp, shape)
+            .then(if (light) Modifier else Modifier.shadow(if (focused) 12.dp else 0.dp, shape))
             .then(
                 when {
-                    focused -> Modifier.neonFocus(true)
+                    focused -> Modifier.neonFocus(true, light = light)
                     primary -> Modifier.clip(shape).background(Az.Violet)
                     else -> Modifier
                         .clip(shape)
@@ -629,7 +683,9 @@ private fun Shelf(entries: List<ShelfEntry>, tile: @Composable (ShelfEntry) -> U
 @Composable
 private fun FocusTile(width: Dp, onClick: () -> Unit, content: @Composable (Boolean) -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "tile")
+    val context = LocalContext.current
+    val light = remember(context) { DevicePerf.lightEffects(context) }
+    val scale by animateFloatAsState(if (focused && !light) 1.06f else 1f, label = "tile")
     Column(
         Modifier
             .width(width)
@@ -641,17 +697,22 @@ private fun FocusTile(width: Dp, onClick: () -> Unit, content: @Composable (Bool
 
 @Composable
 private fun PosterTile(title: String, caption: String?, posterUrl: String?, progress: Float?, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val light = remember(context) { DevicePerf.lightEffects(context) }
     FocusTile(112.dp, onClick) { focused ->
         val shape = androidx.compose.ui.graphics.RectangleShape
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
-                .neonGlow(shape, focused)
+                .neonGlow(shape, focused, light = light)
                 .clip(shape)
                 .background(Az.Surface)
                 .neonFrame(focused)
         ) {
             if (posterUrl != null) {
-                NetImage(posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                NetImage(
+                    posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                    decodeWidth = POSTER_DECODE_W, decodeHeight = POSTER_DECODE_H
+                )
             } else {
                 Box(
                     Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2A4A80), Color(0xFF0E1A30)))),
@@ -675,12 +736,17 @@ private fun PosterTile(title: String, caption: String?, posterUrl: String?, prog
 
 @Composable
 private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> Unit) {
-    val info by produceState<NowNext?>(null, channel.key) { value = runCatching { catalog.nowNext(channel) }.getOrNull() }
+    val context = LocalContext.current
+    val light = remember(context) { DevicePerf.lightEffects(context) }
+    val info by produceState<NowNext?>(null, channel.key, light) {
+        if (light) delay(600)
+        value = runCatching { catalog.nowNext(channel) }.getOrNull()
+    }
     FocusTile(230.dp, onClick) { focused ->
         val shape = RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm)
         Column(
             Modifier.fillMaxWidth()
-                .shadow(if (focused) 14.dp else 0.dp, shape)
+                .then(if (light) Modifier else Modifier.shadow(if (focused) 14.dp else 0.dp, shape))
                 .then(
                     if (focused) Modifier.clip(shape).background(Az.FocusFill).border(2.dp, Az.Accent, shape)
                     else Modifier.glass(shape)
@@ -696,7 +762,10 @@ private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> 
                     if (channel.displayLogo.isNullOrBlank()) {
                         Text(initials(channel.name), color = Az.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     } else {
-                        NetImage(channel.displayLogo, Modifier.fillMaxSize().padding(4.dp))
+                        NetImage(
+                            channel.displayLogo, Modifier.fillMaxSize().padding(4.dp),
+                            decodeWidth = 72, decodeHeight = 72
+                        )
                     }
                 }
                 Spacer(Modifier.width(12.dp))

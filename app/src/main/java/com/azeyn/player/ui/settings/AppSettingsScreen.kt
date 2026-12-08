@@ -62,8 +62,7 @@ fun AppSettingsScreen(
     onAddPlaylist: () -> Unit = {},
     onEditPlaylist: (PlaylistConfig) -> Unit = {},
     onDeletePlaylist: (String) -> Unit = {},
-    playlistsVersion: Int = 0,
-    @Suppress("UNUSED_PARAMETER") onBackdropChanged: () -> Unit = {}
+    playlistsVersion: Int = 0
 ) {
     var message by remember { mutableStateOf<String?>(null) }
     var category by remember { mutableStateOf(SettingsCategory.LOOK) }

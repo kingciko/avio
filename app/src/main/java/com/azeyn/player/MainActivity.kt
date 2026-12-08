@@ -32,7 +32,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
 import com.azeyn.player.ui.glass
-import com.azeyn.player.ui.glassLight
 import com.azeyn.player.ui.neonFocus
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -273,7 +272,6 @@ private fun AzeynApp() {
         }
     }
 
-    val backdrop = remember { com.azeyn.player.ui.BackdropState() }
     val homeState = remember(refreshPlaylists) { com.azeyn.player.ui.home.HomeState() }
     val contentEntry = remember { com.azeyn.player.ui.ContentEntry() }
 
@@ -400,6 +398,7 @@ private fun AzeynApp() {
         val screenH = maxHeight
         Box(Modifier.fillMaxSize().background(com.azeyn.player.ui.Az.Bg)) {
             val wallpaper = com.azeyn.player.ui.BackgroundVideoSetting.image
+            val bg = com.azeyn.player.ui.BackgroundVideoSetting
             if (wallpaper != null) {
                 coil3.compose.AsyncImage(
                     model = java.io.File(wallpaper), contentDescription = null,
@@ -407,8 +406,18 @@ private fun AzeynApp() {
                     modifier = Modifier.fillMaxSize()
                 )
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
-            } else if (com.azeyn.player.ui.BackgroundVideoSetting.enabled && liveState.player == null) {
+            } else if (bg.useAnimated(context) && liveState.player == null) {
+                // Full-screen ExoPlayer loop — only on capable devices.
                 com.azeyn.player.ui.BackgroundVideo(Modifier.fillMaxSize())
+            } else if (bg.enabled && liveState.player == null) {
+                // Low-end: static brand wallpaper instead of the decoder loop.
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(com.azeyn.player.R.drawable.bg_azeyn),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
             }
             Column(
                 Modifier.fillMaxSize()
@@ -494,7 +503,6 @@ private fun AzeynApp() {
                             onOpenSeries = { seriesState.detail = it; selected = "Serien" },
                             onShowAllMovies = { movieState.groupId = null; movieState.detail = null; selected = "Filme" },
                             onShowAllSeries = { seriesState.groupId = null; seriesState.detail = null; selected = "Serien" },
-                            onOpenSettings = { selected = "Einstellungen" },
                             openFullscreen = { fullscreen = it },
                             state = homeState
                         )
@@ -512,8 +520,7 @@ private fun AzeynApp() {
                                     .onFailure { statusMessage = it.message ?: tr("Löschen fehlgeschlagen.") }
                             }
                         },
-                        playlistsVersion = refreshPlaylists,
-                        onBackdropChanged = { backdrop.reload(context) }
+                        playlistsVersion = refreshPlaylists
                     )
                     selected == "EPG" -> EpgScreen(repository)
                     selected == "Playlists" -> PlaylistListScreen(
@@ -1376,76 +1383,5 @@ private fun PlaybackHistoryScreen() {
 @Composable private fun PlaceholderScreen(title:String) {
     Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center) {
         Column(horizontalAlignment=Alignment.CenterHorizontally){Text(tr(title),color=com.azeyn.player.ui.Az.Text,fontSize=30.sp,fontWeight=FontWeight.Bold);Text(tr("Dieser Bereich wird als nächstes angebunden."),color=Muted)}
-    }
-}
-
-/**
- * A media server (Jellyfin, Emby or Plex) in its own menu entry: the server's
- * libraries as tabs, each shown like the movie/series pages.
- */
-@Composable
-private fun MediaServerScreen(
-    repository: PlaylistRepository,
-    type: com.azeyn.player.data.MediaServerType,
-    server: PlaylistConfig,
-    viewId: String?,
-    onView: (String) -> Unit,
-    states: HashMap<String, VodState>,
-    openFullscreen: ((@Composable () -> Unit)?) -> Unit
-) {
-    val context = LocalContext.current
-    // Keyed on the server, not its address: Plex may switch to another address on its own.
-    var attempt by remember { mutableStateOf(0) }
-    var views by remember(server.id, server.username, attempt) { mutableStateOf<List<Triple<String, String, String>>?>(null) }
-    var error by remember(server.id, server.username, attempt) { mutableStateOf<String?>(null) }
-    LaunchedEffect(server.id, server.username, attempt) {
-        runCatching {
-            if (type == com.azeyn.player.data.MediaServerType.PLEX)
-                com.azeyn.player.data.PlexClient(server, com.azeyn.player.data.MediaServers.plexClientId(context)).views()
-            else com.azeyn.player.data.JellyfinClient(server).views()
-        }
-            .onSuccess { views = it }
-            .onFailure {
-                com.azeyn.player.data.AppLog.e(type.label, "Bibliotheken nicht lesbar", it)
-                error = it.message ?: "${type.label} ist nicht erreichbar."
-            }
-    }
-    val list = views
-    when {
-        error != null -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(error!!, color = com.azeyn.player.ui.Az.Error, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                com.azeyn.player.ui.TvPill("Erneut versuchen", selected = true) { attempt++ }
-            }
-        }
-        list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Cyan) }
-        list.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(tr("Auf dem Server gibt es keine Film- oder Serienbibliothek."), color = Muted)
-        }
-        else -> {
-            val current = list.firstOrNull { it.first == viewId } ?: list.first()
-            Column(Modifier.fillMaxSize()) {
-                LazyRow(
-                    contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(list.size) { i ->
-                        val view = list[i]
-                        com.azeyn.player.ui.TvPill(view.second, selected = view.first == current.first) { onView(view.first) }
-                    }
-                }
-                Box(Modifier.weight(1f)) {
-                    key(current.first) {
-                        val kind = if (current.third == "tvshows") VodKind.SERIES else VodKind.MOVIES
-                        val state = states.getOrPut(type.id + "/" + current.first) { VodState() }
-                        VodScreen(
-                            repository, kind, state,
-                            fixedSource = server.copy(id = type.id + "/" + current.first),
-                            openFullscreen = openFullscreen
-                        )
-                    }
-                }
-            }
-        }
     }
 }

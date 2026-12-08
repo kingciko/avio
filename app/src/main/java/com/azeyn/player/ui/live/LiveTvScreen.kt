@@ -150,7 +150,8 @@ class LiveTvState {
 
 /**
  * Live TV: three columns — categories | channel list | preview + info.
- * Focusing a channel never starts the preview; only explicit play does.
+ * Focus alone never starts playback. First OK on a channel starts the small
+ * preview; a second OK on the same channel opens the full-screen player.
  */
 @Composable
 fun LiveTvScreen(
@@ -290,6 +291,20 @@ fun LiveTvScreen(
         ) {
             runCatching { com.azeyn.player.data.RecentChannels.add(context.applicationContext, source.id, channel) }
             openFull(channels, index)
+        }
+    }
+
+    /** First OK → preview pane; second OK on the same channel → fullscreen. */
+    fun onChannelOk(index: Int) {
+        val channel = channels.getOrNull(index) ?: return
+        if (state.previewChannel?.key == channel.key) {
+            playLive(index)
+            return
+        }
+        com.azeyn.player.data.PinPrompt.ask(
+            com.azeyn.player.data.ParentalControl.channelReason(source.id, channel.groupId)
+        ) {
+            state.play(context, source.id, channel)
         }
     }
 
@@ -438,7 +453,7 @@ fun LiveTvScreen(
                         modifier = if (index == 0) Modifier.focusRequester(firstChannelFocus) else Modifier,
                         onLeft = { if (!searching) focusSelectedGroup() },
                         onFocused = { state.focusedChannel = channel },
-                        onClick = { playLive(index) },
+                        onClick = { onChannelOk(index) },
                         onFavorite = { toggleFavorite(channel) }
                     )
                 }
@@ -447,7 +462,7 @@ fun LiveTvScreen(
 
         Spacer(Modifier.width(AzSpace.sm))
 
-        // Column 3: preview + info (preview starts only via explicit button)
+        // Column 3: preview + info (starts via OK / Vorschau button, never on focus)
         Column(
             Modifier
                 .weight(0.95f)
@@ -482,7 +497,7 @@ fun LiveTvScreen(
                 } else {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NetImage(infoChannel?.displayLogo, Modifier.size(64.dp))
-                        Text(tr("Vorschau startet nicht automatisch"), color = Az.Muted, fontSize = 12.sp)
+                        Text(tr("OK: Vorschau · erneut OK: Vollbild"), color = Az.Muted, fontSize = 12.sp)
                     }
                 }
             }

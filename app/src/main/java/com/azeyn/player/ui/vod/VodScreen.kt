@@ -326,12 +326,16 @@ fun VodScreen(
 @Composable
 fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val scale by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.06f else 1f, label = "poster")
+    val context = LocalContext.current
+    val light = remember(context) { com.azeyn.player.ui.DevicePerf.lightEffects(context) }
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        if (focused && !light) 1.06f else 1f, label = "poster"
+    )
     val shape = RoundedCornerShape(com.azeyn.player.ui.AzRadii.poster)
     Column(
         Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .neonGlow(shape, focused)
+            .neonGlow(shape, focused, light = light)
             .clip(shape)
             .background(if (focused) Az.Elevated else Az.Surface)
             .neonFrame(focused)
@@ -339,7 +343,10 @@ fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () ->
             .clickable(onClick = onClick)
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
-            NetImage(posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            NetImage(
+                posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                decodeWidth = 240, decodeHeight = 360
+            )
             badge?.let {
                 Text(
                     it, color = Az.Accent, fontSize = 11.sp,
@@ -571,14 +578,18 @@ private fun DetailFrame(
     Box(Modifier.fillMaxSize()) {
         val backdrop = meta?.backdropUrl ?: item.posterUrl
         if (backdrop != null) {
-            NetImage(backdrop, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            NetImage(
+                backdrop, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                decodeWidth = 1280, decodeHeight = 720
+            )
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Az.Bg, Az.Bg.copy(alpha = 0.85f), Az.Bg.copy(alpha = 0.55f)))))
         }
         Row(Modifier.fillMaxSize().padding(24.dp)) {
             NetImage(
                 item.posterUrl,
                 Modifier.width(180.dp).aspectRatio(2f / 3f),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
+                decodeWidth = 360, decodeHeight = 540
             )
             Spacer(Modifier.width(24.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
