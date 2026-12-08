@@ -70,7 +70,7 @@ fun LogDownloadPanel(onDismiss: () -> Unit) {
                 else Text(if (failed) tr("Kein Netzwerk") else "…", color = Color.Black)
             }
             Column(Modifier.width(320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr("Protokoll aufs Handy"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Protokoll aufs Handy"), color = Az.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
                     tr("Handy ins gleiche WLAN, QR-Code scannen – die Datei „avio-protokoll.txt“ wird heruntergeladen. ") +
                         "Zugangsdaten und Serveradressen sind darin unkenntlich gemacht.",

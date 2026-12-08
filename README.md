@@ -7,13 +7,13 @@ Native Android player for Android TV, Google TV, Fire TV, phones and tablets. Th
 - One shared profile; no user-profile switching.
 - Playlist formats: Xtream Codes and M3U URL, with optional XMLTV EPG URL.
 - Monthly, Annual and Lifetime licenses are planned for purchase and management on the AVIO website only; no in-app purchases.
-- Dark blue palette with frosted-glass surfaces and a dynamic background.
+- Material-inspired Light/Dark themes with selectable Blue or Turquoise accents; horizontal top navigation.
 
 ## Technology
 Kotlin, Jetpack Compose, Android Media3/ExoPlayer, OkHttp, DataStore Preferences and Android Keystore AES-GCM.
 
 ## Implemented on the development branch
-- Native Android app shell with responsive navigation rail and mobile bottom navigation.
+- Native Android app shell with horizontal top navigation (TV/tablet) and mobile bottom navigation.
 - Xtream and M3U playlist setup, editing and removal; credentials and EPG URLs are encrypted at rest.
 - M3U parsing and bounded playlist download; Xtream categories, live/VOD/series catalogs and playback URL construction.
 - XMLTV EPG parsing and programme guide with channel mapping and day navigation.

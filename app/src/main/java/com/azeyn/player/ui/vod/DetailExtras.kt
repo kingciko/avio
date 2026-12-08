@@ -95,7 +95,7 @@ fun DetailExtras(catalog: VodCatalog, item: VodItem, meta: VodMeta?, onOpen: (Vo
             }
         } else if (fallback.isNotEmpty()) {
             Heading("Besetzung")
-            Text(fallback.take(12).joinToString(" · "), color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
+            Text(fallback.take(12).joinToString(" · "), color = Az.Text.copy(alpha = 0.85f), fontSize = 14.sp)
         }
         if (actor != null && withActor.isNotEmpty()) {
             Heading("Mit ${actor.name} in deiner Mediathek")
@@ -111,7 +111,7 @@ fun DetailExtras(catalog: VodCatalog, item: VodItem, meta: VodMeta?, onOpen: (Vo
 @Composable
 private fun Heading(text: String) {
     Text(
-        text, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+        text, color = Az.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.padding(top = 14.dp, bottom = 2.dp)
     )
 }
@@ -156,11 +156,11 @@ private fun CastCard(member: CastMember, chosen: Boolean, onClick: () -> Unit) {
                 NetImage(member.photoUrl, Modifier.size(80.dp), contentScale = ContentScale.Crop)
             } else {
                 Text(member.name.split(' ').mapNotNull { it.firstOrNull()?.uppercase() }.take(2).joinToString(""),
-                    color = Color.White, fontWeight = FontWeight.Bold)
+                    color = Az.Text, fontWeight = FontWeight.Bold)
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(member.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        Text(member.name, color = Az.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         member.role?.let {
             Text(it, color = Az.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)

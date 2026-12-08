@@ -41,11 +41,9 @@ import kotlinx.coroutines.delay
 private val IntroBackground = Color(0xFF060B0F)
 
 /**
- * AVIO intro at app start: a short film (res/raw/intro.mp4) in which light
- * strands draw the play mark, followed by wordmark and claim. It is shown
- * centred and in full on every screen shape. Any key, a tap or Back skips
- * it; if the film cannot be played, the intro ends at once. The app loads
- * underneath in the meantime.
+ * AVIO splash at app start: short static logo film (res/raw/intro.mp4,
+ * ~2s, 16:9). Centred and fitted on every screen shape. Any key, tap or
+ * Back skips it; if playback fails, the intro ends at once.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
@@ -76,8 +74,8 @@ fun IntroScreen(onFinished: () -> Unit) {
     }
     LaunchedEffect(Unit) {
         runCatching { focus.requestFocus() }
-        // Safety net: never keep the app behind the intro.
-        delay(9000)
+        // Safety net: static splash is ~2s; never keep the app behind it.
+        delay(4500)
         ending = true
     }
     LaunchedEffect(ending) { if (ending) runCatching { player.volume = 0f; player.pause() } }

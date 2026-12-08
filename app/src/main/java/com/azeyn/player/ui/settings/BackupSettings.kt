@@ -123,7 +123,7 @@ internal fun BackupSettings(onMessage: (String) -> Unit) {
     }
 
     Text(
-        tr("Sichert Einstellungen, Playlists, Mediaserver, Favoriten, Jugendschutz und Erinnerungen in eine Datei – ") +
+        tr("Sichert Einstellungen, Playlists, Favoriten, Jugendschutz und Erinnerungen in eine Datei – ") +
             "geschützt mit deinem Passwort, auch auf einem anderen Gerät wiederherstellbar.",
         color = Az.Muted, fontSize = 12.sp
     )

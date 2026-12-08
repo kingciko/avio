@@ -35,9 +35,19 @@ object BackgroundVideoSetting {
 
     fun load(context: Context) {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        enabled = p.getBoolean("bg_video", true)
+        // First launch on weak boxes: solid theme background (no ExoPlayer loop).
+        // Once the user picks a value, that choice is kept.
+        enabled = if (p.contains("bg_video")) {
+            p.getBoolean("bg_video", true)
+        } else {
+            !DevicePerf.constrained(context)
+        }
         image = p.getString("bg_image", null)?.takeIf { java.io.File(it).exists() }
     }
+
+    /** Animated loop is too heavy for old decoder/GPU combos — use static art instead. */
+    fun useAnimated(context: Context): Boolean =
+        enabled && image == null && !DevicePerf.constrained(context)
 
     fun set(context: Context, on: Boolean) {
         enabled = on

@@ -2,17 +2,20 @@ package com.azeyn.player.ui
 
 import com.azeyn.player.ui.tr
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -22,6 +25,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -86,13 +91,13 @@ fun AvioSymbol(modifier: Modifier = Modifier, size: Dp = 40.dp, accent: Color = 
     }
 }
 
-/** "AVIO" in Manrope SemiBold with the silver gradient. */
+/** "Avio" in Manrope SemiBold with the silver gradient. */
 @Composable
 fun AvioWordmark(modifier: Modifier = Modifier, size: TextUnit = 26.sp) {
     Text(
-        tr("AVIO"), modifier,
+        tr("Avio"), modifier,
         style = TextStyle(brush = AvioWordBrush, fontFamily = Manrope, fontWeight = FontWeight.SemiBold,
-            fontSize = size, letterSpacing = 0.12.em)
+            fontSize = size, letterSpacing = 0.04.em)
     )
 }
 
@@ -106,11 +111,17 @@ fun AvioClaim(modifier: Modifier = Modifier, size: TextUnit = 11.sp, color: Colo
     )
 }
 
-/** Mark and wordmark side by side; optionally with the claim underneath. */
+/** Brand icon (blue A + play/waves) and wordmark; optionally with the claim underneath. */
 @Composable
 fun AvioLogo(modifier: Modifier = Modifier, size: TextUnit = 26.sp, showClaim: Boolean = false) {
+    val icon = (size.value * 1.45f).dp
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        AvioSymbol(size = (size.value * 1.45f).dp)
+        Image(
+            painter = painterResource(R.drawable.avio_icon),
+            contentDescription = tr("Avio"),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(icon).clip(RoundedCornerShape((icon.value * 0.22f).dp))
+        )
         Spacer(Modifier.width((size.value * 0.45f).dp))
         Column(verticalArrangement = Arrangement.spacedBy((-2).dp)) {
             AvioWordmark(size = size)

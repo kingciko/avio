@@ -358,7 +358,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
         val result = NowNext(
             now = programs.firstOrNull { it.startMs <= nowMs && nowMs < it.endMs },
             next = upcoming.firstOrNull(),
-            later = upcoming.drop(1).take(8)
+            later = upcoming.drop(1).take(12)
         )
         epgCache[channel.key] = nowMs to result
         return result

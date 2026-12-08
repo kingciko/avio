@@ -51,6 +51,7 @@ import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.live.LivePlayerScreen
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 
 private const val MAX_RESULTS = 25
@@ -86,12 +87,24 @@ fun SearchScreen(
         }
         delay(350)
         busy = true
-        live = runCatching { liveCatalog!!.channels(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
-            .getOrDefault(emptyList())
-        movies = runCatching { movieCatalog!!.items(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
-            .getOrDefault(emptyList())
-        series = runCatching { seriesCatalog!!.items(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
-            .getOrDefault(emptyList())
+        val result = kotlinx.coroutines.coroutineScope {
+            val liveJob = async(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { liveCatalog!!.channels(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
+                    .getOrDefault(emptyList())
+            }
+            val movieJob = async(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { movieCatalog!!.items(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
+                    .getOrDefault(emptyList())
+            }
+            val seriesJob = async(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { seriesCatalog!!.items(null).filter { normalize(it.name).contains(q) }.take(MAX_RESULTS) }
+                    .getOrDefault(emptyList())
+            }
+            Triple(liveJob.await(), movieJob.await(), seriesJob.await())
+        }
+        live = result.first
+        movies = result.second
+        series = result.third
         busy = false
     }
 
@@ -104,13 +117,17 @@ fun SearchScreen(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focusManager.moveFocus(FocusDirection.Down) }),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Az.Cyan,
-                unfocusedBorderColor = Az.Elevated,
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedLabelColor = Az.Cyan,
-                unfocusedLabelColor = Az.Muted
+                focusedBorderColor = Az.Accent,
+                unfocusedBorderColor = Az.Secondary,
+                focusedTextColor = Az.Text,
+                unfocusedTextColor = Az.Text,
+                focusedLabelColor = Az.Accent,
+                unfocusedLabelColor = Az.Muted,
+                focusedContainerColor = Az.Surface,
+                unfocusedContainerColor = Az.Surface,
+                cursorColor = Az.Accent
             ),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm),
             // On a TV remote, up/down leave the field instead of moving the cursor.
             modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -171,7 +188,7 @@ private fun ResultRow(title: String, imageUrl: String?, onClick: () -> Unit) {
     FocusRow(onClick = onClick) {
         NetImage(imageUrl, Modifier.size(40.dp))
         Spacer(Modifier.width(12.dp))
-        Text(title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(title, color = Az.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }
 

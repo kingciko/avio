@@ -104,7 +104,7 @@ object ExtraEpg {
         val list = synchronized(programmes) { matches[channel.key]?.let { programmes[it] } } ?: return null
         val now = System.currentTimeMillis()
         val upcoming = list.filter { it.startMs > now }
-        val result = NowNext(list.firstOrNull { it.startMs <= now && now < it.endMs }, upcoming.firstOrNull(), upcoming.drop(1).take(8))
+        val result = NowNext(list.firstOrNull { it.startMs <= now && now < it.endMs }, upcoming.firstOrNull(), upcoming.drop(1).take(12))
         return if (result.now == null && result.next == null) null else result
     }
 

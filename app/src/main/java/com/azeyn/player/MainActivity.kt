@@ -13,6 +13,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,7 +32,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
 import com.azeyn.player.ui.glass
-import com.azeyn.player.ui.glassLight
 import com.azeyn.player.ui.neonFocus
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
             android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         )
         com.azeyn.player.data.UiSizeSetting.load(this)
+        com.azeyn.player.data.ThemeSetting.load(this)
         com.azeyn.player.data.AccentSetting.load(this)
         com.azeyn.player.ui.BackgroundVideoSetting.load(this)
         com.azeyn.player.data.MediaServers.load(this)
@@ -159,14 +160,22 @@ class MainActivity : ComponentActivity() {
                         kotlinx.coroutines.delay(3 * 60_000L)
                     }
                 }
-                Box(Modifier.fillMaxSize().background(Color(0xFF101826))) {
-                    when {
-                        showIntro -> com.azeyn.player.ui.IntroScreen(onFinished = { showIntro = false })
-                        com.azeyn.player.data.License.locked -> com.azeyn.player.ui.LicenseLock(onExit = { finish() })
-                        else -> {
-                            AzeynApp()
-                            com.azeyn.player.ui.LicenseMessageBanner(Modifier.align(Alignment.TopCenter))
-                            com.azeyn.player.ui.PortalImportBanner(Modifier.align(Alignment.TopCenter))
+                com.azeyn.player.ui.IptvTheme {
+                    var profileSetupDone by androidx.compose.runtime.saveable.rememberSaveable {
+                        mutableStateOf(com.azeyn.player.data.Onboarding.isProfileDone(this@MainActivity))
+                    }
+                    Box(Modifier.fillMaxSize().background(com.azeyn.player.ui.Az.Bg)) {
+                        when {
+                            showIntro -> com.azeyn.player.ui.IntroScreen(onFinished = { showIntro = false })
+                            com.azeyn.player.data.License.locked -> com.azeyn.player.ui.LicenseLock(onExit = { finish() })
+                            profileSetupDone.not() -> com.azeyn.player.ui.FirstRunProfileScreen(
+                                onFinished = { profileSetupDone = true }
+                            )
+                            else -> {
+                                AzeynApp()
+                                com.azeyn.player.ui.LicenseMessageBanner(Modifier.align(Alignment.TopCenter))
+                                com.azeyn.player.ui.PortalImportBanner(Modifier.align(Alignment.TopCenter))
+                            }
                         }
                     }
                 }
@@ -199,9 +208,6 @@ private fun AzeynApp() {
     var fullscreen by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     val liveState = remember { LiveTvState() }
     val movieState = remember { VodState() }
-    // Jellyfin: chosen library and the browsing state of each library.
-    val serverViews = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
-    val serverStates = remember { HashMap<String, VodState>() }
     val seriesState = remember { VodState() }
     val context = LocalContext.current
     val activity = context as? android.app.Activity
@@ -209,18 +215,16 @@ private fun AzeynApp() {
     val scope = rememberCoroutineScope()
     val wide = LocalConfiguration.current.screenWidthDp >= 800
 
-    // Back: from a sub page to Home, on Home ask before leaving the app.
-    // Back walks out step by step: sub pages first (they handle Back
-    // themselves), then into the side menu, and from the menu it asks
-    // whether to close the app.
-    var railFocused by remember { mutableStateOf(false) }
-    // The menu shows only icons and folds out with names while it has focus.
-    val railOpen = railFocused
+    // Back: sub pages first, then Home, then confirm exit.
+    var navFocused by remember { mutableStateOf(false) }
     var showProfiles by remember { mutableStateOf(false) }
-    // Jellyfin appears as its own entry once it is connected in the settings.
-    val sections = MainSections + com.azeyn.player.data.MediaServerType.entries
-        .filter { com.azeyn.player.data.MediaServers.configs.containsKey(it) }.map { it.label } +
-        // Downloads appear in the menu once something was downloaded.
+    // First-run after profile: force playlist / Xtream until one source exists.
+    var needsPlaylistSetup by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(refreshPlaylists) {
+        needsPlaylistSetup = repository.all().none { it.kind == "XTREAM" || it.kind == "M3U" }
+    }
+    // Downloads appear in the menu once something was downloaded.
+    val sections = MainSections +
         (if (com.azeyn.player.data.Downloads.items.isNotEmpty()) listOf("Downloads") else emptyList())
     val navFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val backToMenu = remember { booleanArrayOf(false) }
@@ -229,8 +233,7 @@ private fun AzeynApp() {
         when {
             showAdd -> { showAdd = false; editingPlaylist = null }
             selected == "Playlists" -> selected = "Einstellungen"
-            wideScreen && !railFocused -> {
-                // Back may leave the page for the menu (otherwise only Left may).
+            wideScreen && !navFocused -> {
                 backToMenu[0] = true
                 runCatching { navFocus.requestFocus() }
                 backToMenu[0] = false
@@ -269,22 +272,22 @@ private fun AzeynApp() {
         }
     }
 
-    val backdrop = remember { com.azeyn.player.ui.BackdropState() }
     val homeState = remember(refreshPlaylists) { com.azeyn.player.ui.home.HomeState() }
     val contentEntry = remember { com.azeyn.player.ui.ContentEntry() }
 
-    MaterialTheme(colorScheme = darkColorScheme(background=Bg, surface=com.azeyn.player.ui.Az.SurfaceSolid, primary=Violet, secondary=Cyan, onBackground=Color.White, onSurface=Color.White)) {
+    // Theme colours already come from IptvTheme; keep composition for sleep/EPG hosts.
+    Box {
         // Sleep timer: when it runs out, playback stops and the player closes.
         LaunchedEffect(Unit) {
             while (true) {
                 kotlinx.coroutines.delay(10_000)
                 if (com.azeyn.player.playback.SleepTimer.expired()) {
                     com.azeyn.player.playback.SleepTimer.clear()
-                    // Stop playback and close AVIO completely, so the receiver's own
+                    // Stop playback and close the app completely, so the receiver's own
                     // energy saving (and HDMI-CEC) can put box and TV into standby.
                     fullscreen = null
-                    com.azeyn.player.data.AppLog.i("SleepTimer", "Abgelaufen – AVIO wird geschlossen")
-                    android.widget.Toast.makeText(context, tr("Schlaf-Timer: AVIO wird beendet"), android.widget.Toast.LENGTH_LONG).show()
+                    com.azeyn.player.data.AppLog.i("SleepTimer", "Abgelaufen – App wird geschlossen")
+                    android.widget.Toast.makeText(context, tr("Schlaf-Timer: App wird beendet"), android.widget.Toast.LENGTH_LONG).show()
                     kotlinx.coroutines.delay(1500)
                     activity?.finishAndRemoveTask()
                 }
@@ -302,7 +305,7 @@ private fun AzeynApp() {
             AlertDialog(
                 onDismissRequest = { dueReminder = null },
                 containerColor = com.azeyn.player.ui.Az.ElevatedSolid,
-                title = { Text(tr("Gleich beginnt"), color = Color.White) },
+                title = { Text(tr("Gleich beginnt"), color = com.azeyn.player.ui.Az.Text) },
                 text = {
                     Text(
                         reminder.title + "\n" + reminder.channelName + " · " +
@@ -347,8 +350,8 @@ private fun AzeynApp() {
             AlertDialog(
                 onDismissRequest = { confirmExit = false },
                 containerColor = com.azeyn.player.ui.Az.ElevatedSolid,
-                title = { Text(tr("App beenden?"), color = Color.White) },
-                text = { Text(tr("Möchtest du AVIO wirklich verlassen?"), color = Muted) },
+                title = { Text(tr("App beenden?"), color = com.azeyn.player.ui.Az.Text) },
+                text = { Text(tr("Möchtest du Avio Player wirklich verlassen?"), color = Muted) },
                 confirmButton = {
                     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
                     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -366,6 +369,27 @@ private fun AzeynApp() {
         val fullscreenContent = fullscreen
         if (fullscreenContent != null) {
             Box(Modifier.fillMaxSize().background(Color.Black)) { fullscreenContent() }
+        } else if (needsPlaylistSetup == true && !showAdd) {
+            // First-run playlist gate: reuse the same Login / PhoneSetup form.
+            Box(Modifier.fillMaxSize().background(com.azeyn.player.ui.Az.Bg).padding(com.azeyn.player.ui.ScreenFit.insets())) {
+                AddPlaylistScreen(
+                    initial = null,
+                    onBack = { },
+                    firstRun = true,
+                    onSave = { config ->
+                        scope.launch {
+                            runCatching { repository.save(config) }
+                                .onSuccess {
+                                    refreshPlaylists++
+                                    needsPlaylistSetup = false
+                                    statusMessage = tr("Playlist wurde lokal gespeichert.")
+                                    selected = "Home"
+                                }
+                                .onFailure { statusMessage = it.message ?: tr("Playlist konnte nicht gespeichert werden.") }
+                        }
+                    }
+                )
+            }
         } else
         androidx.compose.runtime.CompositionLocalProvider(com.azeyn.player.ui.LocalContentEntry provides contentEntry) {
         // Margin against overscan (Settings → Darstellung → Bildrand).
@@ -373,101 +397,83 @@ private fun AzeynApp() {
         val screenW = maxWidth
         val screenH = maxHeight
         Box(Modifier.fillMaxSize().background(com.azeyn.player.ui.Az.Bg)) {
-            // Animated wave loop behind the pages (paused while a channel plays in the preview).
             val wallpaper = com.azeyn.player.ui.BackgroundVideoSetting.image
+            val bg = com.azeyn.player.ui.BackgroundVideoSetting
             if (wallpaper != null) {
-                // Own wallpaper, slightly darkened so text stays readable.
                 coil3.compose.AsyncImage(
                     model = java.io.File(wallpaper), contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
-            } else if (com.azeyn.player.ui.BackgroundVideoSetting.enabled && liveState.player == null) {
+            } else if (bg.useAnimated(context) && liveState.player == null) {
+                // Full-screen ExoPlayer loop — only on capable devices.
                 com.azeyn.player.ui.BackgroundVideo(Modifier.fillMaxSize())
-            }
-            if (wide) {
-                val railShape = androidx.compose.ui.graphics.RectangleShape
-                // Open: only as wide as the longest name needs (never wider than RAIL_OPEN).
-                val density = androidx.compose.ui.platform.LocalDensity.current
-                var railWidth by remember { mutableStateOf(RAIL_ICONS) }
-                Box(
-                    // Anthracite menu panel.
-                    Modifier.zIndex(1f)
-                        .then(
-                            if (railOpen) Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).widthIn(min = RAIL_ICONS, max = RAIL_OPEN)
-                            else Modifier.width(RAIL_ICONS)
-                        )
-                        .fillMaxHeight()
-                        .onSizeChanged { railWidth = with(density) { it.width.toDp() } }
-                        // Dark panel with a soft shadow towards the page, no coloured line.
-                        .shadow(if (railOpen) 18.dp else 10.dp, railShape, clip = false,
-                            ambientColor = Color.Black, spotColor = Color.Black)
-                        .clip(railShape)
-                        .background(com.azeyn.player.ui.Az.Rail)
-                        .onFocusChanged { railFocused = it.hasFocus }
-                ) {
-                Column(
-                    Modifier.fillMaxHeight()
-                        .padding(horizontal = 10.dp, vertical = 18.dp)
-                        .verticalScroll(rememberScrollState())
-                        // Nothing lies left of the menu: keep focus here instead of losing it off-screen.
-                        .onPreviewKeyEvent { event ->
-                            if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                            when (event.key) {
-                                androidx.compose.ui.input.key.Key.DirectionLeft -> true
-                                // Right: into the page at its remembered group, not the item beside the menu.
-                                androidx.compose.ui.input.key.Key.DirectionRight ->
-                                    contentEntry.focus?.let { it(); true } ?: false
-                                else -> false
-                            }
-                        }
-                ) {
-                    // Top: AVIO; the sections sit in the middle; profile and Settings at the bottom.
-                    Brand(compact = !railOpen)
-                    Spacer(Modifier.height(12.dp))
-                    sections.forEach {
-                        NavItem(navIcon(it), it, selected == it && !showAdd, railOpen,
-                            if (selected == it) Modifier.focusRequester(navFocus) else Modifier
-                        ) { selected = it; showAdd = false; statusMessage = null }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    com.azeyn.player.ui.ProfileButton(expanded = railOpen) { showProfiles = true }
-                    Spacer(Modifier.height(4.dp))
-                    NavItem(com.azeyn.player.ui.AzIcons.Settings, "Settings", (selected == "Einstellungen" || selected == "Playlists") && !showAdd, railOpen,
-                        if (selected == "Einstellungen" || selected == "Playlists") Modifier.focusRequester(navFocus) else Modifier
-                    ) {
-                        selected = "Einstellungen"; showAdd = false; statusMessage = null
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                }
+            } else if (bg.enabled && liveState.player == null) {
+                // Low-end: static brand wallpaper instead of the decoder loop.
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(com.azeyn.player.R.drawable.bg_azeyn),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
             }
             Column(
-                // The folded-out menu lies over the page, so the page does not jump.
-                Modifier.fillMaxSize().padding(start = if (wide) RAIL_ICONS + 8.dp else 0.dp)
-                    // Leaving the page towards the menu only works with Left (or Back).
+                Modifier.fillMaxSize()
                     .focusProperties {
                         onExit = {
-                            if (requestedFocusDirection != androidx.compose.ui.focus.FocusDirection.Left && !backToMenu[0]) cancelFocusChange()
+                            if (requestedFocusDirection != androidx.compose.ui.focus.FocusDirection.Up && !backToMenu[0]) cancelFocusChange()
                         }
                     }
                     .focusGroup()
             ) {
-                if (!wide) Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically) {
-                    com.azeyn.player.ui.ProfileButton(expanded = false) { showProfiles = true }
-                    Spacer(Modifier.width(12.dp))
-                    Brand()
+                if (wide) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(com.azeyn.player.ui.Az.Rail.copy(alpha = 0.96f))
+                            .onFocusChanged { navFocused = it.hasFocus }
+                            .padding(horizontal = 20.dp, vertical = 10.dp)
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                when (event.key) {
+                                    androidx.compose.ui.input.key.Key.DirectionUp -> true
+                                    androidx.compose.ui.input.key.Key.DirectionDown ->
+                                        contentEntry.focus?.let { it(); true } ?: false
+                                    else -> false
+                                }
+                            },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Brand()
+                        Spacer(Modifier.width(18.dp))
+                        Row(
+                            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            sections.forEach { item ->
+                                val active = selected == item && !showAdd
+                                com.azeyn.player.ui.AzNavTab(
+                                    icon = navIcon(item),
+                                    label = item,
+                                    active = active,
+                                    onClick = { selected = item; showAdd = false; statusMessage = null },
+                                    modifier = if (active) Modifier.focusRequester(navFocus) else Modifier
+                                )
+                            }
+                        }
+                        com.azeyn.player.ui.ProfileButton(expanded = true) { showProfiles = true }
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        com.azeyn.player.ui.ProfileButton(expanded = false) { showProfiles = true }
+                        Spacer(Modifier.width(12.dp))
+                        Brand()
+                    }
                 }
-                // Live TV, movies, series and Jellyfin sit on a grey layer (70 % see-through)
-                // over the animated background so text stays easy to read.
-                Box(
-                    Modifier.weight(1f).fillMaxWidth().then(
-                        if ((selected in listOf("Live TV", "Filme", "Serien") || com.azeyn.player.data.MediaServerType.ofLabel(selected) != null) && !showAdd)
-                            Modifier.background(Color(0xFF2A2C30).copy(alpha = 0.30f))
-                        else Modifier
-                    )
-                ) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     showAdd -> AddPlaylistScreen(
                         initial = editingPlaylist,
@@ -479,6 +485,7 @@ private fun AzeynApp() {
                                     .onSuccess {
                                         com.azeyn.player.data.AppLog.i("Playlist", "Gespeichert: Typ ${config.kind}")
                                         refreshPlaylists++
+                                        needsPlaylistSetup = false
                                         statusMessage = tr("Playlist wurde lokal gespeichert.")
                                         showAdd = false
                                         editingPlaylist = null
@@ -496,7 +503,6 @@ private fun AzeynApp() {
                             onOpenSeries = { seriesState.detail = it; selected = "Serien" },
                             onShowAllMovies = { movieState.groupId = null; movieState.detail = null; selected = "Filme" },
                             onShowAllSeries = { seriesState.groupId = null; seriesState.detail = null; selected = "Serien" },
-                            onOpenSettings = { selected = "Einstellungen" },
                             openFullscreen = { fullscreen = it },
                             state = homeState
                         )
@@ -514,8 +520,7 @@ private fun AzeynApp() {
                                     .onFailure { statusMessage = it.message ?: tr("Löschen fehlgeschlagen.") }
                             }
                         },
-                        playlistsVersion = refreshPlaylists,
-                        onBackdropChanged = { backdrop.reload(context) }
+                        playlistsVersion = refreshPlaylists
                     )
                     selected == "EPG" -> EpgScreen(repository)
                     selected == "Playlists" -> PlaylistListScreen(
@@ -541,27 +546,25 @@ private fun AzeynApp() {
                     selected == "Live TV" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version, com.azeyn.player.data.Profiles.current.id) { LiveTvScreen(repository, liveState) { fullscreen = it } }
                     selected == "Filme" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version, com.azeyn.player.data.Profiles.current.id) { VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it } }
                     selected == "Serien" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version, com.azeyn.player.data.Profiles.current.id) { VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it } }
-                    com.azeyn.player.data.MediaServerType.ofLabel(selected) != null -> {
-                        val type = com.azeyn.player.data.MediaServerType.ofLabel(selected)!!
-                        com.azeyn.player.data.MediaServers.config(type)?.let { server ->
-                            key(type) {
-                                MediaServerScreen(repository, type, server, serverViews[type.id], { serverViews[type.id] = it }, serverStates) { fullscreen = it }
-                            }
-                        }
-                    }
                     else -> PlaceholderScreen(selected)
                 }
                 }
                 statusMessage?.let { Text(it, color=Cyan, modifier=Modifier.padding(horizontal=20.dp, vertical=8.dp)) }
                 if (!wide && !showAdd) {
-                    NavigationBar(containerColor=SurfaceAz) {
-                        (sections + "Einstellungen").forEach { item ->
-                            NavigationBarItem(selected==item, { selected = item }, icon={
-                                androidx.compose.material3.Icon(
-                                    if (item == "Einstellungen") com.azeyn.player.ui.AzIcons.Settings else navIcon(item),
-                                    contentDescription = if (item == "Einstellungen") tr("Einstellungen") else tr(item)
-                                )
-                            }, alwaysShowLabel = false)
+                    NavigationBar(containerColor = SurfaceAz) {
+                        sections.forEach { item ->
+                            NavigationBarItem(
+                                selected = selected == item,
+                                onClick = { selected = item },
+                                icon = {
+                                    androidx.compose.material3.Icon(
+                                        navIcon(item),
+                                        contentDescription = tr(item),
+                                        tint = if (selected == item) Cyan else Muted
+                                    )
+                                },
+                                alwaysShowLabel = false
+                            )
                         }
                     }
                 }
@@ -572,14 +575,11 @@ private fun AzeynApp() {
     }
 }
 
-private val MainSections = listOf("Home", "Live TV", "Filme", "Serien")
-private val RAIL_OPEN = 170.dp
-private val RAIL_ICONS = 68.dp
+private val MainSections = listOf("Home", "Live TV", "Filme", "Serien", "Einstellungen")
 
 @Composable private fun Brand(compact: Boolean = false) {
-    Row(Modifier.padding(start = 2.dp).height(44.dp), verticalAlignment=Alignment.CenterVertically) {
-        if (compact) com.azeyn.player.ui.AvioSymbol(size = 40.dp)
-        else com.azeyn.player.ui.AvioLogo(size = 22.sp)
+    Row(Modifier.padding(start = 2.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        com.azeyn.player.ui.IptvBrand(compact = compact)
     }
 }
 
@@ -587,44 +587,42 @@ private fun navIcon(section: String) = when (section) {
     "Live TV" -> com.azeyn.player.ui.AzIcons.LiveTv
     "Filme" -> com.azeyn.player.ui.AzIcons.Movie
     "Serien" -> com.azeyn.player.ui.AzIcons.Series
-    "Jellyfin", "Emby", "Plex" -> com.azeyn.player.ui.AzIcons.Playlist
+    "Favoriten" -> com.azeyn.player.ui.AzIcons.Favorite
+    "Suche" -> com.azeyn.player.ui.AzIcons.Search
+    "Einstellungen" -> com.azeyn.player.ui.AzIcons.Settings
     "Downloads" -> com.azeyn.player.ui.AzIcons.Download
     else -> com.azeyn.player.ui.AzIcons.Home
 }
-@Composable private fun NavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label:String, active:Boolean, expanded: Boolean, modifier: Modifier = Modifier, onClick:()->Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(4.dp)
-    Row(modifier.fillMaxWidth().padding(vertical=3.dp).height(46.dp)
-        .clip(shape)
-        .neonFocus(focused, active)
-        .onFocusChanged{focused=it.isFocused}
-        .clickable(onClick=onClick)
-        .padding(horizontal=13.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.Icon(icon, contentDescription = label,
-            tint = if (focused || active) Color.White else Color.White.copy(alpha = 0.65f),
-            modifier = Modifier.size(22.dp))
-        if (expanded) {
-            Spacer(Modifier.width(14.dp))
-            Text(tr(label), color = if (focused || active) Color.White else Color(0xCCDDE6F5),
-                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
-        }
-    }
-}
-@Composable private fun AddPlaylistScreen(initial: PlaylistConfig? = null, onBack:()->Unit,onSave:(PlaylistConfig)->Unit) {
-    var type by remember(initial?.id){mutableStateOf(when (initial?.kind) { "M3U" -> "M3U URL"; "JELLYFIN" -> "Jellyfin"; else -> "Xtream Codes" })}
+@Composable private fun AddPlaylistScreen(
+    initial: PlaylistConfig? = null,
+    onBack: () -> Unit,
+    onSave: (PlaylistConfig) -> Unit,
+    firstRun: Boolean = false
+) {
+    var type by remember(initial?.id){mutableStateOf(when (initial?.kind) { "M3U" -> "M3U URL"; else -> "Xtream Codes" })}
     var name by remember(initial?.id){mutableStateOf(initial?.name.orEmpty())}; var server by remember(initial?.id){mutableStateOf(initial?.endpoint.orEmpty())}
     var user by remember(initial?.id){mutableStateOf(initial?.username.orEmpty())}; var password by remember(initial?.id){mutableStateOf(initial?.secret.orEmpty())}; var m3u by remember(initial?.id){mutableStateOf(initial?.endpoint.orEmpty())}; var epgUrl by remember(initial?.id){mutableStateOf(initial?.epgUrl.orEmpty())}
     var error by remember{mutableStateOf<String?>(null)}
     var showPassword by remember(initial?.id){mutableStateOf(false)}
+    var testing by remember { mutableStateOf(false) }
+    var connectionUi by remember { mutableStateOf<com.azeyn.player.ui.ConnectionUiState?>(null) }
+    val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 820.dp)
-        .glass(RoundedCornerShape(4.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text(if(initial==null) tr("PLAYLIST VERBINDEN") else tr("PLAYLIST BEARBEITEN"),color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
-        Text(if(initial==null) tr("Deine Inhalte. Deine Wahl.") else tr("Quelle aktualisieren"),color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
+        .glass(RoundedCornerShape(com.azeyn.player.ui.AzRadii.dialog)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Text(if (firstRun) tr("EINRICHTUNG") else if (initial == null) tr("ANMELDEN") else tr("KONTO BEARBEITEN"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
+        Text(
+            if (firstRun) tr("Playlist oder Xtream Codes verbinden")
+            else if (initial == null) tr("Server verbinden")
+            else tr("Zugangsdaten aktualisieren"),
+            color = com.azeyn.player.ui.Az.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold
+        )
+        if (firstRun) {
+            Text(tr("Als Nächstes brauchst du deine Playlist-URL oder Xtream-Zugangsdaten. Du kannst sie auch per Handy eingeben."), color = Muted, fontSize = 14.sp)
+        }
         var phoneOpen by remember { mutableStateOf(false) }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             listOf("Xtream Codes","M3U URL").forEach { option ->
-                com.azeyn.player.ui.TvPill(option, selected = type == option) { type = option; error = null }
+                com.azeyn.player.ui.TvPill(option, selected = type == option) { type = option; error = null; connectionUi = null }
             }
             Spacer(Modifier.width(12.dp))
             com.azeyn.player.ui.TvPill("📱 Per Handy eingeben") { phoneOpen = true }
@@ -650,8 +648,7 @@ private fun navIcon(section: String) = when (section) {
         com.azeyn.player.ui.TvTextField(name, { name = it }, "Playlist-Name (optional)", Modifier.focusRequester(firstField),
             keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
         if(type!="M3U URL") {
-            com.azeyn.player.ui.TvTextField(server, { server = it },
-                if (type == "Jellyfin") "Jellyfin-Server (z. B. http://192.168.1.10:8096)" else "Server-URL (http://…)")
+            com.azeyn.player.ui.TvTextField(server, { server = it }, "Server-URL (http://…)")
             com.azeyn.player.ui.TvTextField(user, { user = it }, "Benutzername", keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 com.azeyn.player.ui.TvTextField(password, { password = it }, "Passwort", Modifier.weight(1f), password = !showPassword,
@@ -660,29 +657,71 @@ private fun navIcon(section: String) = when (section) {
                 com.azeyn.player.ui.TvPill(if (showPassword) "Verbergen" else "Anzeigen") { showPassword = !showPassword }
             }
         } else com.azeyn.player.ui.TvTextField(m3u, { m3u = it }, "M3U-Playlist-URL")
-        if (type != "Jellyfin") com.azeyn.player.ui.TvTextField(epgUrl, { epgUrl = it }, "EPG-URL (optional, XMLTV)")
-        Text(tr("AVIO liefert keine Sender oder Streams. Zugangsdaten und EPG-Adresse werden lokal geschützt gespeichert."),color=Muted,fontSize=12.sp)
-        error?.let { Text(it,color=Color(0xFFFF7777)) }
+        com.azeyn.player.ui.TvTextField(epgUrl, { epgUrl = it }, "EPG-URL (optional, XMLTV)")
+        Text(tr("Zugangsdaten und EPG-Adresse werden lokal geschützt gespeichert. Es werden keine Sender bereitgestellt."),color=Muted,fontSize=12.sp)
+        fun runConnectionTest() {
+            val endpoint=if(type!="M3U URL") server.trim().trimEnd('/') else m3u.trim()
+            if (endpoint.isBlank() || (!endpoint.startsWith("https://",true) && !endpoint.startsWith("http://",true))) {
+                error = tr("Bitte eine gültige Server- oder M3U-URL eingeben.")
+                connectionUi = com.azeyn.player.ui.ConnectionUiState.ERROR
+                return
+            }
+            if (type=="Xtream Codes" && (user.isBlank() || password.isBlank())) {
+                error = tr("Benutzername und Passwort fehlen.")
+                connectionUi = com.azeyn.player.ui.ConnectionUiState.ERROR
+                return
+            }
+            testing = true; error = null
+            connectionUi = com.azeyn.player.ui.ConnectionUiState.CONNECTING
+            scope.launch {
+                val result = runCatching {
+                    when (type) {
+                        "M3U URL" -> M3uDownloadClient().download(endpoint).isNotEmpty()
+                        else -> {
+                            val cfg = PlaylistConfig(
+                                id = "test", name = "test", kind = "XTREAM",
+                                endpoint = endpoint, username = user.trim(), secret = password
+                            )
+                            XtreamApi().liveCategories(cfg).isNotEmpty() || XtreamApi().vodCategories(cfg).isNotEmpty()
+                        }
+                    }
+                }
+                testing = false
+                connectionUi = result.fold(
+                    onSuccess = { hasContent ->
+                        if (hasContent) com.azeyn.player.ui.ConnectionUiState.SUCCESS
+                        else com.azeyn.player.ui.ConnectionUiState.EMPTY
+                    },
+                    onFailure = {
+                        error = it.message ?: tr("Server nicht erreichbar oder Zugangsdaten ungültig.")
+                        com.azeyn.player.ui.ConnectionUiState.ERROR
+                    }
+                )
+            }
+        }
+        connectionUi?.let { st ->
+            com.azeyn.player.ui.AzConnectionStatePanel(
+                state = st,
+                onRetry = if (st == com.azeyn.player.ui.ConnectionUiState.ERROR || st == com.azeyn.player.ui.ConnectionUiState.EMPTY) {
+                    { runConnectionTest() }
+                } else null,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (connectionUi == null || connectionUi == com.azeyn.player.ui.ConnectionUiState.ERROR) {
+            error?.takeIf { connectionUi != com.azeyn.player.ui.ConnectionUiState.ERROR }?.let {
+                com.azeyn.player.ui.AzErrorBanner(it)
+            }
+        }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            com.azeyn.player.ui.TvPill("Zurück", onClick = onBack)
-            com.azeyn.player.ui.TvPill("Speichern", selected = true, onClick = {
+            if (!firstRun) com.azeyn.player.ui.AzSecondaryButton("Zurück", onBack)
+            com.azeyn.player.ui.AzSecondaryButton("Testen", { runConnectionTest() }, enabled = !testing)
+            com.azeyn.player.ui.AzPrimaryButton("Speichern", {
                 val endpoint=if(type!="M3U URL") server.trim().trimEnd('/') else m3u.trim()
                 when {
                     endpoint.isBlank() -> error=tr("Bitte eine Server- oder M3U-URL eingeben.")
                     !endpoint.startsWith("https://",true) && !endpoint.startsWith("http://",true) -> error=tr("Die URL muss mit http:// oder https:// beginnen.")
                     type=="Xtream Codes" && (user.isBlank() || password.isBlank()) -> error=tr("Benutzername und Passwort fehlen.")
-                    type=="Jellyfin" && user.isBlank() -> error=tr("Jellyfin-Benutzername fehlt.")
-                    type=="Jellyfin" -> {
-                        error=null
-                        onSave(PlaylistConfig(
-                            id = initial?.id.orEmpty(),
-                            name = name.ifBlank { "Jellyfin" },
-                            kind = "JELLYFIN",
-                            endpoint = endpoint,
-                            username = user.trim(),
-                            secret = password
-                        ))
-                    }
                     else -> {
                         error=null
                         val m3uAsXtream = if (type == "M3U URL") {
@@ -717,7 +756,7 @@ private fun navIcon(section: String) = when (section) {
                         ))
                     }
                 }
-            })
+            }, enabled = !testing)
         }
     }
 }
@@ -730,7 +769,7 @@ private fun navIcon(section: String) = when (section) {
     Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         Text(tr("DEINE QUELLEN"),color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-            Text(tr("Playlists"),color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
+            Text(tr("Playlists"),color=com.azeyn.player.ui.Az.Text,fontSize=28.sp,fontWeight=FontWeight.Bold)
             Button(onClick=onAdd,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(tr("Hinzufügen"))}
         }
         error?.let { Text(it,color=Color(0xFFFF7777)) }
@@ -739,8 +778,8 @@ private fun navIcon(section: String) = when (section) {
             items(playlists,key={it.id}) { item ->
                 var focused by remember { mutableStateOf(false) }; Row(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz,RoundedCornerShape(4.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(4.dp)).onFocusChanged{focused=it.isFocused}.focusable().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
-                        Text(item.name,color=Color.White,fontWeight=FontWeight.Bold)
-                        Text(when(item.kind){"XTREAM"->tr("Xtream Codes");"JELLYFIN"->tr("Jellyfin");else->tr("M3U-URL")},color=Muted,fontSize=12.sp)
+                        Text(item.name,color=com.azeyn.player.ui.Az.Text,fontWeight=FontWeight.Bold)
+                        Text(when(item.kind){"XTREAM"->tr("Xtream Codes");else->tr("M3U-URL")},color=Muted,fontSize=12.sp)
                     }
                     TextButton(onClick={onEdit(item)}) { Text(tr("Bearbeiten"),color=Cyan) }
                     TextButton(onClick={onDelete(item.id)}) { Text(tr("Löschen"),color=Color(0xFFFF8585)) }
@@ -867,7 +906,7 @@ private fun navIcon(section: String) = when (section) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { selectedSeries = null; seasons = emptyList() }) { Text(tr("Zurück")) }
                 Spacer(Modifier.width(12.dp))
-                Text(selectedSeries!!.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(selectedSeries!!.name, color = com.azeyn.player.ui.Az.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
             if (seriesLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -878,7 +917,7 @@ private fun navIcon(section: String) = when (section) {
                             val episodeUrl = runCatching { XtreamPlaybackUrlBuilder.build(chosen!!, XtreamMediaType.SERIES_EPISODE, episode.id, episode.containerExtension) }.getOrNull()
                             val episodeKey = chosen?.let { FavoritesRepository.key(it.id, "episode:" + episode.id) }
                             Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(4.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title, color = Color.White, modifier = Modifier.weight(1f).clickable {
+                                Text(episode.episodeNumber?.let { "E$it · " }.orEmpty() + episode.title, color = com.azeyn.player.ui.Az.Text, modifier = Modifier.weight(1f).clickable {
                                     episodeUrl?.let { playing = PlaybackItem(episode.title, it, season.name, playlistId = chosen?.id) }
                                 }.focusable())
                                 if (episodeUrl != null && episodeKey != null && chosen != null) {
@@ -956,7 +995,7 @@ private fun navIcon(section: String) = when (section) {
                         items(m3uEntries) { entry ->
                             Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(4.dp)).clickable { playing = PlaybackItem(entry.title, entry.streamUrl, entry.group, playlistId = chosen?.id) }.focusable().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text(entry.title, color = com.azeyn.player.ui.Az.Text, fontWeight = FontWeight.SemiBold)
                                     Text(entry.group ?: section, color = Muted, fontSize = 12.sp)
                                 }
                                 val favoriteKey = FavoritesRepository.key(chosen!!.id, entry.tvgId?.takeIf { it.isNotBlank() } ?: entry.streamUrl)
@@ -986,7 +1025,7 @@ private fun navIcon(section: String) = when (section) {
                                 }
                             }.focusable().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(entry.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text(entry.name, color = com.azeyn.player.ui.Az.Text, fontWeight = FontWeight.SemiBold)
                                     Text(entry.categoryId?.let { "Kategorie $it" } ?: section, color = Muted, fontSize = 12.sp)
                                 }
                                 if (section != "Serien") {
@@ -1044,6 +1083,17 @@ private fun navIcon(section: String) = when (section) {
     }
 }
 
+private fun favoriteKind(item: FavoriteItem): String {
+    val sub = item.subtitle.orEmpty()
+    val key = item.key.lowercase()
+    return when {
+        sub.equals("Live TV", ignoreCase = true) || key.startsWith("live:") -> "Live"
+        sub.contains("Serie", ignoreCase = true) || key.contains("series") || key.contains("serie") -> "Serien"
+        sub.equals("Filme", ignoreCase = true) || key.contains("movie") || key.contains("vod") -> "Filme"
+        else -> "Filme"
+    }
+}
+
 @Composable
 private fun FavoritesScreen(repository: FavoritesRepository) {
     var playing by remember { mutableStateOf<PlaybackItem?>(null) }
@@ -1052,6 +1102,7 @@ private fun FavoritesScreen(repository: FavoritesRepository) {
     DisposableEffect(playback) { onDispose { playback.release() } }
     var favorites by remember { mutableStateOf<List<FavoriteItem>>(emptyList()) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    var filter by remember { mutableStateOf("Alle") }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         runCatching { repository.all() }
@@ -1062,17 +1113,40 @@ private fun FavoritesScreen(repository: FavoritesRepository) {
         PlaybackScreen(item = playing!!, playback = playback, onBack = { playing = null })
         return
     }
+    val filtered = remember(favorites, filter) {
+        if (filter == "Alle") favorites else favorites.filter { favoriteKind(it) == filter }
+    }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(tr("DEINE MERKLISTE"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
-        Text(tr("Favoriten"), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        loadError?.let { Text(it, color = Color(0xFFFF8585)) }
-        if (favorites.isEmpty() && loadError == null) Text(tr("Noch keine Favoriten gespeichert."), color = Muted)
+        Text(tr("MERKLISTE"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
+        Text(tr("Favoriten"), color = com.azeyn.player.ui.Az.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        com.azeyn.player.ui.AzTabRow(
+            tabs = listOf("Alle", "Live", "Filme", "Serien"),
+            selected = filter,
+            onSelect = { filter = it }
+        )
+        loadError?.let { com.azeyn.player.ui.AzErrorBanner(it) }
+        if (filtered.isEmpty() && loadError == null) {
+            com.azeyn.player.ui.AzInfoCard(
+                "Keine Favoriten",
+                if (filter == "Alle") "Noch keine Favoriten gespeichert." else "Keine Favoriten in dieser Kategorie."
+            )
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(favorites, key = { it.key }) { item ->
-                Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(4.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            items(filtered, key = { it.key }) { item ->
+                var focused by remember { mutableStateOf(false) }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(com.azeyn.player.ui.AzRadii.card))
+                        .background(SurfaceAz)
+                        .neonFocus(focused)
+                        .onFocusChanged { focused = it.isFocused }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Column(Modifier.weight(1f).clickable { playing = PlaybackItem(item.title, item.streamUrl, item.subtitle, playlistId = item.playlistId) }.focusable()) {
-                        Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text(item.subtitle ?: tr("Gespeicherter Stream"), color = Muted, fontSize = 12.sp)
+                        Text(item.title, color = com.azeyn.player.ui.Az.Text, fontWeight = FontWeight.SemiBold)
+                        Text((item.subtitle ?: tr("Gespeicherter Stream")) + " · " + favoriteKind(item), color = Muted, fontSize = 12.sp)
                     }
                     TextButton(onClick = { playing = PlaybackItem(item.title, item.streamUrl, item.subtitle, playlistId = item.playlistId) }) { Text(tr("Abspielen"), color = Cyan) }
                     TextButton(onClick = { scope.launch { repository.setFavorite(item, false); favorites = repository.all() } }) { Text(tr("Entfernen"), color = Color(0xFFFF8585)) }
@@ -1101,7 +1175,7 @@ private fun EpgScreen(repository: PlaylistRepository) {
     LaunchedEffect(Unit) { runCatching { repository.all() }.onSuccess { playlists = it; selectedId = it.firstOrNull()?.id } }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(tr("AVIO GUIDE"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
-        Text(tr("Programmübersicht"), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(tr("Programmübersicht"), color = com.azeyn.player.ui.Az.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         if (playlists.isEmpty()) Text(tr("Bitte zuerst eine Playlist hinzufügen."), color = Muted) else {
             Box(Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth().focusable()) { Text(chosen?.name ?: tr("Quelle wählen")) }
@@ -1136,7 +1210,7 @@ private fun EpgScreen(repository: PlaylistRepository) {
             if (guide != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = { dayOffset = (dayOffset - 1).coerceAtLeast(0) }, enabled = dayOffset > 0) { Text("‹") }
-                    Text(if (dayOffset == 0) tr("Heute") else if (dayOffset == 1) tr("Morgen") else java.text.SimpleDateFormat("EEE, dd.MM.", java.util.Locale.getDefault()).format(calendar.time), color = Color.White)
+                    Text(if (dayOffset == 0) tr("Heute") else if (dayOffset == 1) tr("Morgen") else java.text.SimpleDateFormat("EEE, dd.MM.", java.util.Locale.getDefault()).format(calendar.time), color = com.azeyn.player.ui.Az.Text)
                     OutlinedButton(onClick = { dayOffset = (dayOffset + 1).coerceAtMost(6) }) { Text("›") }
                 }
                 Text("${programmes.size} Sendungen · XMLTV", color = Muted, fontSize = 12.sp)
@@ -1147,7 +1221,7 @@ private fun EpgScreen(repository: PlaylistRepository) {
                         val isNow = programme.startTime.time <= now && programme.endTime.time > now
                         var focused by remember { mutableStateOf(false) }; Column(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz, RoundedCornerShape(4.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(4.dp)).onFocusChanged{focused=it.isFocused}.focusable().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(m3u?.title ?: xt?.name ?: names[programme.channelId] ?: programme.channelId, color = Cyan, fontWeight = FontWeight.Bold)
-                            Text(programme.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(programme.title, color = com.azeyn.player.ui.Az.Text, fontWeight = FontWeight.SemiBold)
                             val timeFormat = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
                             Text(timeFormat.format(programme.startTime) + " – " + timeFormat.format(programme.endTime) + if (isNow) tr(" · JETZT") else "", color = if (isNow) Cyan else Muted, fontSize = 12.sp)
                             programme.description?.let { Text(it, color = Muted, fontSize = 12.sp, maxLines = 3) }
@@ -1181,7 +1255,7 @@ private fun SearchScreen(repository: PlaylistRepository) {
     val filtered = results.filter { it.item.title.contains(query.trim(), ignoreCase = true) || it.item.subtitle.orEmpty().contains(query.trim(), ignoreCase = true) }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(tr("SUCHEN"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
-        Text(tr("Inhalte finden"), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(tr("Inhalte finden"), color = com.azeyn.player.ui.Az.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth().focusable(), singleLine = true, label = { Text(tr("Sender, Film oder Serie suchen")) })
         Button(enabled = !loading && playlists.isNotEmpty(), onClick = { scope.launch {
             loading = true; loaded = false; error = null; results = emptyList(); val found = mutableListOf<SearchResult>(); val failures = mutableListOf<String>()
@@ -1209,13 +1283,13 @@ private fun SearchScreen(repository: PlaylistRepository) {
                     scope.launch { runCatching { xtream.seriesDetails(result.playlist!!, result.seriesId) }.onSuccess { seasons = it }.onFailure { error = it.message ?: tr("Seriendetails konnten nicht geladen werden.") }; seriesLoading = false }
                 } else playing = result.item
             }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text(result.item.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(result.item.subtitle.orEmpty(), color = Muted, fontSize = 12.sp) }
+                Column(Modifier.weight(1f)) { Text(result.item.title, color = com.azeyn.player.ui.Az.Text, fontWeight = FontWeight.SemiBold); Text(result.item.subtitle.orEmpty(), color = Muted, fontSize = 12.sp) }
                 Text(if (result.seriesId == null) tr("Abspielen") else tr("Staffeln"), color = Cyan)
             }
         } }
         selectedSeries?.let { series ->
             TextButton(onClick = { selectedSeries = null; seasons = emptyList() }) { Text(tr("‹ Zurück zur Suche")) }
-            Text(series.item.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(series.item.title, color = com.azeyn.player.ui.Az.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             if (seriesLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Cyan)
             seasons.forEach { season ->
                 Text(season.name, color = Cyan, fontWeight = FontWeight.Bold)
@@ -1247,14 +1321,14 @@ private fun PlaybackHistoryScreen() {
     if (playing != null) { PlaybackScreen(item = playing!!, playback = playback, onBack = { playing = null }); return }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column { Text(tr("DEINE AKTIVITÄTEN"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp); Text(tr("Wiedergabeverlauf"), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+            Column { Text(tr("DEINE AKTIVITÄTEN"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp); Text(tr("Wiedergabeverlauf"), color = com.azeyn.player.ui.Az.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
             TextButton(onClick = { scope.launch { repository.clear(); refresh() } }, enabled = entries.isNotEmpty()) { Text(tr("Leeren"), color = Color(0xFFFF8585)) }
         }
         loadError?.let { Text(it, color = Color(0xFFFF8585)) }
         if (entries.isEmpty() && loadError == null) Text(tr("Hier erscheinen deine zuletzt gestarteten Streams."), color = Muted)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(entries) { entry ->
             Row(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(4.dp)).clickable { playing = PlaybackItem(entry.title, entry.url, entry.subtitle, entry.positionMs, entry.playlistId) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text(entry.title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(if (entry.positionMs > 0L) tr("Fortsetzen · ") + (entry.positionMs / 60000L) + tr(" Min. gesehen") else entry.subtitle ?: tr("Zuletzt gestartet"), color = Muted, fontSize = 12.sp) }
+                Column(Modifier.weight(1f)) { Text(entry.title, color = com.azeyn.player.ui.Az.Text, fontWeight = FontWeight.SemiBold); Text(if (entry.positionMs > 0L) tr("Fortsetzen · ") + (entry.positionMs / 60000L) + tr(" Min. gesehen") else entry.subtitle ?: tr("Zuletzt gestartet"), color = Muted, fontSize = 12.sp) }
                 Text(tr("Abspielen"), color = Cyan)
             }
         } }
@@ -1282,21 +1356,21 @@ private fun PlaybackHistoryScreen() {
     }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement=Arrangement.spacedBy(18.dp)) {
         Text(tr("EINSTELLUNGEN"),color=Cyan,fontSize=12.sp,letterSpacing=2.sp)
-        Text(tr("App-Informationen"),color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
+        Text(tr("App-Informationen"),color=com.azeyn.player.ui.Az.Text,fontSize=22.sp,fontWeight=FontWeight.Bold)
         Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(4.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(tr("AVIO"),color=Color.White,fontWeight=FontWeight.SemiBold);Text("v$version",color=Muted)}
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(tr("Avio Player"),color=com.azeyn.player.ui.Az.Text,fontWeight=FontWeight.SemiBold);Text("v$version",color=Muted)}
             Text(tr("Android TV · Google TV · Android"),color=Muted,fontSize=13.sp)
             Text(tr("Inhalte und Playlists werden vom Nutzer bereitgestellt."),color=Muted,fontSize=13.sp)
         }
         dataError?.let { Text(it, color = Color(0xFFFF8585)) }
         Text(tr("DATENVERWALTUNG"),color=Muted,fontSize=11.sp,letterSpacing=2.sp)
         Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(4.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text(tr("Wiedergabeverlauf"),color=Color.White,fontWeight=FontWeight.SemiBold)
+            Text(tr("Wiedergabeverlauf"),color=com.azeyn.player.ui.Az.Text,fontWeight=FontWeight.SemiBold)
             Text("$historyCount gespeicherte Einträge. Wiedergabeadressen werden lokal verschlüsselt gespeichert.",color=Muted,fontSize=13.sp)
             Button(onClick={scope.launch { runCatching { history.clear(); historyCount=0; message=tr("Wiedergabeverlauf gelöscht.") }.onFailure { message=it.message ?: tr("Löschen fehlgeschlagen.") } }},enabled=historyCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(tr("Verlauf löschen"))}
         }
         Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(4.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text(tr("Inhaltscache"),color=Color.White,fontWeight=FontWeight.SemiBold)
+            Text(tr("Inhaltscache"),color=com.azeyn.player.ui.Az.Text,fontWeight=FontWeight.SemiBold)
             Text("$cacheCount gespeicherte Kataloge · ca. ${cacheBytes / 1024L} KB",color=Muted,fontSize=13.sp)
             Text(tr("Der Cache beschleunigt den Einstieg. Nach 24 Stunden werden alte Kataloge automatisch entfernt. Beim Aktualisieren werden die Inhalte erneut vom Playlist-Anbieter geladen."),color=Muted,fontSize=12.sp)
             Button(onClick={scope.launch { runCatching { cache.clearAll(); cacheCount=0; cacheBytes=0L; message=tr("Inhaltscache gelöscht.") }.onFailure { message=it.message ?: tr("Cache konnte nicht gelöscht werden.") } }},enabled=cacheCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(tr("Inhaltscache löschen"))}
@@ -1308,77 +1382,6 @@ private fun PlaybackHistoryScreen() {
 }
 @Composable private fun PlaceholderScreen(title:String) {
     Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center) {
-        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(tr(title),color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold);Text(tr("Dieser Bereich wird als nächstes angebunden."),color=Muted)}
-    }
-}
-
-/**
- * A media server (Jellyfin, Emby or Plex) in its own menu entry: the server's
- * libraries as tabs, each shown like the movie/series pages.
- */
-@Composable
-private fun MediaServerScreen(
-    repository: PlaylistRepository,
-    type: com.azeyn.player.data.MediaServerType,
-    server: PlaylistConfig,
-    viewId: String?,
-    onView: (String) -> Unit,
-    states: HashMap<String, VodState>,
-    openFullscreen: ((@Composable () -> Unit)?) -> Unit
-) {
-    val context = LocalContext.current
-    // Keyed on the server, not its address: Plex may switch to another address on its own.
-    var attempt by remember { mutableStateOf(0) }
-    var views by remember(server.id, server.username, attempt) { mutableStateOf<List<Triple<String, String, String>>?>(null) }
-    var error by remember(server.id, server.username, attempt) { mutableStateOf<String?>(null) }
-    LaunchedEffect(server.id, server.username, attempt) {
-        runCatching {
-            if (type == com.azeyn.player.data.MediaServerType.PLEX)
-                com.azeyn.player.data.PlexClient(server, com.azeyn.player.data.MediaServers.plexClientId(context)).views()
-            else com.azeyn.player.data.JellyfinClient(server).views()
-        }
-            .onSuccess { views = it }
-            .onFailure {
-                com.azeyn.player.data.AppLog.e(type.label, "Bibliotheken nicht lesbar", it)
-                error = it.message ?: "${type.label} ist nicht erreichbar."
-            }
-    }
-    val list = views
-    when {
-        error != null -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(error!!, color = com.azeyn.player.ui.Az.Error, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                com.azeyn.player.ui.TvPill("Erneut versuchen", selected = true) { attempt++ }
-            }
-        }
-        list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Cyan) }
-        list.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(tr("Auf dem Server gibt es keine Film- oder Serienbibliothek."), color = Muted)
-        }
-        else -> {
-            val current = list.firstOrNull { it.first == viewId } ?: list.first()
-            Column(Modifier.fillMaxSize()) {
-                LazyRow(
-                    contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(list.size) { i ->
-                        val view = list[i]
-                        com.azeyn.player.ui.TvPill(view.second, selected = view.first == current.first) { onView(view.first) }
-                    }
-                }
-                Box(Modifier.weight(1f)) {
-                    key(current.first) {
-                        val kind = if (current.third == "tvshows") VodKind.SERIES else VodKind.MOVIES
-                        val state = states.getOrPut(type.id + "/" + current.first) { VodState() }
-                        VodScreen(
-                            repository, kind, state,
-                            fixedSource = server.copy(id = type.id + "/" + current.first),
-                            openFullscreen = openFullscreen
-                        )
-                    }
-                }
-            }
-        }
+        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(tr(title),color=com.azeyn.player.ui.Az.Text,fontSize=30.sp,fontWeight=FontWeight.Bold);Text(tr("Dieser Bereich wird als nächstes angebunden."),color=Muted)}
     }
 }

@@ -76,7 +76,7 @@ fun PinDialog(title: String, message: String?, onDismiss: () -> Unit, onPin: (St
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(tr(title), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr(title), color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             message?.let { Text(tr(it), color = Az.Muted, fontSize = 13.sp) }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 6.dp)) {
                 repeat(PIN_LENGTH) { i ->

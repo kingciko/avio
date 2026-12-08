@@ -147,7 +147,7 @@ internal fun GroupManager() {
                                 ContentFilter.set(p.id, section, id, GroupState.HIDDEN)
                             } else ContentFilter.set(p.id, section, id, next)
                         }) {
-                            Text(name, color = if (state == GroupState.HIDDEN) Az.Muted else Color.White,
+                            Text(name, color = if (state == GroupState.HIDDEN) Az.Muted else Az.Text,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             Text(
                                 tr(state.label),

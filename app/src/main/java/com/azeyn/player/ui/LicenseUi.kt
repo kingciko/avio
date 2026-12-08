@@ -90,7 +90,7 @@ fun LicenseCard(modifier: Modifier = Modifier, checkFocus: FocusRequester? = nul
                 Text(licenseStatusText(), color = Color.White, fontSize = 15.sp)
             }
             Text(
-                tr("QR-Code mit dem Handy scannen – das Kundenportal öffnet sich. Dort Lizenz aktivieren und Playlists oder Jellyfin/Emby an dieses Gerät senden. Oder auf") +
+                tr("QR-Code mit dem Handy scannen – das Kundenportal öffnet sich. Dort Lizenz aktivieren und Playlists an dieses Gerät senden. Oder auf") +
                     " " + License.serverUrl.removePrefix("https://") + "/portal " + tr("mit Geräte-ID und Device Key anmelden."),
                 color = Az.Muted, fontSize = 13.sp
             )

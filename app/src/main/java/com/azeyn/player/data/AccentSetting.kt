@@ -7,20 +7,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 
-/** Neon accent colour of the whole app (menu line, focus, glow behind posters). */
+/** Accent colour for active nav, buttons, focus rings and status. */
 object AccentSetting {
     private const val PREFS = "azeyn_settings"
     private const val KEY = "accent_color"
 
-    /** Ready-made neon colours. */
+    /** Material Blue and Turquoise only (design system). */
     val presets = listOf(
-        "AVIO-Cyan" to Color(0xFF00C8F0),
-        "Neonblau" to Color(0xFF00B4FF),
-        "Neonrot" to Color(0xFFFF2D55),
-        "Neongrün" to Color(0xFF39FF14),
-        "Cyan" to Color(0xFF00F0FF),
-        "Magenta" to Color(0xFFFF2BD6),
-        "Orange" to Color(0xFFFF8A00)
+        "Blau" to Color(0xFF2196F3),
+        "Türkis" to Color(0xFF00B8B0)
     )
 
     var color by mutableStateOf(presets.first().second)
@@ -28,7 +23,10 @@ object AccentSetting {
 
     fun load(context: Context) {
         val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY, 0)
-        if (stored != 0) color = Color(stored)
+        if (stored != 0) {
+            val found = Color(stored)
+            color = presets.firstOrNull { it.second.toArgb() == found.toArgb() }?.second ?: presets.first().second
+        }
     }
 
     fun set(context: Context, value: Color) {

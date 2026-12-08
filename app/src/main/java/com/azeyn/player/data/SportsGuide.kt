@@ -121,7 +121,7 @@ object SportsGuide {
     private var cache: Pair<String, Pair<Long, List<SportEvent>>>? = null
     private const val CACHE_MS = 10 * 60_000L
     /** At most this many guide requests to the provider per refresh. */
-    private const val MAX_REQUESTS = 220
+    private const val MAX_REQUESTS = 120
 
     /** Events from now until the end of tomorrow, live first, then by start time. */
     suspend fun events(catalog: LiveCatalog, playlistId: String, force: Boolean = false): List<SportEvent> = withContext(Dispatchers.Default) {
@@ -139,7 +139,7 @@ object SportsGuide {
         val families = sportsChannels.groupBy { baseName(it.name) }
         val representatives = families.values.map { it.first() }.take(MAX_REQUESTS)
         val providerGuide = HashMap<String, NowNext?>()
-        val gate = Semaphore(8)
+        val gate = Semaphore(4)
         coroutineScope {
             representatives.map { channel ->
                 async(Dispatchers.IO) { gate.withPermit { channel.key to runCatching { catalog.nowNext(channel) }.getOrNull() } }
