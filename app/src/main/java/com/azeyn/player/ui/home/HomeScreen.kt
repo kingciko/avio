@@ -351,8 +351,6 @@ fun HomeScreen(
     }
     LazyColumn(Modifier.fillMaxSize().stopAtBottom(), state = state.listState, contentPadding = PaddingValues(bottom = 32.dp)) {
         var slot = 0
-        item { TopBar(source) }
-        slot++
         if (heroes.isNotEmpty()) {
             item {
                 Box(pivot(0)) { Hero(
@@ -455,46 +453,6 @@ fun HomeScreen(
         SportChannelPicker(event, onDismiss = { pickedEvent = null }) { channel, list ->
             pickedEvent = null
             playLive(channel, list)
-        }
-    }
-}
-
-@Composable
-private fun TopBar(source: PlaylistConfig) {
-    val now by produceState(System.currentTimeMillis()) {
-        while (true) {
-            value = System.currentTimeMillis()
-            delay(20_000)
-        }
-    }
-    val context = LocalContext.current
-    val weather by produceState<com.azeyn.player.data.WeatherNow?>(null) {
-        while (true) {
-            value = com.azeyn.player.data.WeatherRepository.current(context) ?: value
-            delay(30L * 60_000L)
-        }
-    }
-    // Top right: weather, date and time.
-    Row(
-        Modifier.fillMaxWidth().padding(start = 28.dp, end = 32.dp, top = 18.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.weight(1f))
-        weather?.let { w ->
-            Text(w.symbol, fontSize = 18.sp)
-            Spacer(Modifier.width(6.dp))
-            Text("${kotlin.math.round(w.temperature).toInt()}°", color = Az.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.width(16.dp))
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)),
-                color = Az.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                SimpleDateFormat("d. MMMM yyyy", Locale.GERMAN).format(Date(now)),
-                color = Az.Muted, fontSize = 11.sp
-            )
         }
     }
 }

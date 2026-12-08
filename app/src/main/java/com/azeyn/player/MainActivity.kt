@@ -218,7 +218,6 @@ private fun AzeynApp() {
 
     // Back: sub pages first, then Home, then confirm exit.
     var navFocused by remember { mutableStateOf(false) }
-    var showProfiles by remember { mutableStateOf(false) }
     // First-run after profile: force playlist / Xtream until one source exists.
     var needsPlaylistSetup by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(refreshPlaylists) {
@@ -364,7 +363,6 @@ private fun AzeynApp() {
                 }
             )
         }
-        if (showProfiles) com.azeyn.player.ui.ProfileDialog(onDismiss = { showProfiles = false })
         // Parental PIN question (shown above everything, also over players).
         com.azeyn.player.ui.PinPromptHost()
         val fullscreenContent = fullscreen
@@ -465,13 +463,14 @@ private fun AzeynApp() {
                                 )
                             }
                         }
-                        com.azeyn.player.ui.ProfileButton(expanded = true) { showProfiles = true }
+                        Spacer(Modifier.width(12.dp))
+                        com.azeyn.player.ui.ClockWeather()
                     }
                 } else {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        com.azeyn.player.ui.ProfileButton(expanded = false) { showProfiles = true }
-                        Spacer(Modifier.width(12.dp))
                         Brand()
+                        Spacer(Modifier.weight(1f))
+                        com.azeyn.player.ui.ClockWeather()
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {

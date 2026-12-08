@@ -107,6 +107,20 @@ private fun GeneralTab(say: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     SettingsGrid(cards = listOf<@Composable () -> Unit>(
         {
+            SettingsCard("Profil", "Name, Bild und Kinderprofil. Der Wechsel aus einem Kinderprofil fragt die Eltern-PIN.") {
+                var open by remember { mutableStateOf(false) }
+                val profile = com.azeyn.player.data.Profiles.current
+                FocusRow(onClick = { open = true }) {
+                    com.azeyn.player.ui.ProfileAvatar(profile, 36.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(profile.name, color = Az.Text, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("›", color = Az.Muted)
+                }
+                if (open) com.azeyn.player.ui.ProfileDialog(onDismiss = { open = false })
+            }
+        },
+        {
             SettingsCard("Start & Wetter") {
                 var intro by remember { mutableStateOf(CatalogSettings.introEnabled(context)) }
                 SwitchSetting("Intro beim Start", intro) { intro = it; CatalogSettings.setIntroEnabled(context, it) }
@@ -187,18 +201,44 @@ private fun GeneralTab(say: (String) -> Unit) {
 private fun WeatherField(say: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var place by remember { mutableStateOf(com.azeyn.player.data.WeatherRepository.place(context)) }
+    val weather = com.azeyn.player.data.WeatherRepository
+    var place by remember { mutableStateOf(weather.place(context)) }
+    var device by remember { mutableStateOf(weather.prefersDevice(context) && weather.hasLocationPermission(context)) }
     var open by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<com.azeyn.player.data.WeatherPlace>>(emptyList()) }
-    SettingField("Wetter", place?.name ?: tr("Aus")) { open = true }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            weather.setPreferDevice(context, true)
+            device = true
+            open = false
+            say(tr("Wetter folgt dem Gerätestandort."))
+        } else {
+            say(tr("Standortfreigabe verweigert. Es gilt der eingestellte Ort."))
+        }
+    }
+    SettingField("Wetter", when {
+        device -> tr("Gerätestandort")
+        place != null -> place?.name ?: tr("Aus")
+        else -> tr("Aus")
+    }) { open = true }
     if (open) androidx.compose.ui.window.Dialog(onDismissRequest = { open = false }) {
         Column(
             Modifier.width(460.dp).background(Az.ElevatedSolid, RoundedCornerShape(com.azeyn.player.ui.AzRadii.md)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(tr("Wetter"), color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(tr("Ort für das Wetter neben der Uhr (Daten von Open-Meteo)."), color = Az.Muted, fontSize = 12.sp)
+            Text(tr("Temperatur in °C von Open-Meteo. Mit Standortfreigabe gilt der Gerätestandort, sonst der Ort unten."), color = Az.Muted, fontSize = 12.sp)
+            FocusRow(onClick = {
+                if (weather.hasLocationPermission(context)) {
+                    weather.setPreferDevice(context, true)
+                    device = true
+                    open = false
+                    say(tr("Wetter folgt dem Gerätestandort."))
+                } else {
+                    askLocation.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                }
+            }) { Text(tr("Gerätestandort verwenden"), color = Az.Text, modifier = Modifier.weight(1f)) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 com.azeyn.player.ui.TvTextField(query, { query = it }, "Ort eingeben, z. B. Hamburg", Modifier.weight(1f),
                     keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
@@ -213,12 +253,17 @@ private fun WeatherField(say: (String) -> Unit) {
             results.forEach { found ->
                 FocusRow(onClick = {
                     com.azeyn.player.data.WeatherRepository.setPlace(context, found)
-                    place = found; open = false
+                    place = found
+                    device = false
+                    open = false
                     say(tr("Wetter eingestellt: ") + found.name)
                 }) { Text(found.name, color = Az.Text, modifier = Modifier.weight(1f)) }
             }
-            if (place != null) FocusRow(onClick = {
-                com.azeyn.player.data.WeatherRepository.setPlace(context, null); place = null; open = false
+            if (place != null || device) FocusRow(onClick = {
+                com.azeyn.player.data.WeatherRepository.setPlace(context, null)
+                place = null
+                device = false
+                open = false
             }) { Text(tr("Wetter ausschalten"), color = Az.Muted, modifier = Modifier.weight(1f)) }
         }
     }
