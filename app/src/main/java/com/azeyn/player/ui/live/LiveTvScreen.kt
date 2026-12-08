@@ -2,6 +2,7 @@ package com.azeyn.player.ui.live
 
 import com.azeyn.player.ui.tr
 import com.azeyn.player.data.displayLogo
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,13 +44,16 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.PlayerView
+import com.azeyn.player.R
 import com.azeyn.player.data.EpgProgram
 import com.azeyn.player.data.FavoriteItem
 import com.azeyn.player.data.FavoritesRepository
@@ -108,7 +112,7 @@ class LiveTvState {
 
     /** Starts [channel] in the preview window. Explicit action only — never on mere focus. */
     fun play(context: android.content.Context, playlistId: String, channel: LiveChannel) {
-        val p = player ?: com.azeyn.player.playback.PlayerFactory.create(context, live = true).also { created ->
+        val p = player ?: com.azeyn.player.playback.PlayerFactory.create(context, live = true, preview = true).also { created ->
             created.addListener(object : androidx.media3.common.Player.Listener {
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     com.azeyn.player.data.AppLog.e("LivePreview", "${error.errorCodeName} · ${previewChannel?.name}", error)
@@ -271,6 +275,10 @@ fun LiveTvScreen(
     fun openFull(list: List<LiveChannel>, index: Int) {
         val groupId = if (searching) null else state.groupId
         state.returnFocus = true
+        // Same player as the preview when the channel already streams there —
+        // avoids a second decoder and an unnecessary surface recreate.
+        val channel = list.getOrNull(index)
+        val share = state.player?.takeIf { state.previewChannel?.key == channel?.key }
         openFullscreen {
             LivePlayerScreen(
                 catalog = catalog,
@@ -278,8 +286,13 @@ fun LiveTvScreen(
                 initialChannels = list,
                 initialIndex = index,
                 initialGroupId = groupId,
+                sharedPlayer = share,
                 onChannelChange = { state.previewChannel = it },
-                onClose = { openFullscreen(null) }
+                onClose = {
+                    // Back to the small pane: tighten the resolution cap again.
+                    share?.let { com.azeyn.player.playback.PlayerFactory.applyViewport(context, it, preview = true) }
+                    openFullscreen(null)
+                }
             )
         }
     }
@@ -489,16 +502,26 @@ fun LiveTvScreen(
                         factory = { ctx ->
                             PlayerView(ctx).apply {
                                 useController = false
+                                // SurfaceView keeps decoder hand-off cheap vs TextureView.
+                                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                                 this.player = player
                             }
                         },
-                        update = { it.player = player }
+                        update = { view ->
+                            if (view.player !== player) view.player = player
+                        },
+                        onRelease = { it.player = null }
                     )
                 } else {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NetImage(infoChannel?.displayLogo, Modifier.size(64.dp))
-                        Text(tr("OK: Vorschau · erneut OK: Vollbild"), color = Az.Muted, fontSize = 12.sp)
-                    }
+                    // Idle preview: brand mark only — no instructional text.
+                    Image(
+                        painter = painterResource(R.drawable.avio_icon),
+                        contentDescription = tr("Avio"),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(RoundedCornerShape(AzRadii.poster))
+                    )
                 }
             }
             Text(infoChannel?.name ?: tr("Kein Sender gewählt"), color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -6,6 +6,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.azeyn.player.data.AppLog
+import com.azeyn.player.ui.DevicePerf
 import io.github.peerless2012.ass.media.kt.buildWithAssSupport
 
 /** Playback options from the settings. */
@@ -91,7 +92,9 @@ enum class AudioDecoder(val label: String, val hint: String) {
  *   keeps sound in sync on 4K streams (ignored where the device can't do it);
  * - decoder fallback: if the hardware decoder refuses a stream, the next one
  *   is tried instead of failing;
- * - buffer sized for live streams, optionally larger.
+ * - buffer sized for live streams, optionally larger;
+ * - on low-end boxes (DevicePerf): smaller buffers, resolution caps, no
+ *   tunneling for the preview pane so surface hand-offs stay cheap.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object PlayerFactory {
@@ -118,6 +121,7 @@ object PlayerFactory {
      * When the shared live player moves between the small preview and full
      * screen, many boxes keep playing sound but show a black picture. Starting
      * the stream again on the new surface brings the picture back.
+     * Skipped when tunneling is already off (typical on constrained boxes).
      */
     fun reattach(player: androidx.media3.common.Player) {
         val exo = player as? ExoPlayer ?: return
@@ -128,6 +132,20 @@ object PlayerFactory {
         exo.stop()
         exo.prepare()
         exo.playWhenReady = true
+    }
+
+    /**
+     * Raises or lowers the resolution cap when the shared live player moves
+     * between the small preview and fullscreen — without rebuilding the player.
+     */
+    fun applyViewport(context: Context, player: ExoPlayer, preview: Boolean) {
+        val selector = player.trackSelector as? DefaultTrackSelector ?: return
+        val app = context.applicationContext
+        val (maxW, maxH) = if (preview) DevicePerf.previewMaxVideoSize(app) else DevicePerf.maxVideoSize(app)
+        val current = selector.parameters
+        if (current.maxVideoWidth == maxW && current.maxVideoHeight == maxH) return
+        selector.parameters = current.buildUpon().setMaxVideoSize(maxW, maxH).build()
+        AppLog.i("Player", "Viewport: MaxVideo=${maxW}x$maxH preview=$preview")
     }
 
     /**
@@ -157,19 +175,42 @@ object PlayerFactory {
         Class.forName("androidx.media3.decoder.ffmpeg.FfmpegLibrary").getMethod("isAvailable").invoke(null) as Boolean
     }.getOrDefault(false)
 
-    fun create(context: Context, live: Boolean): ExoPlayer = build(context, live).also { PlaybackDiagnostics.attach(it) }
+    fun create(context: Context, live: Boolean, preview: Boolean = false): ExoPlayer =
+        build(context, live, preview).also { PlaybackDiagnostics.attach(it) }
 
-    private fun build(context: Context, live: Boolean): ExoPlayer {
+    private fun build(context: Context, live: Boolean, preview: Boolean): ExoPlayer {
         val app = context.applicationContext
-        val tunneling = PlaybackSettings.tunneling(app)
-        val buffer = PlaybackSettings.buffer(app)
+        val lowEnd = DevicePerf.constrained(app)
+        val settingsBuffer = PlaybackSettings.buffer(app)
+        // Preview and weak boxes: prefer a small buffer so channel switches and
+        // decoder startup stay light; never enlarge past the user's choice.
+        val buffer = when {
+            preview -> BufferSize.SMALL
+            lowEnd && settingsBuffer.ordinal > BufferSize.NORMAL.ordinal -> BufferSize.NORMAL
+            lowEnd -> BufferSize.SMALL
+            else -> settingsBuffer
+        }
+        // Tunneling binds the decoder to one surface — costly when the shared
+        // live player moves between preview and fullscreen. Always off for the
+        // preview pane; off on constrained boxes for fullscreen too.
+        val tunneling = when {
+            preview || lowEnd -> false
+            else -> PlaybackSettings.tunneling(app)
+        }
+        // Keep AUTO so FFmpeg still covers AC3/DTS when the box has no HW path;
+        // user override in settings always wins.
         val audio = PlaybackSettings.audioDecoder(app)
+        val (maxW, maxH) = if (preview) DevicePerf.previewMaxVideoSize(app) else DevicePerf.maxVideoSize(app)
 
         val trackSelector = DefaultTrackSelector(app).apply {
-            parameters = buildUponParameters().setTunnelingEnabled(tunneling).build()
+            parameters = buildUponParameters()
+                .setTunnelingEnabled(tunneling)
+                .setMaxVideoSize(maxW, maxH)
+                .setForceHighestSupportedBitrate(false)
+                .build()
         }
         // FFmpeg (in the app) decodes AC3, E-AC3, DTS, TrueHD, MP2 … when the box can't,
-        // or always when "Software" is chosen.
+        // or always when "Software" is chosen. Hardware-only skips the extension path.
         val renderers = DefaultRenderersFactory(app).setEnableDecoderFallback(true)
             .setExtensionRendererMode(
                 when (audio) {
@@ -180,15 +221,23 @@ object PlayerFactory {
             )
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                buffer.minMs,
-                buffer.maxMs,
-                if (live) buffer.startLiveMs else buffer.startVodMs,
-                buffer.rebufferMs
+                if (preview) buffer.minMs.coerceAtMost(6_000) else buffer.minMs,
+                if (preview) buffer.maxMs.coerceAtMost(18_000) else buffer.maxMs,
+                if (live) {
+                    if (preview) buffer.startLiveMs.coerceAtMost(800) else buffer.startLiveMs
+                } else {
+                    buffer.startVodMs
+                },
+                if (preview) buffer.rebufferMs.coerceAtMost(1_500) else buffer.rebufferMs
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
-        AppLog.i(if (live) "LivePlayer" else "VodPlayer", "Player: Tunneling=$tunneling, Puffer=${buffer.label}, Ton=${audio.label}, FFmpeg=${ffmpegAvailable()}")
+        AppLog.i(
+            if (preview) "LivePreview" else if (live) "LivePlayer" else "VodPlayer",
+            "Player: Tunneling=$tunneling, Puffer=${buffer.label}, Ton=${audio.label}, " +
+                "MaxVideo=${maxW}x$maxH, LowEnd=$lowEnd, FFmpeg=${ffmpegAvailable()}"
+        )
         // IPTV transport streams often lack the markers the default reader
         // expects; these flags make reading them more tolerant.
         val extractors = androidx.media3.extractor.DefaultExtractorsFactory()

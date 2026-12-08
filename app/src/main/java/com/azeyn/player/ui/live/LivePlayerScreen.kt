@@ -323,11 +323,12 @@ fun LivePlayerScreen(
         val alreadyPlaying = playingUri == channel.streamUrl ||
             (playingUri != null && playingUri == com.azeyn.player.playback.PlayerFactory.alternativeLiveUrl(channel.streamUrl))
         if (alreadyPlaying) {
-            // Coming from the preview: same channel keeps running; with tunneling
-            // it is restarted on the full-screen surface, otherwise the picture stays black.
+            // Coming from the preview: same channel keeps running; lift the
+            // preview resolution cap, then only reattach when tunneling needs it.
             videoSize = player.videoSize.takeIf { it.width > 0 && it.height > 0 }?.let { it.width to it.height }
             player.playWhenReady = true
             if (sharedPlayer != null) {
+                com.azeyn.player.playback.PlayerFactory.applyViewport(context, player, preview = false)
                 delay(150)
                 com.azeyn.player.playback.PlayerFactory.reattach(player)
             }

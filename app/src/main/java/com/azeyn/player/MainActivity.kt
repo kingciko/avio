@@ -575,7 +575,7 @@ private fun AzeynApp() {
     }
 }
 
-private val MainSections = listOf("Home", "Live TV", "Filme", "Serien", "Favoriten", "Suche", "Einstellungen")
+private val MainSections = listOf("Home", "Live TV", "Filme", "Serien", "Einstellungen")
 
 @Composable private fun Brand(compact: Boolean = false) {
     Row(Modifier.padding(start = 2.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
