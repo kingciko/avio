@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -66,9 +65,7 @@ import com.azeyn.player.data.PlaylistRepository
 import com.azeyn.player.ui.Az
 import com.azeyn.player.ui.AzCategoryItem
 import com.azeyn.player.ui.AzChannelRow
-import com.azeyn.player.ui.AzPrimaryButton
 import com.azeyn.player.ui.AzRadii
-import com.azeyn.player.ui.AzSecondaryButton
 import com.azeyn.player.ui.AzSpace
 import com.azeyn.player.ui.FocusRow
 import com.azeyn.player.ui.LocalContentEntry
@@ -475,7 +472,14 @@ fun LiveTvScreen(
 
         Spacer(Modifier.width(AzSpace.sm))
 
-        // Column 3: preview + info (starts via OK / Vorschau button, never on focus)
+        // Column 3: preview + EPG (start via remote OK only — never on focus)
+        val clock = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+        fun formatSpan(program: EpgProgram): String =
+            clock.format(Date(program.startMs)) + " – " + clock.format(Date(program.endMs))
+        val upcoming = buildList {
+            nowNext?.next?.let { add(it) }
+            nowNext?.later?.let { addAll(it) }
+        }
         Column(
             Modifier
                 .weight(0.95f)
@@ -483,7 +487,7 @@ fun LiveTvScreen(
                 .clip(RoundedCornerShape(AzRadii.card))
                 .background(Az.Surface)
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(tr("Vorschau"), color = Az.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Box(
@@ -491,8 +495,7 @@ fun LiveTvScreen(
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
                     .clip(RoundedCornerShape(AzRadii.poster))
-                    .background(Az.Secondary),
-                contentAlignment = Alignment.Center
+                    .background(Az.Secondary)
             ) {
                 val preview = state.previewChannel
                 val player = state.player
@@ -513,74 +516,84 @@ fun LiveTvScreen(
                         onRelease = { it.player = null }
                     )
                 } else {
-                    // Idle preview: brand mark only — no instructional text.
+                    // Idle: Avio logo fills the entire preview pane.
                     Image(
                         painter = painterResource(R.drawable.avio_icon),
                         contentDescription = tr("Avio"),
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(RoundedCornerShape(AzRadii.poster))
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
             }
-            Text(infoChannel?.name ?: tr("Kein Sender gewählt"), color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val now = nowNext?.now
-            if (now != null) {
-                Text(now.title, color = Az.Accent, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                now.description?.let { Text(it, color = Az.Muted, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-                nowNext?.next?.let { next ->
-                    Text(tr("Als Nächstes") + ": " + next.title, color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                infoChannel?.name ?: tr("Kein Sender gewählt"),
+                color = Az.Text,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val now = nowNext?.now
+                if (now != null) {
+                    item(key = "now-${now.startMs}") {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(tr("Jetzt"), color = Az.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text(formatSpan(now), color = Az.Muted, fontSize = 12.sp)
+                            Text(now.title, color = Az.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            now.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                                Text(desc, color = Az.Muted, fontSize = 12.sp, maxLines = 8, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                } else {
+                    item(key = "no-epg") {
+                        Text(tr("Keine Programminfo"), color = Az.Muted, fontSize = 13.sp)
+                    }
                 }
-            } else {
-                Text(tr("Keine Programminfo"), color = Az.Muted, fontSize = 13.sp)
-            }
-            val clock = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-            if (infoChannel != null && infoChannel.archiveDays > 0) {
-                Text(
-                    tr("Catch-up") + " · ${infoChannel.archiveDays} " + tr("Tag(e)"),
-                    color = Az.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
-                )
-                LazyColumn(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
+                if (upcoming.isNotEmpty()) {
+                    item(key = "upcoming-header") {
+                        Text(tr("Als Nächstes"), color = Az.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 4.dp))
+                    }
+                    itemsIndexed(upcoming, key = { _, p -> "up-${p.startMs}" }) { _, program ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(formatSpan(program), color = Az.Muted, fontSize = 11.sp)
+                            Text(program.title, color = Az.Text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            program.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                                Text(desc, color = Az.Muted, fontSize = 11.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                if (infoChannel != null && infoChannel.archiveDays > 0) {
+                    item(key = "catchup-header") {
+                        Text(
+                            tr("Catch-up") + " · ${infoChannel.archiveDays} " + tr("Tag(e)"),
+                            color = Az.Text,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
                     if (catchupPrograms.isEmpty()) {
-                        item { Text(tr("Keine Aufzeichnungen geladen."), color = Az.Muted, fontSize = 12.sp) }
+                        item(key = "catchup-empty") {
+                            Text(tr("Keine Aufzeichnungen geladen."), color = Az.Muted, fontSize = 12.sp)
+                        }
                     } else {
-                        itemsIndexed(catchupPrograms, key = { _, p -> p.startMs }) { _, program ->
+                        itemsIndexed(catchupPrograms, key = { _, p -> "cu-${p.startMs}" }) { _, program ->
                             FocusRow(onClick = { playCatchup(infoChannel, program) }) {
                                 Column(Modifier.weight(1f)) {
                                     Text(program.title, color = Az.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        clock.format(Date(program.startMs)) + " – " + clock.format(Date(program.endMs)),
-                                        color = Az.Muted, fontSize = 11.sp, maxLines = 1
-                                    )
+                                    Text(formatSpan(program), color = Az.Muted, fontSize = 11.sp, maxLines = 1)
                                 }
                             }
                         }
                     }
                 }
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AzPrimaryButton("Abspielen", {
-                    val ch = infoChannel ?: return@AzPrimaryButton
-                    val index = channels.indexOfFirst { it.key == ch.key }.coerceAtLeast(0)
-                    playLive(index)
-                }, modifier = Modifier.weight(1f))
-                AzSecondaryButton(
-                    if (state.previewChannel?.key == infoChannel?.key) "Stop" else "Vorschau",
-                    {
-                        val ch = infoChannel ?: return@AzSecondaryButton
-                        if (state.previewChannel?.key == ch.key) state.stopPreview()
-                        else com.azeyn.player.data.PinPrompt.ask(
-                            com.azeyn.player.data.ParentalControl.channelReason(source.id, ch.groupId)
-                        ) { state.play(context, source.id, ch) }
-                    },
-                    modifier = Modifier.weight(1f)
-                )
             }
         }
     }
