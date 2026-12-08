@@ -31,6 +31,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -89,6 +90,7 @@ internal fun SettingField(
     value: String,
     modifier: Modifier = Modifier,
     valueColor: Color = Az.Text,
+    valueFont: FontFamily? = null,
     arrow: String = "▾",
     leading: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
@@ -109,8 +111,8 @@ internal fun SettingField(
             modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
         if (leading != null) { leading(); Spacer(Modifier.width(8.dp)) }
-        Text(value, color = valueColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
+        Text(value, color = valueColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFamily = valueFont,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("  $arrow", color = Az.Muted, fontSize = 13.sp)
     }
 }
@@ -130,6 +132,7 @@ internal fun <T> ChoiceDialog(
     description: String? = null,
     hint: (T) -> String? = { null },
     leading: (@Composable (T) -> Unit)? = null,
+    optionFont: ((T) -> FontFamily)? = null,
     multi: Boolean = false,
     onDismiss: () -> Unit,
     onPick: (T) -> Unit
@@ -157,7 +160,9 @@ internal fun <T> ChoiceDialog(
                     ) {
                         if (leading != null) { leading(option); Spacer(Modifier.width(10.dp)) }
                         Column(Modifier.weight(1f)) {
-                            Text(label(option), color = Az.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(label(option), color = Az.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                fontFamily = optionFont?.invoke(option),
+                                fontWeight = if (optionFont != null) FontWeight.Medium else FontWeight.Normal)
                             hint(option)?.let { Text(tr(it), color = Az.Muted, fontSize = 12.sp, maxLines = 2) }
                         }
                         Text(if (on) "✓" else "", color = Az.Accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -183,17 +188,19 @@ internal fun <T> SelectSetting(
     description: String? = null,
     hint: (T) -> String? = { null },
     leading: (@Composable (T) -> Unit)? = null,
+    valueFont: FontFamily? = null,
+    optionFont: ((T) -> FontFamily)? = null,
     guard: ((() -> Unit) -> Unit)? = null,
     onSelect: (T) -> Unit
 ) {
     var open by remember { mutableStateOf(false) }
     val shown: (@Composable () -> Unit)? = if (leading != null) ({ leading(selected) }) else null
-    SettingField(title, label(selected), leading = shown) {
+    SettingField(title, label(selected), leading = shown, valueFont = valueFont) {
         if (guard != null) guard { open = true } else open = true
     }
     if (open) ChoiceDialog(
         title = title, options = options, selected = { it == selected }, label = label,
-        description = description, hint = hint, leading = leading,
+        description = description, hint = hint, leading = leading, optionFont = optionFont,
         onDismiss = { open = false }, onPick = onSelect
     )
 }

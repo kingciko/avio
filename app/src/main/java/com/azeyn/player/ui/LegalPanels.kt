@@ -76,6 +76,9 @@ private val OssEntries = listOf(
         "https://github.com/Kotlin/kotlinx.coroutines"),
     OssEntry("Manrope (Schrift)", "© The Manrope Project Authors", "SIL Open Font License 1.1", "Manrope-OFL.txt",
         "https://github.com/sharanda/manrope"),
+    OssEntry("Inter, Poppins, Nunito, Space Grotesk, Outfit, Lexend, Figtree",
+        "© The Inter Project Authors; Indian Type Foundry; The Nunito Project Authors; Florian Karsten; The Outfit Project Authors; Thomas Jockin; Erik Kennedy",
+        "SIL Open Font License 1.1", "Bundled-Fonts-OFL.txt", "https://fonts.google.com"),
 )
 
 /**

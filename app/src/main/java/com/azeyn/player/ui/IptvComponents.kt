@@ -317,7 +317,6 @@ fun IptvBrand(modifier: Modifier = Modifier, compact: Boolean = false) {
             Text(
                 tr("Avio Player"),
                 color = Az.Text,
-                fontFamily = Manrope,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp,
                 letterSpacing = 0.4.sp,

@@ -12,10 +12,19 @@ object AccentSetting {
     private const val PREFS = "azeyn_settings"
     private const val KEY = "accent_color"
 
-    /** Material Blue and Turquoise only (design system). */
+    /**
+     * Blue stays first: it is the default when nothing is stored.
+     * Further colours are picked to stay readable on the dark UI.
+     */
     val presets = listOf(
         "Blau" to Color(0xFF2196F3),
-        "Türkis" to Color(0xFF00B8B0)
+        "Türkis" to Color(0xFF00B8B0),
+        "Cyan" to Color(0xFF00C8F0),
+        "Indigo" to Color(0xFF6C7CFF),
+        "Violett" to Color(0xFFB388FF),
+        "Koralle" to Color(0xFFFF6B8A),
+        "Bernstein" to Color(0xFFF5B942),
+        "Smaragd" to Color(0xFF3DDC97)
     )
 
     var color by mutableStateOf(presets.first().second)

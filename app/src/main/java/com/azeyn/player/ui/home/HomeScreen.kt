@@ -69,6 +69,7 @@ import com.azeyn.player.data.PlaybackHistoryRepository
 import com.azeyn.player.data.PlaylistConfig
 import com.azeyn.player.data.PlaylistRepository
 import com.azeyn.player.data.RecentChannels
+import com.azeyn.player.data.ThemeSetting
 import com.azeyn.player.data.VodItem
 import com.azeyn.player.data.VodKind
 import com.azeyn.player.data.VodMeta
@@ -498,9 +499,18 @@ private fun TopBar(source: PlaylistConfig) {
     }
 }
 
-/** Feature area: picture on the right fading into the background, text on the left. */
+/**
+ * Feature area: picture on the right fading into the background, text on the left.
+ * [backdrop] replaces the network image (previews only).
+ */
 @Composable
-private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (HeroItem) -> Unit, onTrailer: (HeroItem) -> Unit) {
+private fun Hero(
+    items: List<HeroItem>,
+    onPlay: (HeroItem) -> Unit,
+    onDetails: (HeroItem) -> Unit,
+    onTrailer: (HeroItem) -> Unit,
+    backdrop: (@Composable (HeroItem) -> Unit)? = null,
+) {
     var page by rememberSaveable { mutableIntStateOf(0) }
     var focusedInside by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -511,15 +521,19 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
         page = (page + 1) % items.size
     }
     val current = items[page.coerceIn(0, items.size - 1)]
-    // Dark text stays readable on light backdrops; scrim keeps buttons/meta clear.
-    val heroInk = Color(0xFF0B1220)
-    val heroMuted = Color(0xFF1F2A3A)
+    // Scrim follows the theme: dark UI gets a dark wash into the picture,
+    // light UI keeps the pale wash. Ink and chips switch with it.
+    val dark = ThemeSetting.isDark
+    val heroInk = if (dark) Az.Text else Color(0xFF0B1220)
+    val heroMuted = if (dark) Az.Muted else Color(0xFF1F2A3A)
     Box(
         Modifier.fillMaxWidth().height(330.dp)
             .onFocusChanged { focusedInside = it.hasFocus }
     ) {
         // Low-end: swap image without Offscreen + DstIn (GPU fill-rate killers on old TVs).
-        if (light) {
+        if (backdrop != null) {
+            Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).fillMaxHeight()) { backdrop(current) }
+        } else if (light) {
             NetImage(
                 current.meta?.backdropUrl ?: current.item.posterUrl,
                 Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).fillMaxHeight(),
@@ -550,10 +564,17 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
                 )
             }
         }
-        // Soft light-to-dark wash so title/meta never sit on a washed-out backdrop alone.
+        // Theme-coloured wash: solid behind the title, fading into the backdrop.
+        val wash = if (dark) Az.Bg else Color(0xFFF4F7FB)
         Box(
             Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(
+                if (dark) Brush.horizontalGradient(
+                    0f to wash.copy(alpha = 0.98f),
+                    0.36f to wash.copy(alpha = 0.94f),
+                    0.58f to wash.copy(alpha = 0.62f),
+                    0.78f to wash.copy(alpha = 0.16f),
+                    1f to Color.Transparent
+                ) else Brush.horizontalGradient(
                     0f to Color(0xF2F4F7FB),
                     0.42f to Color(0xCCF4F7FB),
                     0.72f to Color(0x55F4F7FB),
@@ -611,13 +632,22 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
 
 @Composable
 private fun Chip(text: String, accent: Boolean = false) {
+    val dark = ThemeSetting.isDark
+    val shape = RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm)
+    val color = when {
+        accent && dark -> Color(0xFFFFD36A)
+        accent -> Color(0xFF8A5A00)
+        dark -> Az.Text
+        else -> Color(0xFF1F2A3A)
+    }
     Text(
         text,
-        color = if (accent) Color(0xFF8A5A00) else Color(0xFF1F2A3A),
+        color = color,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
-            .background(Color.White.copy(alpha = 0.82f), RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm))
+            .background(if (dark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.82f), shape)
+            .then(if (dark) Modifier.border(1.dp, Color.White.copy(alpha = 0.18f), shape) else Modifier)
             .padding(horizontal = 10.dp, vertical = 4.dp)
     )
 }
@@ -629,7 +659,8 @@ private fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.
     val light = remember(context) { DevicePerf.lightEffects(context) }
     val scale by animateFloatAsState(if (focused && !light) 1.06f else 1f, label = "pill")
     val shape = RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm)
-    val tint = if (primary) Color.White else Color(0xFF0B1220)
+    val dark = ThemeSetting.isDark
+    val tint = if (primary) Color.White else if (dark) Az.Text else Color(0xFF0B1220)
     Row(
         Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -638,6 +669,10 @@ private fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.
                 when {
                     focused -> Modifier.neonFocus(true, light = light)
                     primary -> Modifier.clip(shape).background(Az.Violet)
+                    dark -> Modifier
+                        .clip(shape)
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
                     else -> Modifier
                         .clip(shape)
                         .background(Color.White.copy(alpha = 0.88f))
@@ -890,5 +925,51 @@ private fun HomeButton(label: String, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 12.dp)
     )
+}
+
+@androidx.compose.ui.tooling.preview.Preview(name = "Hero dunkel", widthDp = 1100, heightDp = 360, showBackground = true, backgroundColor = 0xFF15191F)
+@Composable
+private fun HeroDarkPreview() {
+    com.azeyn.player.ui.IptvTheme {
+        Hero(
+            items = listOf(
+                HeroItem(
+                    VodItem(
+                        key = "preview",
+                        name = "Pressure IDEI (2026)",
+                        posterUrl = null,
+                        groupId = null,
+                        added = 0L,
+                        rating = "7.64",
+                        xtreamId = null,
+                        extension = null,
+                        streamUrl = "preview"
+                    ),
+                    VodMeta(
+                        plot = "England, Juni 1944: Unter dem Oberbefehl von US General Dwight D. Eisenhower steht die größte See-Invasion der Menschheitsgeschichte kurz bevor.",
+                        genre = "Thriller",
+                        year = "2026",
+                        duration = "01:41:00",
+                        rating = "7.64"
+                    ),
+                    streamUrl = "preview"
+                )
+            ),
+            onPlay = {},
+            onDetails = {},
+            onTrailer = {},
+            backdrop = {
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.horizontalGradient(
+                            0f to Color(0xFF243044),
+                            0.45f to Color(0xFF5C6B7A),
+                            1f to Color(0xFFC4552A)
+                        )
+                    )
+                )
+            }
+        )
+    }
 }
 

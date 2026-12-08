@@ -116,6 +116,7 @@ class MainActivity : ComponentActivity() {
         com.azeyn.player.data.UiSizeSetting.load(this)
         com.azeyn.player.data.ThemeSetting.load(this)
         com.azeyn.player.data.AccentSetting.load(this)
+        com.azeyn.player.ui.FontSetting.load(this)
         com.azeyn.player.ui.BackgroundVideoSetting.load(this)
         com.azeyn.player.data.MediaServers.load(this)
         com.azeyn.player.data.Profiles.load(this)

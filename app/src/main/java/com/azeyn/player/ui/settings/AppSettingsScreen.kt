@@ -372,6 +372,32 @@ private fun LookTab() {
                         (context as? android.app.Activity)?.recreate()
                     }
                 }
+                val fonts = com.azeyn.player.ui.FontSetting
+                SelectSetting(
+                    "Schrift",
+                    fonts.presets,
+                    fonts.current,
+                    { it.label },
+                    description = "Schrift der ganzen App. Die Vorschau wechselt sofort.",
+                    valueFont = fonts.current.family,
+                    optionFont = { it.family },
+                    leading = { font ->
+                        Text(
+                            "Ag",
+                            color = Az.Text,
+                            fontFamily = font.family,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp
+                        )
+                    }
+                ) { fonts.set(context, it) }
+                Text(
+                    tr("Avio Player — Live-TV, Filme und Serien"),
+                    color = Az.Text,
+                    fontFamily = fonts.current.family,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 16.sp
+                )
                 SelectSetting("Schriftgröße", com.azeyn.player.data.UiSize.entries, com.azeyn.player.data.UiSizeSetting.current,
                     { tr(it.label) }, hint = { it.description }) { com.azeyn.player.data.UiSizeSetting.set(context, it) }
                 val fit = com.azeyn.player.ui.ScreenFit
