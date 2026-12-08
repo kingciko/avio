@@ -66,7 +66,7 @@ fun AppSettingsScreen(
     @Suppress("UNUSED_PARAMETER") onBackdropChanged: () -> Unit = {}
 ) {
     var message by remember { mutableStateOf<String?>(null) }
-    var category by remember { mutableStateOf(SettingsCategory.GENERAL) }
+    var category by remember { mutableStateOf(SettingsCategory.LOOK) }
     val say: (String) -> Unit = { message = it }
 
     Column(
@@ -524,7 +524,7 @@ private fun PlexSection(onMessage: (String) -> Unit) {
                 )
             }
             Column {
-                Text(tr("Mit dem Handy scannen und anmelden – fertig."), color = Color.White, fontSize = 14.sp)
+                Text(tr("Mit dem Handy scannen und anmelden – fertig."), color = Az.Text, fontSize = 14.sp)
                 Text(tr("Oder auf plex.tv/link eingeben:"), color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
                 Text(code, color = Az.Cyan, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp)
                 Text(tr("Warte auf Bestätigung …"), color = Az.Muted, fontSize = 12.sp)

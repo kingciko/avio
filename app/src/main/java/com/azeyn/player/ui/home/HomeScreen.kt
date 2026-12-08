@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -749,14 +750,14 @@ private fun MoreTile(onClick: () -> Unit) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .then(
-                    if (focused) Modifier.clip(shape).background(Color.White)
+                    if (focused) Modifier.clip(shape).background(Az.Accent)
                     else Modifier.glass(shape, strong = true)
                 ),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("›", color = if (focused) Color(0xFF0B1220) else Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light)
-                Text(tr("Weitere"), color = if (focused) Color(0xFF0B1220) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("›", color = if (focused) Color.White else Az.Text, fontSize = 34.sp, fontWeight = FontWeight.Light)
+                Text(tr("Weitere"), color = if (focused) Color.White else Az.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -790,12 +791,12 @@ private fun SportsMoreTile(onClick: () -> Unit) {
         val shape = androidx.compose.ui.graphics.RectangleShape
         Box(
             Modifier.fillMaxWidth().height(138.dp)
-                .then(if (focused) Modifier.clip(shape).background(Color.White) else Modifier.glass(shape, strong = true)),
+                .then(if (focused) Modifier.clip(shape).background(Az.Accent) else Modifier.glass(shape, strong = true)),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("›", color = if (focused) Color(0xFF0B1220) else Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light)
-                Text(tr("Weitere"), color = if (focused) Color(0xFF0B1220) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("›", color = if (focused) Color.White else Az.Text, fontSize = 34.sp, fontWeight = FontWeight.Light)
+                Text(tr("Weitere"), color = if (focused) Color.White else Az.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -805,11 +806,12 @@ private fun SportsMoreTile(onClick: () -> Unit) {
 private fun HomeButton(label: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Text(tr(label),
-        color = if (focused) Color.Black else Color.White,
+        color = Color.White,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
             .clip(RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm))
-            .background(if (focused) Color.White else Az.Violet)
+            .background(if (focused) Az.Accent else Az.Violet)
+            .border(if (focused) 2.dp else 0.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 12.dp)

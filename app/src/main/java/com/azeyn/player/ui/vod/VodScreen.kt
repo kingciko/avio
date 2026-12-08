@@ -267,7 +267,7 @@ fun VodScreen(
                 ) {
                     Text(
                         group?.name ?: tr("Alle"),
-                        color = if (isSelected) Az.Cyan else Color.White,
+                        color = if (isSelected) Az.Cyan else Az.Text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

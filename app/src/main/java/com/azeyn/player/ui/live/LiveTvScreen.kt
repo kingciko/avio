@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.PlayerView
+import com.azeyn.player.data.EpgProgram
 import com.azeyn.player.data.FavoriteItem
 import com.azeyn.player.data.FavoritesRepository
 import com.azeyn.player.data.LiveCatalog
@@ -70,10 +71,15 @@ import com.azeyn.player.ui.LocalContentEntry
 import com.azeyn.player.ui.NetImage
 import com.azeyn.player.ui.SectionSearchField
 import com.azeyn.player.ui.focusItem
+import com.azeyn.player.ui.player.PlayerEntry
+import com.azeyn.player.ui.player.VodPlayerScreen
 import com.azeyn.player.ui.searchKey
 import com.azeyn.player.ui.stopAtBottom
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** One row of the group column: a playlist header or a group (null = all channels). */
 private data class GroupEntry(val playlist: PlaylistConfig, val group: LiveGroup?, val header: Boolean = false)
@@ -298,12 +304,48 @@ fun LiveTvScreen(
         }
     }
 
+    fun playCatchup(channel: LiveChannel, program: EpgProgram) {
+        scope.launch {
+            val url = catalog.catchupUrl(channel, program) ?: return@launch
+            com.azeyn.player.data.AppLog.i("Catchup", "${channel.name} · ${program.title}")
+            com.azeyn.player.data.PinPrompt.ask(
+                com.azeyn.player.data.ParentalControl.channelReason(source.id, channel.groupId)
+            ) {
+                openFullscreen {
+                    VodPlayerScreen(
+                        queue = listOf(
+                            PlayerEntry(
+                                title = program.title,
+                                subtitle = channel.name + " · " + SimpleDateFormat("EE dd.MM. HH:mm", Locale.getDefault())
+                                    .format(Date(program.startMs)),
+                                streamUrl = url,
+                                favoriteKey = "catchup:" + channel.key,
+                                meta = channel.name,
+                                keepHistory = false
+                            )
+                        ),
+                        startIndex = 0,
+                        playlistId = source.id,
+                        onClose = { openFullscreen(null) }
+                    )
+                }
+            }
+        }
+    }
+
     val infoChannel = state.focusedChannel ?: state.previewChannel ?: channels.firstOrNull()
     val nowNext by produceState<NowNext?>(null, infoChannel?.key, catalog) {
         value = null
         val ch = infoChannel ?: return@produceState
         kotlinx.coroutines.delay(200)
         value = if (catalog.hasEpg) catalog.nowNext(ch) else null
+    }
+    val catchupPrograms by produceState<List<EpgProgram>>(emptyList(), infoChannel?.key, catalog) {
+        value = emptyList()
+        val ch = infoChannel ?: return@produceState
+        if (ch.archiveDays <= 0) return@produceState
+        kotlinx.coroutines.delay(250)
+        value = runCatching { catalog.archive(ch).takeLast(12).asReversed() }.getOrDefault(emptyList())
     }
 
     Row(Modifier.fillMaxSize().padding(horizontal = AzSpace.md, vertical = AzSpace.sm)) {
@@ -448,14 +490,42 @@ fun LiveTvScreen(
             val now = nowNext?.now
             if (now != null) {
                 Text(now.title, color = Az.Accent, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                now.description?.let { Text(it, color = Az.Muted, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis) }
+                now.description?.let { Text(it, color = Az.Muted, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 nowNext?.next?.let { next ->
                     Text(tr("Als Nächstes") + ": " + next.title, color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             } else {
                 Text(tr("Keine Programminfo"), color = Az.Muted, fontSize = 13.sp)
             }
-            Spacer(Modifier.weight(1f))
+            val clock = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+            if (infoChannel != null && infoChannel.archiveDays > 0) {
+                Text(
+                    tr("Catch-up") + " · ${infoChannel.archiveDays} " + tr("Tag(e)"),
+                    color = Az.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                )
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    if (catchupPrograms.isEmpty()) {
+                        item { Text(tr("Keine Aufzeichnungen geladen."), color = Az.Muted, fontSize = 12.sp) }
+                    } else {
+                        itemsIndexed(catchupPrograms, key = { _, p -> p.startMs }) { _, program ->
+                            FocusRow(onClick = { playCatchup(infoChannel, program) }) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(program.title, color = Az.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        clock.format(Date(program.startMs)) + " – " + clock.format(Date(program.endMs)),
+                                        color = Az.Muted, fontSize = 11.sp, maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AzPrimaryButton("Abspielen", {
                     val ch = infoChannel ?: return@AzPrimaryButton

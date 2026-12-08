@@ -3,6 +3,7 @@ package com.azeyn.player.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,7 +56,7 @@ fun AzPrimaryButton(
             .heightIn(min = 44.dp)
             .clip(shape)
             .background(if (enabled) Az.Accent else Az.Secondary)
-            .then(if (focused) Modifier.border(FocusRingWidth, Az.Text, shape) else Modifier)
+            .then(if (focused) Modifier.border(FocusRingWidth, Color.White, shape) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),
@@ -168,15 +169,15 @@ fun AzChannelRow(
     onFocused: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    var focused by remember { mutableStateOf(false) }
+    var rowFocused by remember { mutableStateOf(false) }
     Row(
         modifier
             .fillMaxWidth()
-            .neonFocus(focused, selected)
+            .neonFocus(rowFocused, selected)
             .onFocusChanged {
-                val now = it.isFocused
-                if (now && !focused) onFocused?.invoke()
-                focused = now
+                val now = it.hasFocus
+                if (now && !rowFocused) onFocused?.invoke()
+                rowFocused = now
             }
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -197,8 +198,16 @@ fun AzChannelRow(
             }
         }
         Spacer(Modifier.width(8.dp))
-        Text(if (favorite) "★" else "☆", color = if (favorite) Az.Accent else Az.Muted, fontSize = 18.sp,
-            modifier = Modifier.clickable(onClick = onFavorite).padding(8.dp))
+        // Touch/OK on star toggles favourite; not a separate D-Pad stop.
+        Text(
+            if (favorite) "★" else "☆",
+            color = if (favorite) Az.Accent else Az.Muted,
+            fontSize = 18.sp,
+            modifier = Modifier
+                .focusable(false)
+                .clickable(onClick = onFavorite)
+                .padding(8.dp)
+        )
     }
 }
 
@@ -444,7 +453,7 @@ fun AzConnectionStatePanel(
         }
         Text(tr(title), color = Az.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Text(tr(message), color = Az.Muted, fontSize = 14.sp)
-        if (state == ConnectionUiState.ERROR && onRetry != null) {
+        if ((state == ConnectionUiState.ERROR || state == ConnectionUiState.EMPTY) && onRetry != null) {
             AzPrimaryButton("Erneut versuchen", onRetry)
         }
     }
