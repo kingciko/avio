@@ -43,7 +43,7 @@ import com.azeyn.player.data.AccentSetting
 import com.azeyn.player.data.ThemeSetting
 
 /**
- * IPTV PLAYER colour tokens. Light/Dark and accent react to [ThemeSetting]
+ * Avio Player colour tokens. Light/Dark and accent react to [ThemeSetting]
  * and [AccentSetting] so every screen updates when the user changes them.
  */
 object Az {

@@ -46,7 +46,7 @@ fun DownloadsScreen(openFullscreen: ((@Composable () -> Unit)?) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(tr("Downloads"), color = Az.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text(tr("Filme und Folgen aus Jellyfin, Emby und Plex auf diesem Gerät – ohne Internet abspielbar."), color = Az.Muted, fontSize = 13.sp)
+        Text(tr("Heruntergeladene Filme und Folgen auf diesem Gerät – ohne Internet abspielbar."), color = Az.Muted, fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))
         if (Downloads.items.isEmpty()) {
             Text(tr("Noch nichts heruntergeladen. In einem Film oder einer Serie: „Herunterladen“."), color = Az.Muted)

@@ -12,11 +12,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.azeyn.player.data.Onboarding
 import com.azeyn.player.data.ParentalControl
 import com.azeyn.player.data.PinPrompt
 import com.azeyn.player.data.Profile
@@ -130,6 +135,67 @@ fun ProfileDialog(onDismiss: () -> Unit) {
     }
     if (adding) ProfileEditor(null, onDone = { adding = false })
     editing?.let { p -> ProfileEditor(p, onDone = { editing = null }) }
+}
+
+/**
+ * First-run: name and avatar for the default profile, then continue to
+ * playlist / Xtream setup.
+ */
+@Composable
+fun FirstRunProfileScreen(onFinished: () -> Unit) {
+    val context = LocalContext.current
+    val profile = Profiles.current
+    var name by remember { mutableStateOf(if (profile.name == "Profil 1") "" else profile.name) }
+    var avatar by remember { mutableStateOf(profile.avatar.takeIf { it >= 0 } ?: 0) }
+    var kids by remember { mutableStateOf(profile.kids) }
+    val firstAvatar = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { firstAvatar.requestFocus() } }
+
+    Box(Modifier.fillMaxSize().background(Az.Bg), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .widthIn(max = 560.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            AvioLogo(size = 36.sp)
+            Text(tr("Willkommen"), color = Az.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Richte zuerst dein Profil ein – danach verbindest du Playlist oder Xtream Codes."), color = Az.Muted, fontSize = 15.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ProfileAvatar(Profile("preview", name.ifBlank { "?" }, avatar = avatar), 64.dp)
+                Spacer(Modifier.width(14.dp))
+                TvTextField(name, { name = it }, "Dein Name", Modifier.weight(1f),
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
+            }
+            Text(tr("Profilbild"), color = Az.Muted, fontSize = 12.sp)
+            Profiles.avatars.indices.chunked(6).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { i ->
+                        var focused by remember { mutableStateOf(false) }
+                        val chosen = i == avatar
+                        androidx.compose.foundation.Image(
+                            androidx.compose.ui.res.painterResource(Profiles.avatars[i]), null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(58.dp).clip(CircleShape)
+                                .border(if (focused || chosen) 3.dp else 0.dp, if (focused) Color.White else Az.Cyan, CircleShape)
+                                .then(if (i == 0) Modifier.focusRequester(firstAvatar) else Modifier)
+                                .onFocusChanged { focused = it.isFocused }
+                                .clickable { avatar = i }
+                        )
+                    }
+                }
+            }
+            ChoiceTile("Kinderprofil", if (kids) "An – PIN-Schutz" else "Aus", selected = kids) { kids = !kids }
+            TvPill("Weiter", selected = true) {
+                val trimmed = name.trim().ifBlank { "Profil 1" }
+                Profiles.update(profile.copy(name = trimmed, kids = kids, avatar = avatar))
+                Profiles.select(Profiles.items.first { it.id == profile.id })
+                Onboarding.markProfileDone(context)
+                onFinished()
+            }
+        }
+    }
 }
 
 /** Name, picture (12 ready-made or own photo), kids flag; for an existing profile also delete. */

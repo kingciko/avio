@@ -804,7 +804,7 @@ fun VodPlayerScreen(
                                     }
                                     Sheet.SUBTITLES -> if (option.trackIndex == ONLINE_SEARCH && !onlineAvailable) {
                                         onlineResults = null
-                                        onlineStatus = "Kein OpenSubtitles-Schlüssel – unter Einstellungen → Mediathek → Online-Untertitel eintragen."
+                                        onlineStatus = "Kein OpenSubtitles-Schlüssel – unter Einstellungen → Untertitel → Online-Untertitel eintragen."
                                     } else if (option.trackIndex == ONLINE_SEARCH) {
                                         onlineResults = null
                                         onlineStatus = null

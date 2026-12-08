@@ -162,10 +162,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 com.azeyn.player.ui.IptvTheme {
+                    var profileSetupDone by androidx.compose.runtime.saveable.rememberSaveable {
+                        mutableStateOf(com.azeyn.player.data.Onboarding.isProfileDone(this@MainActivity))
+                    }
                     Box(Modifier.fillMaxSize().background(com.azeyn.player.ui.Az.Bg)) {
                         when {
                             showIntro -> com.azeyn.player.ui.IntroScreen(onFinished = { showIntro = false })
                             com.azeyn.player.data.License.locked -> com.azeyn.player.ui.LicenseLock(onExit = { finish() })
+                            profileSetupDone.not() -> com.azeyn.player.ui.FirstRunProfileScreen(
+                                onFinished = { profileSetupDone = true }
+                            )
                             else -> {
                                 AzeynApp()
                                 com.azeyn.player.ui.LicenseMessageBanner(Modifier.align(Alignment.TopCenter))
@@ -203,9 +209,6 @@ private fun AzeynApp() {
     var fullscreen by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     val liveState = remember { LiveTvState() }
     val movieState = remember { VodState() }
-    // Jellyfin: chosen library and the browsing state of each library.
-    val serverViews = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
-    val serverStates = remember { HashMap<String, VodState>() }
     val seriesState = remember { VodState() }
     val context = LocalContext.current
     val activity = context as? android.app.Activity
@@ -216,10 +219,13 @@ private fun AzeynApp() {
     // Back: sub pages first, then Home, then confirm exit.
     var navFocused by remember { mutableStateOf(false) }
     var showProfiles by remember { mutableStateOf(false) }
-    // Jellyfin appears as its own entry once it is connected in the settings.
-    val sections = MainSections + com.azeyn.player.data.MediaServerType.entries
-        .filter { com.azeyn.player.data.MediaServers.configs.containsKey(it) }.map { it.label } +
-        // Downloads appear in the menu once something was downloaded.
+    // First-run after profile: force playlist / Xtream until one source exists.
+    var needsPlaylistSetup by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(refreshPlaylists) {
+        needsPlaylistSetup = repository.all().none { it.kind == "XTREAM" || it.kind == "M3U" }
+    }
+    // Downloads appear in the menu once something was downloaded.
+    val sections = MainSections +
         (if (com.azeyn.player.data.Downloads.items.isNotEmpty()) listOf("Downloads") else emptyList())
     val navFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val backToMenu = remember { booleanArrayOf(false) }
@@ -347,7 +353,7 @@ private fun AzeynApp() {
                 onDismissRequest = { confirmExit = false },
                 containerColor = com.azeyn.player.ui.Az.ElevatedSolid,
                 title = { Text(tr("App beenden?"), color = com.azeyn.player.ui.Az.Text) },
-                text = { Text(tr("Möchtest du IPTV PLAYER wirklich verlassen?"), color = Muted) },
+                text = { Text(tr("Möchtest du Avio Player wirklich verlassen?"), color = Muted) },
                 confirmButton = {
                     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
                     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -365,6 +371,27 @@ private fun AzeynApp() {
         val fullscreenContent = fullscreen
         if (fullscreenContent != null) {
             Box(Modifier.fillMaxSize().background(Color.Black)) { fullscreenContent() }
+        } else if (needsPlaylistSetup == true && !showAdd) {
+            // First-run playlist gate: reuse the same Login / PhoneSetup form.
+            Box(Modifier.fillMaxSize().background(com.azeyn.player.ui.Az.Bg).padding(com.azeyn.player.ui.ScreenFit.insets())) {
+                AddPlaylistScreen(
+                    initial = null,
+                    onBack = { },
+                    firstRun = true,
+                    onSave = { config ->
+                        scope.launch {
+                            runCatching { repository.save(config) }
+                                .onSuccess {
+                                    refreshPlaylists++
+                                    needsPlaylistSetup = false
+                                    statusMessage = tr("Playlist wurde lokal gespeichert.")
+                                    selected = "Home"
+                                }
+                                .onFailure { statusMessage = it.message ?: tr("Playlist konnte nicht gespeichert werden.") }
+                        }
+                    }
+                )
+            }
         } else
         androidx.compose.runtime.CompositionLocalProvider(com.azeyn.player.ui.LocalContentEntry provides contentEntry) {
         // Margin against overscan (Settings → Darstellung → Bildrand).
@@ -449,6 +476,7 @@ private fun AzeynApp() {
                                     .onSuccess {
                                         com.azeyn.player.data.AppLog.i("Playlist", "Gespeichert: Typ ${config.kind}")
                                         refreshPlaylists++
+                                        needsPlaylistSetup = false
                                         statusMessage = tr("Playlist wurde lokal gespeichert.")
                                         showAdd = false
                                         editingPlaylist = null
@@ -511,14 +539,6 @@ private fun AzeynApp() {
                     selected == "Live TV" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version, com.azeyn.player.data.Profiles.current.id) { LiveTvScreen(repository, liveState) { fullscreen = it } }
                     selected == "Filme" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version, com.azeyn.player.data.Profiles.current.id) { VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it } }
                     selected == "Serien" -> key(refreshPlaylists, com.azeyn.player.data.ContentFilter.version, com.azeyn.player.data.Profiles.current.id) { VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it } }
-                    com.azeyn.player.data.MediaServerType.ofLabel(selected) != null -> {
-                        val type = com.azeyn.player.data.MediaServerType.ofLabel(selected)!!
-                        com.azeyn.player.data.MediaServers.config(type)?.let { server ->
-                            key(type) {
-                                MediaServerScreen(repository, type, server, serverViews[type.id], { serverViews[type.id] = it }, serverStates) { fullscreen = it }
-                            }
-                        }
-                    }
                     else -> PlaceholderScreen(selected)
                 }
                 }
@@ -563,12 +583,16 @@ private fun navIcon(section: String) = when (section) {
     "Favoriten" -> com.azeyn.player.ui.AzIcons.Favorite
     "Suche" -> com.azeyn.player.ui.AzIcons.Search
     "Einstellungen" -> com.azeyn.player.ui.AzIcons.Settings
-    "Jellyfin", "Emby", "Plex" -> com.azeyn.player.ui.AzIcons.Playlist
     "Downloads" -> com.azeyn.player.ui.AzIcons.Download
     else -> com.azeyn.player.ui.AzIcons.Home
 }
-@Composable private fun AddPlaylistScreen(initial: PlaylistConfig? = null, onBack:()->Unit,onSave:(PlaylistConfig)->Unit) {
-    var type by remember(initial?.id){mutableStateOf(when (initial?.kind) { "M3U" -> "M3U URL"; "JELLYFIN" -> "Jellyfin"; else -> "Xtream Codes" })}
+@Composable private fun AddPlaylistScreen(
+    initial: PlaylistConfig? = null,
+    onBack: () -> Unit,
+    onSave: (PlaylistConfig) -> Unit,
+    firstRun: Boolean = false
+) {
+    var type by remember(initial?.id){mutableStateOf(when (initial?.kind) { "M3U" -> "M3U URL"; else -> "Xtream Codes" })}
     var name by remember(initial?.id){mutableStateOf(initial?.name.orEmpty())}; var server by remember(initial?.id){mutableStateOf(initial?.endpoint.orEmpty())}
     var user by remember(initial?.id){mutableStateOf(initial?.username.orEmpty())}; var password by remember(initial?.id){mutableStateOf(initial?.secret.orEmpty())}; var m3u by remember(initial?.id){mutableStateOf(initial?.endpoint.orEmpty())}; var epgUrl by remember(initial?.id){mutableStateOf(initial?.epgUrl.orEmpty())}
     var error by remember{mutableStateOf<String?>(null)}
@@ -578,8 +602,16 @@ private fun navIcon(section: String) = when (section) {
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 820.dp)
         .glass(RoundedCornerShape(com.azeyn.player.ui.AzRadii.dialog)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text(if(initial==null) tr("ANMELDEN") else tr("KONTO BEARBEITEN"),color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
-        Text(if(initial==null) tr("Server verbinden") else tr("Zugangsdaten aktualisieren"),color=com.azeyn.player.ui.Az.Text,fontSize=28.sp,fontWeight=FontWeight.Bold)
+        Text(if (firstRun) tr("EINRICHTUNG") else if (initial == null) tr("ANMELDEN") else tr("KONTO BEARBEITEN"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
+        Text(
+            if (firstRun) tr("Playlist oder Xtream Codes verbinden")
+            else if (initial == null) tr("Server verbinden")
+            else tr("Zugangsdaten aktualisieren"),
+            color = com.azeyn.player.ui.Az.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold
+        )
+        if (firstRun) {
+            Text(tr("Als Nächstes brauchst du deine Playlist-URL oder Xtream-Zugangsdaten. Du kannst sie auch per Handy eingeben."), color = Muted, fontSize = 14.sp)
+        }
         var phoneOpen by remember { mutableStateOf(false) }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             listOf("Xtream Codes","M3U URL").forEach { option ->
@@ -609,8 +641,7 @@ private fun navIcon(section: String) = when (section) {
         com.azeyn.player.ui.TvTextField(name, { name = it }, "Playlist-Name (optional)", Modifier.focusRequester(firstField),
             keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
         if(type!="M3U URL") {
-            com.azeyn.player.ui.TvTextField(server, { server = it },
-                if (type == "Jellyfin") "Jellyfin-Server (z. B. http://192.168.1.10:8096)" else "Server-URL (http://…)")
+            com.azeyn.player.ui.TvTextField(server, { server = it }, "Server-URL (http://…)")
             com.azeyn.player.ui.TvTextField(user, { user = it }, "Benutzername", keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 com.azeyn.player.ui.TvTextField(password, { password = it }, "Passwort", Modifier.weight(1f), password = !showPassword,
@@ -619,7 +650,7 @@ private fun navIcon(section: String) = when (section) {
                 com.azeyn.player.ui.TvPill(if (showPassword) "Verbergen" else "Anzeigen") { showPassword = !showPassword }
             }
         } else com.azeyn.player.ui.TvTextField(m3u, { m3u = it }, "M3U-Playlist-URL")
-        if (type != "Jellyfin") com.azeyn.player.ui.TvTextField(epgUrl, { epgUrl = it }, "EPG-URL (optional, XMLTV)")
+        com.azeyn.player.ui.TvTextField(epgUrl, { epgUrl = it }, "EPG-URL (optional, XMLTV)")
         Text(tr("Zugangsdaten und EPG-Adresse werden lokal geschützt gespeichert. Es werden keine Sender bereitgestellt."),color=Muted,fontSize=12.sp)
         fun runConnectionTest() {
             val endpoint=if(type!="M3U URL") server.trim().trimEnd('/') else m3u.trim()
@@ -676,7 +707,7 @@ private fun navIcon(section: String) = when (section) {
             }
         }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            com.azeyn.player.ui.AzSecondaryButton("Zurück", onBack)
+            if (!firstRun) com.azeyn.player.ui.AzSecondaryButton("Zurück", onBack)
             com.azeyn.player.ui.AzSecondaryButton("Testen", { runConnectionTest() }, enabled = !testing)
             com.azeyn.player.ui.AzPrimaryButton("Speichern", {
                 val endpoint=if(type!="M3U URL") server.trim().trimEnd('/') else m3u.trim()
@@ -684,18 +715,6 @@ private fun navIcon(section: String) = when (section) {
                     endpoint.isBlank() -> error=tr("Bitte eine Server- oder M3U-URL eingeben.")
                     !endpoint.startsWith("https://",true) && !endpoint.startsWith("http://",true) -> error=tr("Die URL muss mit http:// oder https:// beginnen.")
                     type=="Xtream Codes" && (user.isBlank() || password.isBlank()) -> error=tr("Benutzername und Passwort fehlen.")
-                    type=="Jellyfin" && user.isBlank() -> error=tr("Jellyfin-Benutzername fehlt.")
-                    type=="Jellyfin" -> {
-                        error=null
-                        onSave(PlaylistConfig(
-                            id = initial?.id.orEmpty(),
-                            name = name.ifBlank { "Jellyfin" },
-                            kind = "JELLYFIN",
-                            endpoint = endpoint,
-                            username = user.trim(),
-                            secret = password
-                        ))
-                    }
                     else -> {
                         error=null
                         val m3uAsXtream = if (type == "M3U URL") {
@@ -753,7 +772,7 @@ private fun navIcon(section: String) = when (section) {
                 var focused by remember { mutableStateOf(false) }; Row(Modifier.fillMaxWidth().background(if(focused)Elevated else SurfaceAz,RoundedCornerShape(4.dp)).border(if(focused)2.dp else 1.dp,if(focused)Cyan else Elevated,RoundedCornerShape(4.dp)).onFocusChanged{focused=it.isFocused}.focusable().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text(item.name,color=com.azeyn.player.ui.Az.Text,fontWeight=FontWeight.Bold)
-                        Text(when(item.kind){"XTREAM"->tr("Xtream Codes");"JELLYFIN"->tr("Jellyfin");else->tr("M3U-URL")},color=Muted,fontSize=12.sp)
+                        Text(when(item.kind){"XTREAM"->tr("Xtream Codes");else->tr("M3U-URL")},color=Muted,fontSize=12.sp)
                     }
                     TextButton(onClick={onEdit(item)}) { Text(tr("Bearbeiten"),color=Cyan) }
                     TextButton(onClick={onDelete(item.id)}) { Text(tr("Löschen"),color=Color(0xFFFF8585)) }
@@ -1332,7 +1351,7 @@ private fun PlaybackHistoryScreen() {
         Text(tr("EINSTELLUNGEN"),color=Cyan,fontSize=12.sp,letterSpacing=2.sp)
         Text(tr("App-Informationen"),color=com.azeyn.player.ui.Az.Text,fontSize=22.sp,fontWeight=FontWeight.Bold)
         Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(4.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(tr("IPTV PLAYER"),color=com.azeyn.player.ui.Az.Text,fontWeight=FontWeight.SemiBold);Text("v$version",color=Muted)}
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(tr("Avio Player"),color=com.azeyn.player.ui.Az.Text,fontWeight=FontWeight.SemiBold);Text("v$version",color=Muted)}
             Text(tr("Android TV · Google TV · Android"),color=Muted,fontSize=13.sp)
             Text(tr("Inhalte und Playlists werden vom Nutzer bereitgestellt."),color=Muted,fontSize=13.sp)
         }

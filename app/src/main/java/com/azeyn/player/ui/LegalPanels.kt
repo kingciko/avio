@@ -197,7 +197,7 @@ fun PrivacyPanel(onDismiss: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("Datenschutz"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(tr("AVIO hat kein Konto, keine Werbung und kein Tracking. Playlists, Favoriten und Verlauf bleiben auf diesem Gerät, Zugangsdaten werden dort verschlüsselt gespeichert."), color = Az.Muted, fontSize = 14.sp)
-                Text(tr("Für Zusatzfunktionen fragt die App diese Dienste direkt an: TMDB (Filminfos, Poster), YouTube (Trailer), epgshare01 (Zusatz-EPG), Open-Meteo (Wetter), OpenSubtitles (Untertitel), TheIntroDB (Intro überspringen) und Plex (Anmeldung). Dabei sieht der jeweilige Dienst deine IP-Adresse."), color = Az.Muted, fontSize = 14.sp)
+                Text(tr("Für Zusatzfunktionen fragt die App diese Dienste direkt an: TMDB (Filminfos, Poster), YouTube (Trailer), epgshare01 (Zusatz-EPG), Open-Meteo (Wetter), OpenSubtitles (Untertitel) und TheIntroDB (Intro überspringen). Dabei sieht der jeweilige Dienst deine IP-Adresse."), color = Az.Muted, fontSize = 14.sp)
                 Text(tr("Für die Lizenzprüfung meldet sich die App mit einer zufälligen Geräte-ID, dem Gerätemodell und der App-Version beim AVIO-Lizenzserver."), color = Az.Muted, fontSize = 14.sp)
                 Text(tr("Filminfos, Spielpläne (API-Sports, TheSportsDB) und das Zusatz-EPG holt die App vorrangig über den AVIO-Server; die Dienste sehen dann deine IP-Adresse nicht. Poster und Logos werden direkt geladen."), color = Az.Muted, fontSize = 14.sp)
                 Text(tr("Vollständige Datenschutzerklärung:"), color = Az.Muted, fontSize = 12.sp)

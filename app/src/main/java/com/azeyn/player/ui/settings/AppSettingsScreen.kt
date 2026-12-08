@@ -95,7 +95,7 @@ fun AppSettingsScreen(
 }
 
 private enum class SettingsCategory(val label: String) {
-    LOOK("Erscheinungsbild"), GENERAL("Allgemein"), PLAYLISTS("Konten"), PLAYBACK("Wiedergabe"), MEDIA("Mediathek")
+    LOOK("Erscheinungsbild"), GENERAL("Allgemein"), PLAYLISTS("Konten"), PLAYBACK("Wiedergabe"), MEDIA("Untertitel")
 }
 
 private fun formatDate(ms: Long): String = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(ms))
@@ -132,7 +132,7 @@ private fun GeneralTab(say: (String) -> Unit) {
                     scope.launch {
                         val found = com.azeyn.player.data.UpdateChecker.check(context)
                         checking = false
-                        if (found != null) available = found else say(tr("IPTV PLAYER ist auf dem neuesten Stand."))
+                        if (found != null) available = found else say(tr("Avio Player ist auf dem neuesten Stand."))
                     }
                 }
                 available?.let { com.azeyn.player.ui.UpdateDialog(it, onDismiss = { available = null }) }
@@ -167,7 +167,7 @@ private fun GeneralTab(say: (String) -> Unit) {
             }
         },
         {
-            SettingsCard("Über IPTV PLAYER") {
+            SettingsCard("Über Avio Player") {
                 com.azeyn.player.ui.IptvBrand()
                 Text(tr("Version ") + com.azeyn.player.BuildConfig.VERSION_NAME + " (" + com.azeyn.player.BuildConfig.VERSION_CODE + ")" +
                     " · Signatur " + com.azeyn.player.data.AppLog.signature(context), color = Az.Muted, fontSize = 12.sp)
@@ -250,7 +250,7 @@ private fun PlaylistsTab(
             SettingsCard("Deine Playlists") {
                 if (playlists.isEmpty()) Text(tr("Noch keine Playlists gespeichert."), color = Az.Muted, fontSize = 13.sp)
                 playlists.forEach { p ->
-                    val kind = when (p.kind) { "XTREAM" -> "Xtream Codes"; "JELLYFIN" -> "Jellyfin"; "EMBY" -> "Emby"; "PLEX" -> "Plex"; else -> "M3U" }
+                    val kind = when (p.kind) { "XTREAM" -> "Xtream Codes"; else -> "M3U" }
                     SettingField(p.name, kind, arrow = "⋯") { actionsFor = p }
                 }
                 ActionField("+ Playlist hinzufügen") { onAdd() }
@@ -426,141 +426,14 @@ private fun BackgroundSettings() {
     }
 }
 
-// ------------------------------------------------------------------ Mediathek
+// ------------------------------------------------------------------ Untertitel
 
 @Composable
 private fun MediaTab(say: (String) -> Unit) {
     SettingsGrid(cards = listOf<@Composable () -> Unit>(
-        { SettingsCard("Jellyfin") { ServerLoginSection(com.azeyn.player.data.MediaServerType.JELLYFIN, say) } },
-        { SettingsCard("Emby") { ServerLoginSection(com.azeyn.player.data.MediaServerType.EMBY, say) } },
-        { SettingsCard("Plex") { PlexSection(say) } },
         { SettingsCard("Online-Untertitel (OpenSubtitles)") { OpenSubtitlesSection(say) } }
     ))
 }
-
-/** Jellyfin or Emby: server, user name and password; checked by signing in. */
-@Composable
-private fun ServerLoginSection(type: com.azeyn.player.data.MediaServerType, onMessage: (String) -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val connected = com.azeyn.player.data.MediaServers.configs[type]
-    var server by remember { mutableStateOf(connected?.endpoint.orEmpty()) }
-    var user by remember { mutableStateOf(connected?.username.orEmpty()) }
-    var password by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-
-    Text(
-        if (connected != null) "Verbunden mit ${connected.endpoint} als ${connected.username}."
-        else "Server, Benutzername und Passwort eingeben.",
-        color = Az.Muted, fontSize = 12.sp
-    )
-    com.azeyn.player.ui.TvTextField(server, { server = it }, "Server (z. B. http://192.168.1.10:8096)", Modifier.padding(top = 4.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        com.azeyn.player.ui.TvTextField(user, { user = it }, "Benutzername", Modifier.weight(1f),
-            keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
-        com.azeyn.player.ui.TvTextField(password, { password = it }, if (connected != null) "Passwort (neu)" else "Passwort",
-            Modifier.weight(1f), password = true, keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
-        com.azeyn.player.ui.TvPill(if (busy) "Verbinde …" else "${type.label} verbinden", selected = true) {
-            if (busy) return@TvPill
-            if (!server.startsWith("http://") && !server.startsWith("https://")) {
-                onMessage(tr("Die Server-Adresse muss mit http:// oder https:// beginnen.")); return@TvPill
-            }
-            busy = true
-            scope.launch {
-                runCatching { com.azeyn.player.data.MediaServers.connect(context, type, server, user, password) }
-                    .onSuccess { onMessage("${type.label} verbunden – jetzt im Menü."); password = "" }
-                    .onFailure {
-                        com.azeyn.player.data.AppLog.e(type.label, "Verbinden fehlgeschlagen", it)
-                        onMessage(it.message ?: tr("Verbindung fehlgeschlagen."))
-                    }
-                busy = false
-            }
-        }
-        if (connected != null) {
-            com.azeyn.player.ui.TvPill("Entfernen") {
-                com.azeyn.player.data.MediaServers.disconnect(context, type)
-                onMessage("${type.label} entfernt.")
-            }
-        }
-    }
-}
-
-/**
- * Plex: shows a code to enter on plex.tv/link (phone or computer); once
- * confirmed, the account's server is linked automatically. Linking keeps
- * running when you switch to the browser.
- */
-@Composable
-private fun PlexSection(onMessage: (String) -> Unit) {
-    val context = LocalContext.current
-    val link = com.azeyn.player.data.PlexLink
-    val connected = com.azeyn.player.data.MediaServers.configs[com.azeyn.player.data.MediaServerType.PLEX]
-    LaunchedEffect(Unit) { link.resume(context) }
-    LaunchedEffect(link.message) { link.message?.let { onMessage(it); link.message = null } }
-    // The buttons change while linking: keep the focus on the first one instead of losing it to the menu.
-    val actionFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    var started by remember { mutableStateOf(false) }
-    LaunchedEffect(link.busy) {
-        if (started) { kotlinx.coroutines.delay(80); runCatching { actionFocus.requestFocus() } }
-    }
-
-    Text(
-        if (connected != null) "Verbunden mit dem Server „${connected.username}“."
-        else "Mit deinem Plex-Konto verknüpfen: Code auf plex.tv/link eingeben oder den QR-Code mit dem Handy scannen.",
-        color = Az.Muted, fontSize = 12.sp
-    )
-    link.code?.let { code ->
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp),
-            modifier = Modifier.padding(top = 8.dp)) {
-            // QR code: opens the Plex sign-in with the code already filled in.
-            val qrText = link.qrUrl ?: "https://plex.tv/link"
-            val qr = remember(qrText) { com.azeyn.player.ui.qrBitmap(qrText, 420) }
-            qr?.let {
-                androidx.compose.foundation.Image(
-                    it.asImageBitmap(), contentDescription = tr("QR-Code für Plex"),
-                    modifier = Modifier.size(150.dp).background(Color.White).padding(6.dp)
-                )
-            }
-            Column {
-                Text(tr("Mit dem Handy scannen und anmelden – fertig."), color = Az.Text, fontSize = 14.sp)
-                Text(tr("Oder auf plex.tv/link eingeben:"), color = Az.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-                Text(code, color = Az.Cyan, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp)
-                Text(tr("Warte auf Bestätigung …"), color = Az.Muted, fontSize = 12.sp)
-            }
-        }
-    }
-    if (link.busy && link.code == null) Text(tr("Suche deinen Plex-Server …"), color = Az.Muted, fontSize = 12.sp)
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
-        if (!link.busy) {
-            com.azeyn.player.ui.TvPill(if (connected != null) "Neu verbinden" else "Mit Plex verbinden", selected = true,
-                modifier = Modifier.focusRequester(actionFocus)) {
-                started = true
-                link.start(context)
-            }
-        } else {
-            if (link.code != null && !com.azeyn.player.ui.isTvDevice(context)) {
-                com.azeyn.player.ui.TvPill("Bei Plex anmelden", selected = true, modifier = Modifier.focusRequester(actionFocus)) {
-                    runCatching {
-                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse(link.qrUrl ?: "https://plex.tv/link")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                }
-                com.azeyn.player.ui.TvPill("Abbrechen") { link.cancel(context) }
-            } else {
-                com.azeyn.player.ui.TvPill("Abbrechen", modifier = Modifier.focusRequester(actionFocus)) { link.cancel(context) }
-            }
-        }
-        if (connected != null && !link.busy) {
-            com.azeyn.player.ui.TvPill("Entfernen") {
-                com.azeyn.player.data.MediaServers.disconnect(context, com.azeyn.player.data.MediaServerType.PLEX)
-                onMessage(tr("Plex entfernt."))
-            }
-        }
-    }
-}
-
 
 /** Account / API key for subtitles from OpenSubtitles.com (all optional). */
 @Composable

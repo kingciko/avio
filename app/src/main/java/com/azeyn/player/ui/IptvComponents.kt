@@ -1,5 +1,6 @@
 package com.azeyn.player.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,11 +36,13 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.azeyn.player.R
 
 /** Primary filled button with accent colour and remote focus ring. */
 @Composable
@@ -301,24 +304,23 @@ fun AzErrorBanner(message: String, modifier: Modifier = Modifier, onRetry: (() -
 @Composable
 fun IptvBrand(modifier: Modifier = Modifier, compact: Boolean = false) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
+        Image(
+            painter = painterResource(R.drawable.avio_icon),
+            contentDescription = tr("Avio"),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
                 .size(if (compact) 28.dp else 34.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Az.Accent),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("▶", color = Color.White, fontSize = if (compact) 12.sp else 14.sp)
-        }
+        )
         if (!compact) {
             Spacer(Modifier.width(10.dp))
             Text(
-                "IPTV PLAYER",
+                tr("Avio Player"),
                 color = Az.Text,
                 fontFamily = Manrope,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp,
-                letterSpacing = 0.8.sp,
+                letterSpacing = 0.4.sp,
                 maxLines = 1
             )
         }

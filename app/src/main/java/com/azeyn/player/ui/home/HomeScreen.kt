@@ -346,23 +346,6 @@ fun HomeScreen(
             }
             slot++
         }
-        // Hint: own library with Jellyfin, set up in the settings.
-        if (com.azeyn.player.data.MediaServers.configs.isEmpty()) {
-            item {
-                Box(Modifier.padding(start = 40.dp, end = 40.dp, top = 14.dp).widthIn(max = 620.dp)) {
-                    FocusRow(onClick = onOpenSettings) {
-                        Icon(AzIcons.Playlist, null, tint = Az.Cyan, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(tr("Eigene Mediathek mit Jellyfin, Emby oder Plex?"), color = Az.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text(tr("In den Settings verbinden – dann erscheint der Server im Menü."), color = Az.Muted, fontSize = 12.sp)
-                        }
-                        Text("›", color = Az.Muted, fontSize = 20.sp)
-                    }
-                }
-            }
-            slot++
-        }
         if (continueShelf.isNotEmpty()) {
             val header = slot
             item { SectionHeader("Weiterschauen", continueShelf.size) }
@@ -489,6 +472,9 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
         page = (page + 1) % items.size
     }
     val current = items[page.coerceIn(0, items.size - 1)]
+    // Dark text stays readable on light backdrops; scrim keeps buttons/meta clear.
+    val heroInk = Color(0xFF0B1220)
+    val heroMuted = Color(0xFF1F2A3A)
     Box(
         Modifier.fillMaxWidth().height(330.dp)
             .onFocusChanged { focusedInside = it.hasFocus }
@@ -512,16 +498,27 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
                 contentScale = ContentScale.Crop
             )
         }
+        // Soft light-to-dark wash so title/meta never sit on a washed-out backdrop alone.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(
+                    0f to Color(0xF2F4F7FB),
+                    0.42f to Color(0xCCF4F7FB),
+                    0.72f to Color(0x55F4F7FB),
+                    1f to Color.Transparent
+                )
+            )
+        )
         Column(
             Modifier.align(Alignment.CenterStart).padding(start = 40.dp, top = 30.dp).widthIn(max = 560.dp)
         ) {
             Text(
-                tr("FILM  ·  NEU"), color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp,
+                tr("FILM  ·  NEU"), color = heroMuted.copy(alpha = 0.85f), fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                current.item.name, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold,
+                current.item.name, color = heroInk, fontSize = 32.sp, fontWeight = FontWeight.Bold,
                 lineHeight = 36.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(12.dp))
@@ -533,7 +530,7 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
             }
             current.meta?.plot?.takeIf { it.isNotBlank() }?.let {
                 Spacer(Modifier.height(12.dp))
-                Text(it, color = Color.White.copy(alpha = 0.82f), fontSize = 14.sp, lineHeight = 20.sp,
+                Text(it, color = heroMuted.copy(alpha = 0.9f), fontSize = 14.sp, lineHeight = 20.sp,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(20.dp))
@@ -563,8 +560,13 @@ private fun Hero(items: List<HeroItem>, onPlay: (HeroItem) -> Unit, onDetails: (
 @Composable
 private fun Chip(text: String, accent: Boolean = false) {
     Text(
-        text, color = if (accent) Color(0xFFFFD27A) else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.glass(RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm)).padding(horizontal = 10.dp, vertical = 4.dp)
+        text,
+        color = if (accent) Color(0xFF8A5A00) else Color(0xFF1F2A3A),
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .background(Color.White.copy(alpha = 0.82f), RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm))
+            .padding(horizontal = 10.dp, vertical = 4.dp)
     )
 }
 
@@ -573,6 +575,7 @@ private fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "pill")
     val shape = RoundedCornerShape(com.azeyn.player.ui.AzRadii.sm)
+    val tint = if (primary) Color.White else Color(0xFF0B1220)
     Row(
         Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -581,7 +584,10 @@ private fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.
                 when {
                     focused -> Modifier.neonFocus(true)
                     primary -> Modifier.clip(shape).background(Az.Violet)
-                    else -> Modifier.glass(shape, strong = true)
+                    else -> Modifier
+                        .clip(shape)
+                        .background(Color.White.copy(alpha = 0.88f))
+                        .border(1.dp, Color(0xFF0B1220).copy(alpha = 0.18f), shape)
                 }
             )
             .onFocusChanged { focused = it.isFocused }
@@ -589,7 +595,6 @@ private fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.
             .padding(horizontal = 18.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val tint = Color.White
         Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(tr(label), color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
