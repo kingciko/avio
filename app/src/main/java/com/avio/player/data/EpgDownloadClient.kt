@@ -21,11 +21,14 @@ class EpgDownloadClient(
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("EPG-Server antwortet mit HTTP ${response.code}.")
             val body = response.body ?: throw IOException("EPG-Server hat keine Daten geliefert.")
-            val source = body.byteStream()
-            val decoded = if (response.header("Content-Encoding")?.contains("gzip", true) == true ||
-                url.substringBefore('?').endsWith(".gz", true)) GZIPInputStream(source) else source
-            val bounded = LimitedInputStream(decoded, maxBytes)
-            XmlTvParser.parse(bounded)
+            val gzip = response.header("Content-Encoding")?.contains("gzip", true) == true ||
+                url.substringBefore('?').endsWith(".gz", true)
+            body.byteStream().use { source ->
+                val decoded = if (gzip) GZIPInputStream(source) else source
+                decoded.use { input ->
+                    XmlTvParser.parse(LimitedInputStream(input, maxBytes))
+                }
+            }
         }
     }
 

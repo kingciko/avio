@@ -34,8 +34,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +68,9 @@ fun SearchScreen(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val tv = remember { com.avio.player.ui.isTvDevice(context) }
+    var editing by remember { mutableStateOf(false) }
     var playlist by remember { mutableStateOf<PlaylistConfig?>(null) }
     var query by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -114,8 +119,9 @@ fun SearchScreen(
             onValueChange = { query = it },
             label = { Text(tr("Sender, Filme, Serien suchen")) },
             singleLine = true,
+            readOnly = tv && !editing,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { focusManager.moveFocus(FocusDirection.Down) }),
+            keyboardActions = KeyboardActions(onSearch = { editing = false; focusManager.moveFocus(FocusDirection.Down) }),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Az.Accent,
                 unfocusedBorderColor = Az.Secondary,
@@ -129,9 +135,14 @@ fun SearchScreen(
             ),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(com.avio.player.ui.AzRadii.sm),
             // On a TV remote, up/down leave the field instead of moving the cursor.
-            modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
+            modifier = Modifier.fillMaxWidth()
+                .onFocusChanged { if (it.isFocused && tv && !editing) keyboard?.hide() }
+                .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                        if (tv && !editing) { editing = true; keyboard?.show(); true } else false
+                    }
                     Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
                     Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
                     else -> false

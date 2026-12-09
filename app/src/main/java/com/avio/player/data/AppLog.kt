@@ -75,7 +75,11 @@ object AppLog {
         }
         val system = runCatching {
             val process = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "800", "--pid=${android.os.Process.myPid()}"))
-            process.inputStream.bufferedReader().readText()
+            try {
+                process.inputStream.bufferedReader().readText()
+            } finally {
+                process.destroy()
+            }
         }.getOrDefault("(Systemprotokoll nicht verfügbar)")
         return header + "===== App =====\n" + app.ifBlank { "(leer)\n" } +
             "\n===== System (letzte Einträge) =====\n" + redact(system)

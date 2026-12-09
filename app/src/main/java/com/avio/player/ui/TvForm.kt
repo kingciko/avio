@@ -62,6 +62,7 @@ fun TvTextField(
     var editing by remember { mutableStateOf(false) }
 
     LaunchedEffect(editing) { if (editing && tv) keyboard?.show() }
+    LaunchedEffect(focused, editing) { if (focused && tv && !editing) keyboard?.hide() }
 
     fun finish() {
         editing = false
@@ -99,6 +100,8 @@ fun TvTextField(
             .fillMaxWidth()
             .onFocusChanged {
                 focused = it.isFocused
+                // Moving here with the D-pad must not open the keyboard. OK sets editing.
+                if (it.isFocused && tv && !editing) keyboard?.hide()
                 if (!it.isFocused) editing = false
             }
             .onPreviewKeyEvent { event ->

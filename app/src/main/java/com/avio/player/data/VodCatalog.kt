@@ -146,22 +146,27 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
     }
 
     private suspend fun ensureLoaded() {
-        mutex.withLock {
-            if (items != null) return@withLock
-            val started = System.currentTimeMillis()
-            try {
-                when {
-                    isPlex -> loadPlex()
-                    isJellyfin -> loadJellyfin()
-                    isXtream -> loadXtream()
-                    else -> loadM3u()
+        if (items != null) return
+        val snap = Catalogs.share("vod|" + kind.name + "|" + playlist.id + "|" + playlist.endpoint.trim().trimEnd('/')) {
+            mutex.withLock {
+                if (items != null) return@withLock (groups to items.orEmpty())
+                val started = System.currentTimeMillis()
+                try {
+                    when {
+                        isPlex -> loadPlex()
+                        isJellyfin -> loadJellyfin()
+                        isXtream -> loadXtream()
+                        else -> loadM3u()
+                    }
+                    AppLog.i(kind.name, "${groups.size} Gruppen, ${items?.size ?: 0} Titel in ${System.currentTimeMillis() - started} ms")
+                    groups to items.orEmpty()
+                } catch (e: Exception) {
+                    AppLog.e(kind.name, "Laden fehlgeschlagen nach ${System.currentTimeMillis() - started} ms", e)
+                    throw e
                 }
-                AppLog.i(kind.name, "${groups.size} Gruppen, ${items?.size ?: 0} Titel in ${System.currentTimeMillis() - started} ms")
-            } catch (e: Exception) {
-                AppLog.e(kind.name, "Laden fehlgeschlagen nach ${System.currentTimeMillis() - started} ms", e)
-                throw e
             }
         }
+        if (items == null) setData(snap.first, snap.second)
     }
 
     // ---- Xtream ----

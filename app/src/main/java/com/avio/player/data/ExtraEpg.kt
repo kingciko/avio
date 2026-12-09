@@ -62,6 +62,16 @@ object ExtraEpg {
 
     private const val PREFS = "azeyn_extra_epg"
     private const val MAX_AGE_MS = 12 * 60 * 60 * 1000L
+    private const val MISSING_MS = 24 * 60 * 60 * 1000L
+
+    private fun missingUntil(context: Context, code: String): Long =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("missing_$code", 0L)
+
+    /** epgshare01 / the AVIO server has no file for this country. Don't ask again today. */
+    private fun rememberMissing(context: Context, code: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong("missing_$code", System.currentTimeMillis() + MISSING_MS).apply()
+    }
 
     /** Bumped whenever new programme data is available, so the guide reloads. */
     var version by mutableIntStateOf(0)
@@ -128,17 +138,16 @@ object ExtraEpg {
         detected = (detected + codes).distinct()
         AppLog.i("ExtraEpg", "Länder in der Playlist: ${codes.joinToString()}")
         for (code in codes) {
+            if (missingUntil(app, code) > System.currentTimeMillis()) continue
             // Channels of this country, plus those without a recognisable country.
             val open = wanted.filter { c ->
                 synchronized(programmes) { c.key !in matches } && (countryOf[c.key] == code || countryOf[c.key] == null)
             }
             if (open.isEmpty()) continue
             // Prepared by the AVIO server (small JSON), else the full XMLTV file directly.
-            val cloud = runCatching { fromServer(app, code, force) }
-                .onFailure { AppLog.w("ExtraEpg", "${countryName(code)}: Server nicht lesbar", it) }.getOrNull()
+            val cloud = fromServer(app, code, force)
             if (cloud != null && runCatching { withContext(Dispatchers.IO) { parseCompact(cloud, open) } }.isSuccess) continue
-            val file = runCatching { download(app, code, force) }
-                .onFailure { AppLog.w("ExtraEpg", "${countryName(code)}: nicht ladbar", it) }.getOrNull() ?: continue
+            val file = download(app, code, force) ?: continue
             runCatching { withContext(Dispatchers.IO) { parse(file, open) } }
                 .onFailure { AppLog.w("ExtraEpg", "${countryName(code)}: nicht lesbar", it) }
         }
@@ -147,7 +156,7 @@ object ExtraEpg {
         version++
     }
 
-    private suspend fun download(context: Context, code: String, force: Boolean): File = withContext(Dispatchers.IO) {
+    private suspend fun download(context: Context, code: String, force: Boolean): File? = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, "epg").apply { mkdirs() }
         val file = File(dir, "extra_${code}.xml.gz")
         if (!force && file.exists() && System.currentTimeMillis() - file.lastModified() < MAX_AGE_MS) return@withContext file
@@ -155,7 +164,13 @@ object ExtraEpg {
         http.newCall(Request.Builder().url(url(code)).get().build()).execute().use { response ->
             if (!response.isSuccessful) {
                 if (file.exists()) return@withContext file
-                throw IllegalStateException("HTTP ${response.code}")
+                if (response.code == 404) {
+                    rememberMissing(context, code)
+                    AppLog.w("ExtraEpg", "${countryName(code)}: kein Guide (HTTP 404)")
+                    return@withContext null
+                }
+                AppLog.w("ExtraEpg", "${countryName(code)}: HTTP ${response.code}")
+                return@withContext null
             }
             tmp.outputStream().use { out -> response.body.byteStream().copyTo(out) }
         }
@@ -169,7 +184,8 @@ object ExtraEpg {
         val dir = File(context.filesDir, "epg").apply { mkdirs() }
         val file = File(dir, "cloud_${code}.json")
         if (!force && file.exists() && System.currentTimeMillis() - file.lastModified() < 6 * 60 * 60 * 1000L) return file
-        val text = AvioCloud.call("epg", org.json.JSONObject().put("country", code))
+        if (missingUntil(context, code) > System.currentTimeMillis()) return null
+        val text = AvioCloud.call("epg", org.json.JSONObject().put("country", code), source = "epg-$code")
         if (text == null) return file.takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < MAX_AGE_MS * 2 }
         withContext(Dispatchers.IO) {
             val tmp = File(dir, "cloud_${code}.tmp")

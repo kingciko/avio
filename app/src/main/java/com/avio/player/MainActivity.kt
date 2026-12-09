@@ -428,7 +428,7 @@ private fun AzeynApp() {
                     modifier = Modifier.fillMaxSize()
                 )
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
-            } else if (bg.useAnimated(context) && liveState.player == null) {
+            } else if (fullscreenContent == null && bg.useAnimated(context) && liveState.player == null) {
                 // Full-screen ExoPlayer loop — only on capable devices.
                 com.avio.player.ui.BackgroundVideo(Modifier.fillMaxSize())
             } else if (bg.enabled && liveState.player == null) {
@@ -444,8 +444,13 @@ private fun AzeynApp() {
             Column(
                 Modifier.fillMaxSize()
                     .focusProperties {
-                        onExit = {
-                            if (requestedFocusDirection != androidx.compose.ui.focus.FocusDirection.Up && !backToMenu[0]) cancelFocusChange()
+                        // Only while a player covers the app. Otherwise Up still leaves for the nav.
+                        if (fullscreenContent != null) {
+                            onEnter = { cancelFocusChange() }
+                        } else {
+                            onExit = {
+                                if (requestedFocusDirection != androidx.compose.ui.focus.FocusDirection.Up && !backToMenu[0]) cancelFocusChange()
+                            }
                         }
                     }
                     .focusGroup()
@@ -592,8 +597,21 @@ private fun AzeynApp() {
                     }
                 }
             }
+            val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+            // Registered before the player, so this runs first and the player's own
+            // requestFocus (play button) lands afterwards.
+            LaunchedEffect(fullscreenContent != null) {
+                if (fullscreenContent != null) focusManager.clearFocus(force = true)
+            }
             fullscreenContent?.let { player ->
-                Box(Modifier.fillMaxSize().zIndex(2f).background(Color.Black)) { player() }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .zIndex(2f)
+                        .background(Color.Black)
+                        .focusProperties { onExit = { cancelFocusChange() } }
+                        .focusGroup()
+                ) { player() }
             }
         }
         }

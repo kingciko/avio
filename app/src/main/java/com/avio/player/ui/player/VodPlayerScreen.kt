@@ -586,7 +586,8 @@ fun VodPlayerScreen(
                     descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 }
             },
-            update = { view -> view.resizeMode = resizeModes[resizeIndex] }
+            update = { view -> view.resizeMode = resizeModes[resizeIndex] },
+            onRelease = { it.player = null }
         )
 
         tapSeek?.let { seek ->

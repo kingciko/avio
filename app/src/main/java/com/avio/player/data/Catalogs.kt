@@ -1,10 +1,12 @@
 package com.avio.player.data
 
 import android.content.Context
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * One catalog per playlist and type for the whole app session, so every
@@ -17,7 +19,35 @@ object Catalogs {
     private val live = HashMap<String, LiveCatalog>()
     private val vod = HashMap<String, VodCatalog>()
 
-    private fun key(p: PlaylistConfig) = listOf(p.id, p.kind, p.endpoint, p.username.orEmpty()).joinToString("|")
+    private fun key(p: PlaylistConfig) =
+        listOf(p.id, p.kind, p.endpoint.trim().trimEnd('/'), p.username.orEmpty().trim()).joinToString("|")
+
+    private val flights = ConcurrentHashMap<String, CompletableDeferred<Any>>()
+    /** Finished loads, so a second catalog object does not fetch again. */
+    private val ready = ConcurrentHashMap<String, Any>()
+
+    /**
+     * One load per key, even if two catalog objects ask at the same time
+     * (preload during the intro and again when the home screen starts).
+     */
+    @Suppress("UNCHECKED_CAST")
+    internal suspend fun <T> share(key: String, block: suspend () -> T): T {
+        ready[key]?.let { return it as T }
+        val created = CompletableDeferred<T>()
+        val raced = flights.putIfAbsent(key, created as CompletableDeferred<Any>)
+        if (raced != null) return raced.await() as T
+        try {
+            val value = block()
+            ready[key] = value as Any
+            created.complete(value)
+            return value
+        } catch (error: Throwable) {
+            created.completeExceptionally(error)
+            throw error
+        } finally {
+            flights.remove(key, created)
+        }
+    }
 
     @Synchronized
     fun live(context: Context, playlist: PlaylistConfig): LiveCatalog =
@@ -39,6 +69,8 @@ object Catalogs {
     fun clear() {
         live.clear()
         vod.clear()
+        flights.clear()
+        ready.clear()
         M3uCache.clear()
     }
 }

@@ -142,6 +142,7 @@ fun SectionSearchField(
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val tv = remember { isTvDevice(context) }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var editing by remember { mutableStateOf(false) }
     if (tv && !editing) {
         var focused by remember { mutableStateOf(false) }
@@ -149,7 +150,11 @@ fun SectionSearchField(
             modifier
                 .clip(RoundedCornerShape(AzRadii.sm))
                 .then(if (focused) Modifier.neonFocus(true) else Modifier.background(Az.Surface, RoundedCornerShape(AzRadii.sm)))
-                .onFocusChanged { focused = it.isFocused }
+                .onFocusChanged {
+                    focused = it.isFocused
+                    // Highlight only. The keyboard opens after OK, when editing starts.
+                    if (it.isFocused) keyboard?.hide()
+                }
                 .clickable { editing = true }
                 .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
@@ -239,9 +244,13 @@ suspend fun androidx.compose.foundation.lazy.grid.LazyGridState.focusItem(
 }
 
 suspend fun focusSoon(requester: androidx.compose.ui.focus.FocusRequester) {
-    repeat(5) {
-        androidx.compose.runtime.withFrameNanos { }
-        runCatching { requester.requestFocus() }
+    // One attempt. Repeating requestFocus on a requester that is not in the
+    // tree logs "FocusRequester is not initialized" once per call.
+    androidx.compose.runtime.withFrameNanos { }
+    try {
+        requester.requestFocus()
+    } catch (_: IllegalStateException) {
+        // Not attached to a node yet.
     }
 }
 

@@ -102,27 +102,32 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     }
 
     private suspend fun ensureLoaded() {
-        mutex.withLock {
-            if (channels != null) return@withLock
-            // Jellyfin playlists bring movies and series only.
-            if (playlist.kind == "JELLYFIN" || playlist.kind == "EMBY" || playlist.kind == "PLEX") {
-                setData(emptyList(), emptyList())
-                return@withLock
-            }
-            val started = System.currentTimeMillis()
-            try {
-                if (isXtream) loadXtream() else loadM3u()
-                AppLog.i("Live", "${groups.size} Gruppen, ${channels?.size ?: 0} Sender in ${System.currentTimeMillis() - started} ms")
-                // Extra guide (Germany/Turkey) for channels without provider EPG, in the background.
-                channels?.let { list ->
-                    val names = groups.associate { it.id to it.name }
-                    Catalogs.scope.launch { runCatching { ExtraEpg.ensure(appContext, list, names) } }
+        if (channels != null) return
+        val snap = Catalogs.share("live|" + playlist.id + "|" + playlist.endpoint.trim().trimEnd('/')) {
+            mutex.withLock {
+                if (channels != null) return@withLock (groups to channels.orEmpty())
+                // Jellyfin playlists bring movies and series only.
+                if (playlist.kind == "JELLYFIN" || playlist.kind == "EMBY" || playlist.kind == "PLEX") {
+                    setData(emptyList(), emptyList())
+                    return@withLock (emptyList<LiveGroup>() to emptyList())
                 }
-            } catch (e: Exception) {
-                AppLog.e("Live", "Laden fehlgeschlagen nach ${System.currentTimeMillis() - started} ms", e)
-                throw e
+                val started = System.currentTimeMillis()
+                try {
+                    if (isXtream) loadXtream() else loadM3u()
+                    AppLog.i("Live", "${groups.size} Gruppen, ${channels?.size ?: 0} Sender in ${System.currentTimeMillis() - started} ms")
+                    // Extra guide for channels without provider EPG, in the background.
+                    channels?.let { list ->
+                        val names = groups.associate { it.id to it.name }
+                        Catalogs.scope.launch { runCatching { ExtraEpg.ensure(appContext, list, names) } }
+                    }
+                    groups to channels.orEmpty()
+                } catch (e: Exception) {
+                    AppLog.e("Live", "Laden fehlgeschlagen nach ${System.currentTimeMillis() - started} ms", e)
+                    throw e
+                }
             }
         }
+        if (channels == null) setData(snap.first, snap.second)
     }
 
     private suspend fun loadXtream() {
