@@ -227,6 +227,7 @@ private fun AzeynApp() {
     // A screen that takes over the whole display (the players); null = normal app frame.
     var fullscreen by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     val liveState = remember { LiveTvState() }
+    var preparing by remember { mutableStateOf<PlaylistConfig?>(null) }
     val movieState = remember { VodState() }
     val seriesState = remember { VodState() }
     val context = LocalContext.current
@@ -385,8 +386,11 @@ private fun AzeynApp() {
         // Parental PIN question (shown above everything, also over players).
         com.avio.player.ui.PinPromptHost()
         val fullscreenContent = fullscreen
-        if (fullscreenContent != null) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) { fullscreenContent() }
+        if (preparing != null) {
+            com.avio.player.ui.CatalogPreloadScreen(
+                playlist = preparing!!,
+                onDone = { preparing = null; selected = "Home" }
+            )
         } else if (needsPlaylistSetup == true && !showAdd) {
             // First-run playlist gate: reuse the same Login / PhoneSetup form.
             Box(Modifier.fillMaxSize().background(com.avio.player.ui.Az.Bg).padding(com.avio.player.ui.ScreenFit.insets())) {
@@ -401,7 +405,7 @@ private fun AzeynApp() {
                                     refreshPlaylists++
                                     needsPlaylistSetup = false
                                     statusMessage = tr("Playlist wurde lokal gespeichert.")
-                                    selected = "Home"
+                                    preparing = config
                                 }
                                 .onFailure { statusMessage = it.message ?: tr("Playlist konnte nicht gespeichert werden.") }
                         }
@@ -478,7 +482,9 @@ private fun AzeynApp() {
                                     label = item,
                                     active = active,
                                     onClick = { selected = item; showAdd = false; statusMessage = null },
-                                    modifier = if (active) Modifier.focusRequester(navFocus) else Modifier
+                                    modifier = Modifier
+                                        .then(if (active) Modifier.focusRequester(navFocus) else Modifier)
+                                        .then(if (liveState.returnFocus) Modifier.focusProperties { canFocus = false } else Modifier)
                                 )
                             }
                         }
@@ -508,7 +514,7 @@ private fun AzeynApp() {
                                         statusMessage = tr("Playlist wurde lokal gespeichert.")
                                         showAdd = false
                                         editingPlaylist = null
-                                        selected = "Home"
+                                        preparing = config
                                     }
                                     .onFailure { statusMessage = it.message ?: tr("Playlist konnte nicht gespeichert werden.") }
                             }
@@ -587,6 +593,9 @@ private fun AzeynApp() {
                         }
                     }
                 }
+            }
+            fullscreenContent?.let { player ->
+                Box(Modifier.fillMaxSize().zIndex(2f).background(Color.Black)) { player() }
             }
         }
         }

@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
@@ -77,6 +78,7 @@ import com.avio.player.ui.player.VodPlayerScreen
 import com.avio.player.ui.searchKey
 import com.avio.player.ui.stopAtBottom
 import kotlinx.coroutines.async
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -216,10 +218,19 @@ fun LiveTvScreen(
     LaunchedEffect(source.id, state.groupId, state.query, loading, groupsByPlaylist) {
         if (loading || error != null) return@LaunchedEffect
         val q = searchKey(state.query)
-        channels = runCatching {
+        val groupId = state.groupId
+        val loaded = try {
             if (q.length >= 2) catalog.channels(null).filter { searchKey(it.name).contains(q) }
-            else catalog.channels(state.groupId)
-        }.getOrDefault(emptyList())
+            else catalog.channels(groupId)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (!isActive) return@LaunchedEffect
+        // A cancelled load must not wipe a list that already arrived.
+        if (loaded.isEmpty() && groupId == null && channels.isNotEmpty() && q.length < 2) return@LaunchedEffect
+        channels = loaded
     }
 
     if (loading) {
@@ -256,8 +267,9 @@ fun LiveTvScreen(
     }
 
     fun focusSelectedGroup() {
-        val target = entries.indexOfFirst { !it.header && it.playlist.id == source.id && it.group?.id == state.groupId }.coerceAtLeast(0)
-        scope.launch { groupListState.focusItem(target, selectedGroupFocus) }
+        val entryIndex = entries.indexOfFirst { !it.header && it.playlist.id == source.id && it.group?.id == state.groupId }.coerceAtLeast(0)
+        // LazyColumn item 0 is the "Kategorien" heading, so groups start at 1.
+        scope.launch { groupListState.focusItem(entryIndex + 1, selectedGroupFocus) }
     }
 
     val entry = LocalContentEntry.current
@@ -265,41 +277,34 @@ fun LiveTvScreen(
         entry.focus = { focusSelectedGroup() }
         onDispose { entry.focus = null }
     }
-    // Once per visit: after fullscreen, or when Live TV is opened again, put D-pad
-    // focus on the channel that was playing (else the last highlighted row).
-    var restoredFocus by remember { mutableStateOf(false) }
-    LaunchedEffect(channels) {
-        if (restoredFocus || channels.isEmpty()) return@LaunchedEffect
-        val fromPlayer = state.returnFocus
-        val key = if (fromPlayer) state.previewChannel?.key ?: state.focusedChannel?.key
-            else state.focusedChannel?.key ?: state.previewChannel?.key
-        if (key == null) {
-            restoredFocus = true
-            state.returnFocus = false
-            return@LaunchedEffect
+    // Leaving the Live TV tab (not the fullscreen overlay) should restore this row next time.
+    DisposableEffect(Unit) {
+        onDispose {
+            if (state.previewChannel != null || state.focusedChannel != null) state.returnFocus = true
         }
+    }
+    // The list stays composed under the player. After it closes, wait until the
+    // playing row is laid out, then take D-pad focus. The nav stays unfocusable
+    // until that succeeds so it cannot keep "Home".
+    LaunchedEffect(state.returnFocus, channels) {
+        if (!state.returnFocus || channels.isEmpty()) return@LaunchedEffect
+        val key = state.previewChannel?.key ?: state.focusedChannel?.key ?: return@LaunchedEffect
         val index = channels.indexOfFirst { it.key == key }
-        state.returnFocus = false
-        restoredFocus = true
-        if (index < 0) {
-            if (fromPlayer) focusSelectedGroup()
-            return@LaunchedEffect
-        }
-        val channel = channels[index]
-        state.focusedChannel = channel
-        val requester = if (index == 0) firstChannelFocus else playingFocus
-        if (channelListState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
-            channelListState.scrollToItem(index)
-        }
-        repeat(8) {
+        if (index < 0) return@LaunchedEffect
+        state.focusedChannel = channels[index]
+        channelListState.scrollToItem(index)
+        repeat(30) {
             androidx.compose.runtime.withFrameNanos { }
-            if (runCatching { requester.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            val laidOut = channelListState.layoutInfo.visibleItemsInfo.any { it.index == index }
+            if (laidOut && runCatching { playingFocus.requestFocus() }.getOrDefault(false)) {
+                state.returnFocus = false
+                return@LaunchedEffect
+            }
         }
     }
 
     fun openFull(list: List<LiveChannel>, index: Int) {
         val groupId = if (searching) null else state.groupId
-        state.returnFocus = true
         // Same player as the preview when the channel already streams there —
         // avoids a second decoder and an unnecessary surface recreate.
         val channel = list.getOrNull(index)
@@ -317,6 +322,7 @@ fun LiveTvScreen(
                 onClose = {
                     // Back to the small pane: tighten the resolution cap again.
                     share?.let { com.avio.player.playback.PlayerFactory.applyViewport(context, it, preview = true) }
+                    state.returnFocus = true
                     openFullscreen(null)
                 }
             )
@@ -407,6 +413,7 @@ fun LiveTvScreen(
         LazyColumn(
             state = groupListState,
             modifier = Modifier
+                .focusProperties { canFocus = !state.returnFocus }
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
                         focusFirstChannel(); true
@@ -491,8 +498,8 @@ fun LiveTvScreen(
                         favorite = favKey in favoriteKeys,
                         selected = selected,
                         modifier = when {
-                            index == 0 -> Modifier.focusRequester(firstChannelFocus)
                             channel.key == restoreKey -> Modifier.focusRequester(playingFocus)
+                            index == 0 -> Modifier.focusRequester(firstChannelFocus)
                             else -> Modifier
                         },
                         onLeft = { if (!searching) focusSelectedGroup() },
