@@ -482,9 +482,7 @@ private fun AzeynApp() {
                                     label = item,
                                     active = active,
                                     onClick = { selected = item; showAdd = false; statusMessage = null },
-                                    modifier = Modifier
-                                        .then(if (active) Modifier.focusRequester(navFocus) else Modifier)
-                                        .then(if (liveState.returnFocus) Modifier.focusProperties { canFocus = false } else Modifier)
+                                    modifier = if (active) Modifier.focusRequester(navFocus) else Modifier
                                 )
                             }
                         }

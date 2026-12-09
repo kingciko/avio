@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -95,8 +96,10 @@ class LiveTvState {
     val expanded = androidx.compose.runtime.mutableStateListOf<String>()
     var groupId by mutableStateOf<String?>(null)
     var query by mutableStateOf("")
-    /** Set when the player opens, so focus returns to that channel afterwards. */
+    /** Set when the player closes or the tab is left, so focus returns once. */
     var returnFocus = false
+    /** First key after a restore aborts the pending focus request. */
+    var cancelFocusRestore = false
 
     /** Player of the small preview; the full-screen view uses the same one. */
     var player by mutableStateOf<androidx.media3.exoplayer.ExoPlayer?>(null)
@@ -250,6 +253,7 @@ fun LiveTvScreen(
     val selectedGroupFocus = remember { FocusRequester() }
     val firstChannelFocus = remember { FocusRequester() }
     val playingFocus = remember { FocusRequester() }
+    var surfaceEpoch by remember { mutableIntStateOf(0) }
     val channelListState = rememberLazyListState()
     val groupListState = rememberLazyListState()
     val multi = playlists.size > 1
@@ -283,22 +287,32 @@ fun LiveTvScreen(
             if (state.previewChannel != null || state.focusedChannel != null) state.returnFocus = true
         }
     }
-    // The list stays composed under the player. After it closes, wait until the
-    // playing row is laid out, then take D-pad focus. The nav stays unfocusable
-    // until that succeeds so it cannot keep "Home".
-    LaunchedEffect(state.returnFocus, channels) {
-        if (!state.returnFocus || channels.isEmpty()) return@LaunchedEffect
-        val key = state.previewChannel?.key ?: state.focusedChannel?.key ?: return@LaunchedEffect
-        val index = channels.indexOfFirst { it.key == key }
-        if (index < 0) return@LaunchedEffect
-        state.focusedChannel = channels[index]
-        channelListState.scrollToItem(index)
-        repeat(30) {
-            androidx.compose.runtime.withFrameNanos { }
-            val laidOut = channelListState.layoutInfo.visibleItemsInfo.any { it.index == index }
-            if (laidOut && runCatching { playingFocus.requestFocus() }.getOrDefault(false)) {
-                state.returnFocus = false
-                return@LaunchedEffect
+    // One shot after the player closes or Live TV is opened again. Cleared before
+    // the wait, and aborted by the first key, so it cannot pull focus back or
+    // block the nav and the category column.
+    LaunchedEffect(surfaceEpoch) {
+        if (surfaceEpoch == 0) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        state.needsReattach = true
+    }
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { state.returnFocus }.collect { restore ->
+            if (!restore) return@collect
+            val key = state.previewChannel?.key ?: state.focusedChannel?.key
+            val index = LiveTvFocus.channelIndex(channels.map { it.key }, key)
+            state.returnFocus = false
+            state.cancelFocusRestore = false
+            if (index < 0) return@collect
+            state.focusedChannel = channels[index]
+            channelListState.scrollToItem(index)
+            repeat(15) {
+                if (state.cancelFocusRestore) return@collect
+                androidx.compose.runtime.withFrameNanos { }
+                val laidOut = channelListState.layoutInfo.visibleItemsInfo.any { it.index == index }
+                if (laidOut) {
+                    runCatching { playingFocus.requestFocus() }
+                    return@collect
+                }
             }
         }
     }
@@ -321,7 +335,16 @@ fun LiveTvScreen(
                 onChannelChange = { state.previewChannel = it },
                 onClose = {
                     // Back to the small pane: tighten the resolution cap again.
-                    share?.let { com.avio.player.playback.PlayerFactory.applyViewport(context, it, preview = true) }
+                    share?.let {
+                        com.avio.player.playback.PlayerFactory.applyViewport(context, it, preview = true)
+                        it.playWhenReady = true
+                        if (it.playbackState == androidx.media3.common.Player.STATE_IDLE && it.currentMediaItem != null) {
+                            it.prepare()
+                        }
+                    }
+                    // The fullscreen PlayerView clears the surface as it leaves.
+                    // Rebind one frame later, after that detach has run.
+                    surfaceEpoch++
                     state.returnFocus = true
                     openFullscreen(null)
                 }
@@ -413,7 +436,6 @@ fun LiveTvScreen(
         LazyColumn(
             state = groupListState,
             modifier = Modifier
-                .focusProperties { canFocus = !state.returnFocus }
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
                         focusFirstChannel(); true
@@ -470,6 +492,10 @@ fun LiveTvScreen(
                 .background(Az.Surface)
                 .padding(12.dp)
                 .onFocusChanged { channelsFocused = it.hasFocus }
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown) state.cancelFocusRestore = true
+                    false
+                }
         ) {
             SectionSearchField(query = state.query, onQueryChange = { state.query = it }, placeholder = tr("Sender suchen"))
             Spacer(Modifier.height(10.dp))
@@ -552,7 +578,19 @@ fun LiveTvScreen(
                             }
                         },
                         update = { view ->
-                            if (view.player !== player) view.player = player
+                            // Fullscreen took the surface. Bind again only after it detached,
+                            // otherwise the picture stays black while the sound may continue.
+                            if (state.needsReattach || view.player !== player) {
+                                view.player = null
+                                view.player = player
+                                if (player.playbackState == androidx.media3.common.Player.STATE_IDLE &&
+                                    player.currentMediaItem != null
+                                ) {
+                                    player.prepare()
+                                    player.playWhenReady = true
+                                }
+                                state.needsReattach = false
+                            }
                         },
                         onRelease = { it.player = null }
                     )
@@ -675,4 +713,12 @@ private fun ChannelListRow(
             if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft) { onLeft(); true } else false
         }
     )
+}
+
+/** Which channel row should receive focus after the player closes. -1 = none. */
+internal object LiveTvFocus {
+    fun channelIndex(keys: List<String>, playingOrFocusedKey: String?): Int {
+        if (playingOrFocusedKey == null) return -1
+        return keys.indexOf(playingOrFocusedKey)
+    }
 }
