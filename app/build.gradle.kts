@@ -9,10 +9,10 @@ plugins {
 /** CI run number that corresponds to version 0.0.0. */
 val VERSION_BASE_RUN = 82
 android {
-    namespace = "com.azeyn.player"
+    namespace = "com.avio.player"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.azeyn.player"
+        applicationId = "com.avio.player"
         minSdk = 24
         targetSdk = 36
         // CI numbers builds so a newer APK can always install over an older one.
