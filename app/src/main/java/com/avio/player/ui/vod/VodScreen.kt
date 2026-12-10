@@ -86,6 +86,7 @@ import androidx.compose.ui.input.key.type
 import com.avio.player.ui.SectionSearchField
 import com.avio.player.ui.searchKey
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Survives leaving the screen for the player, so group and detail stay open. */
@@ -100,8 +101,12 @@ class VodState {
     var groupId by mutableStateOf<String?>(null)
     var detail by mutableStateOf<VodItem?>(null)
     var query by mutableStateOf("")
-    /** Set when a title opens, so focus returns to the group afterwards. */
+    /** Set when a title opens, so focus returns to that title afterwards. */
     var returnFocus = false
+    /** Title that was opened last and where the grid stood, to come back to it. */
+    var lastKey: String? = null
+    var gridIndex = 0
+    var gridOffset = 0
 }
 
 /** Movies or series: groups on the left, poster grid on the right, detail page on select. */
@@ -206,7 +211,12 @@ fun VodScreen(
             header + if (open) (listOf<VodGroup?>(null) + (groupsByPlaylist[p.id] ?: emptyList())).map { VodGroupEntry(p, it) } else emptyList()
         }
     }
-    val gridState = rememberLazyGridState()
+    // Back from a title: the grid starts where it was, not at the top.
+    val gridState = rememberLazyGridState(
+        if (state.returnFocus) state.gridIndex else 0,
+        if (state.returnFocus) state.gridOffset else 0
+    )
+    val restoreFocus = remember { FocusRequester() }
     val groupListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val firstItemFocus = remember { FocusRequester() }
     val selectedGroupFocus = remember { FocusRequester() }
@@ -225,11 +235,17 @@ fun VodScreen(
         entry.focus = { focusSelectedGroup() }
         onDispose { entry.focus = null }
     }
+    // Back from a title: focus goes straight to that title, not to the group.
     LaunchedEffect(Unit) {
-        if (state.returnFocus) {
-            state.returnFocus = false
-            focusSelectedGroup()
-        }
+        if (!state.returnFocus) return@LaunchedEffect
+        state.returnFocus = false
+        val key = state.lastKey
+        val index = if (key == null) -1 else kotlinx.coroutines.withTimeoutOrNull(4000) {
+            androidx.compose.runtime.snapshotFlow { gridItems.indexOfFirst { it.key == key } }.first { it >= 0 }
+        } ?: -1
+        if (index < 0) { focusSelectedGroup(); return@LaunchedEffect }
+        androidx.compose.runtime.withFrameNanos { }
+        gridState.focusItem(index, restoreFocus)
     }
     Row(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -315,10 +331,17 @@ fun VodScreen(
                     itemsIndexed(gridItems, key = { _, it -> it.key }) { index, item ->
                         Box(
                             (if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier)
+                                .then(if (item.key == state.lastKey) Modifier.focusRequester(restoreFocus) else Modifier)
                                 .flyIn3d(index)
                                 .onFocusChanged { if (it.hasFocus) focusedIndex = index }
                         ) {
-                            PosterCard(item.name, item.posterUrl, item.rating?.let { "★ $it" }) { state.returnFocus = true; state.detail = item }
+                            PosterCard(item.name, item.posterUrl, item.rating?.let { "★ $it" }) {
+                                state.returnFocus = true
+                                state.lastKey = item.key
+                                state.gridIndex = gridState.firstVisibleItemIndex
+                                state.gridOffset = gridState.firstVisibleItemScrollOffset
+                                state.detail = item
+                            }
                         }
                     }
                 }
