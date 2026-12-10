@@ -260,11 +260,41 @@ loaders.devices = async () => {
     const q = new URLSearchParams({ q: $('dq').value, state: $('dstate').value });
     const rows = await api('devices?' + q);
     $('deviceRows').replaceChildren(...(rows.length ? rows.map(deviceRow)
-      : [el('tr', {}, el('td', { colspan: 9, class: 'muted' }, 'Keine Geräte gefunden.'))]));
+      : [el('tr', {}, el('td', { colspan: 10, class: 'muted' }, 'Keine Geräte gefunden.'))]));
   } catch (e) { fail(e); }
 };
 $('dq').addEventListener('input', debounce(() => loaders.devices()));
 $('dstate').addEventListener('change', () => loaders.devices());
+
+/** "Berlin, Deutschland" from a geo record. */
+const placeOf = (g) => (g ? [g.city || g.region, g.country].filter(Boolean).join(', ') : '');
+const flagOf = (code) => (code && /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) + ' ' : '');
+
+/** Last IP with provider and place; click opens the history. */
+function ipCell(ip, geo, open) {
+  if (!ip) return '–';
+  return el('div', { class: 'ip-cell' },
+    el('span', { class: 'mono copy', title: 'IP-Verlauf', onclick: open }, ip),
+    geo?.isp ? el('div', { class: 'small' }, geo.isp) : null,
+    geo ? el('div', { class: 'small muted' }, flagOf(geo.country_code) + placeOf(geo)) : null);
+}
+
+async function showIps(d) {
+  try {
+    const rows = await api('devices/' + d.id + '/ips');
+    $('ipsTitle').textContent = 'IP-Verlauf · ' + d.device_id;
+    $('ipsRows').replaceChildren(...(rows.length ? rows.map((r) => el('tr', {},
+      el('td', { class: 'mono' }, el('span', { class: 'copy', title: 'Kopieren', onclick: () => copy(r.ip) }, r.ip)),
+      el('td', {}, r.geo?.isp ? r.geo.isp + (r.geo.asn ? ` (AS${r.geo.asn})` : '') : '–'),
+      el('td', {}, r.geo ? flagOf(r.geo.country_code) + placeOf(r.geo) : '–'),
+      el('td', { title: fmtTime(r.last_at) }, ago(r.last_at)),
+      el('td', {}, fmtTime(r.first_at)),
+      el('td', {}, String(r.hits))
+    )) : [el('tr', {}, el('td', { colspan: 6, class: 'muted' }, 'Noch keine Adressen gespeichert.'))]));
+    $('ips').showModal();
+  } catch (e) { fail(e); }
+}
+$('ipsClose').addEventListener('click', () => $('ips').close());
 
 function deviceRow(d) {
   const act = async (body, question) => {
@@ -284,6 +314,7 @@ function deviceRow(d) {
     } catch (e) { fail(e); }
   }];
   const items = [
+    d.last_ip ? ['IP-Verlauf anzeigen', () => showIps(d)] : null,
     grant('month', 'Lizenz vergeben: 1 Monat'),
     grant('year', 'Lizenz vergeben: 1 Jahr'),
     grant('lifetime', 'Lizenz vergeben: Lifetime'),
@@ -325,6 +356,7 @@ function deviceRow(d) {
     el('td', {}, d.model || '–'),
     el('td', {}, d.app_version || '–'),
     el('td', { title: fmtTime(d.last_seen) }, ago(d.last_seen)),
+    el('td', {}, ipCell(d.last_ip, d.geo, () => showIps(d))),
     el('td', { class: 'wrap-text' }, d.note || ''),
     el('td', { class: 'actions' }, menuButton(d.device_id, items))
   );

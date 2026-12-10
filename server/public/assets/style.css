@@ -284,3 +284,7 @@ textarea { resize: vertical; }
 @media (max-width: 760px) { .side .btn.theme-toggle { top: 10px; } }
 .login-box .card { position: relative; }
 .login-box .btn.theme-toggle { position: absolute; top: 18px; right: 18px; width: 34px; height: 34px; }
+
+/* Device IP column and history */
+.ip-cell { min-width: 150px; white-space: normal; line-height: 1.35; }
+dialog.wide-dialog { width: min(860px, calc(100vw - 32px)); }

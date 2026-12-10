@@ -1,5 +1,6 @@
 // Device registration, licence status and activation – the part the app and
 // the public activation page talk to.
+import { isIP } from 'node:net';
 import { HttpError } from './http.js';
 import { getSettings, logEvent } from './db.js';
 import { normaliseCode, normaliseDeviceId, normaliseDeviceKey, sha256 } from './crypto.js';
@@ -106,16 +107,30 @@ export function signedStatus(db, signer, device) {
   return { payload, sig: signer.sign(payload) };
 }
 
+const KEEP_IPS = 20;
+
+/** Last address of a device plus a short history (newest [KEEP_IPS]). */
+export function rememberIp(db, deviceId, ip, now = Date.now()) {
+  const value = String(ip).slice(0, 64);
+  if (!isIP(value)) return;
+  db.prepare('UPDATE devices SET last_ip = ? WHERE id = ?').run(value, deviceId);
+  db.prepare(`INSERT INTO device_ips(device_id, ip, first_at, last_at) VALUES(?, ?, ?, ?)
+      ON CONFLICT(device_id, ip) DO UPDATE SET last_at = excluded.last_at, hits = hits + 1`).run(deviceId, value, now, now);
+  db.prepare(`DELETE FROM device_ips WHERE device_id = ? AND ip NOT IN
+      (SELECT ip FROM device_ips WHERE device_id = ? ORDER BY last_at DESC LIMIT ?)`).run(deviceId, deviceId, KEEP_IPS);
+}
+
 /**
  * Called by the app on start and about once a day. Registers new devices
  * (and starts the trial), checks the device secret for known ones.
  */
-export function hello(db, signer, body, signed = null) {
+export function hello(db, signer, body, signed = null, ip = null) {
   const model = String(body.model || '').slice(0, 80) || null;
   const version = String(body.app_version || '').slice(0, 30) || null;
   const now = Date.now();
   if (signed) {
     db.prepare('UPDATE devices SET model = ?, app_version = ?, last_seen = ? WHERE id = ?').run(model, version, now, signed.id);
+    if (ip) rememberIp(db, signed.id, ip, now);
     return finishHello(db, signer, body, db.prepare('SELECT * FROM devices WHERE id = ?').get(signed.id));
   }
   const deviceId = normaliseDeviceId(body.device_id);
@@ -145,6 +160,7 @@ export function hello(db, signer, body, signed = null) {
       .run(model, version, now, device.id);
     device = db.prepare('SELECT * FROM devices WHERE id = ?').get(device.id);
   }
+  if (ip) rememberIp(db, device.id, ip, now);
   // First signing key of this device (trust on first use, protected by the secret).
   const signKey = validSignKey(body.sign_key);
   if (signKey && !device.sign_key) {

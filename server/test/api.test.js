@@ -76,7 +76,8 @@ const adminCall = (method, path, body) => call(method, '/api/admin/' + path, bod
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), 'avio-test-'));
   app = createApp({ dataDir: dir, trustProxy: '0', publicOrigin: '', metaTimers: false, fetch: fakeFetch, sportsDbDelay: 0,
-    metaConfig: { ...metaConfig({}), apiSportsKey: 'test', tmdbKey: 'tmdbkey', apiSportsSports: ['football'], countries: ['Germany'] } });
+    metaConfig: { ...metaConfig({}), apiSportsKey: 'test', tmdbKey: 'tmdbkey', apiSportsSports: ['football'], countries: ['Germany'] },
+    geo: { lookup: (ip) => ({ isp: 'Test-Provider', city: 'Teststadt', country: 'Deutschland', country_code: 'DE', ip }), status: () => ({}), refresh: () => null } });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${app.server.address().port}`;
 });
@@ -155,6 +156,19 @@ test('admin login, create licence, activate, extend', async () => {
   assert.ok(!('secret_hash' in devices.body[0]));
   const csv = await adminCall('GET', 'licenses.csv');
   assert.match(csv.body, /Code;Plan/);
+});
+
+test('admin sees the last IP with provider and the IP history of a device', async () => {
+  await call('POST', '/api/v1/device/hello', { device_id: 'K7Q2-9XFA-3MDP', device_secret: SECRET });
+  const list = await adminCall('GET', 'devices?q=K7Q2');
+  const dev = list.body.find((d) => d.device_id === 'K7Q2-9XFA-3MDP');
+  assert.equal(dev.last_ip, '127.0.0.1');
+  assert.equal(dev.geo.isp, 'Test-Provider');
+  const ips = await adminCall('GET', `devices/${dev.id}/ips`);
+  assert.equal(ips.status, 200);
+  assert.equal(ips.body[0].ip, '127.0.0.1');
+  assert.ok(ips.body[0].hits >= 2);
+  assert.equal(ips.body[0].geo.city, 'Teststadt');
 });
 
 test('activation is rate limited', async () => {

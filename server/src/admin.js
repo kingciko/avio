@@ -177,18 +177,24 @@ export function licensesCsv(db) {
 
 // ---------- devices
 
-export function listDevices(db, query) {
+/** IP history of one device with place and provider (when the geo data is there). */
+export function deviceIps(db, id, geo) {
+  return db.prepare('SELECT ip, first_at, last_at, hits FROM device_ips WHERE device_id = ? ORDER BY last_at DESC')
+    .all(id).map((r) => ({ ...r, geo: geo?.lookup(r.ip) || null }));
+}
+
+export function listDevices(db, query, geo = null) {
   const q = `%${String(query.q || '').trim()}%`;
   const rows = db.prepare(`SELECT d.*, l.code AS license_code FROM devices d LEFT JOIN licenses l ON l.id = d.license_id
       WHERE d.device_id LIKE ? OR IFNULL(d.model,'') LIKE ? OR IFNULL(d.note,'') LIKE ? OR IFNULL(l.code,'') LIKE ?
-         OR IFNULL(l.customer,'') LIKE ?
-      ORDER BY d.last_seen DESC LIMIT 2000`).all(q, q, q, q, q);
+         OR IFNULL(l.customer,'') LIKE ? OR IFNULL(d.last_ip,'') LIKE ?
+      ORDER BY d.last_seen DESC LIMIT 2000`).all(q, q, q, q, q, q);
   const now = Date.now();
   const filter = String(query.state || '');
   return rows.map((d) => {
     const s = deviceState(db, d, now);
     const { secret_hash, ...rest } = d;
-    return { ...rest, state: s.state, until: s.until, plan: s.plan };
+    return { ...rest, state: s.state, until: s.until, plan: s.plan, geo: d.last_ip ? geo?.lookup(d.last_ip) || null : null };
   }).filter((d) => !filter || d.state === filter);
 }
 
