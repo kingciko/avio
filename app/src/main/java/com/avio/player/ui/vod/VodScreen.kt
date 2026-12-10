@@ -1,6 +1,7 @@
 package com.avio.player.ui.vod
 
 import com.avio.player.ui.tr
+import com.avio.player.ui.flyIn3d
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,6 +66,7 @@ import com.avio.player.ui.glass
 import com.avio.player.ui.neonGlow
 import com.avio.player.ui.neonFocus
 import com.avio.player.ui.neonFrame
+import com.avio.player.ui.isTvDevice
 import androidx.compose.ui.graphics.graphicsLayer
 import com.avio.player.ui.focusItem
 import com.avio.player.ui.focusSoon
@@ -212,7 +214,8 @@ fun VodScreen(
     val scope = rememberCoroutineScope()
 
     fun focusSelectedGroup() {
-        val target = entries.indexOfFirst { !it.header && it.playlist.id == source.id && it.group?.id == state.groupId }.coerceAtLeast(0)
+        val target = entries.indexOfFirst { !it.header && it.playlist.id == source.id && it.group?.id == state.groupId }
+        if (target < 0) return
         scope.launch { groupListState.focusItem(target, selectedGroupFocus) }
     }
 
@@ -312,6 +315,7 @@ fun VodScreen(
                     itemsIndexed(gridItems, key = { _, it -> it.key }) { index, item ->
                         Box(
                             (if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier)
+                                .flyIn3d(index)
                                 .onFocusChanged { if (it.hasFocus) focusedIndex = index }
                         ) {
                             PosterCard(item.name, item.posterUrl, item.rating?.let { "★ $it" }) { state.returnFocus = true; state.detail = item }
@@ -327,14 +331,15 @@ fun VodScreen(
 fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val light = remember(context) { com.avio.player.ui.DevicePerf.lightEffects(context) }
+    // Weak boxes and TVs: no scale (graphicsLayer updates on the first key crashed TV GPUs).
+    val light = remember(context) { com.avio.player.ui.DevicePerf.lightEffects(context) || isTvDevice(context) }
     val scale by androidx.compose.animation.core.animateFloatAsState(
         if (focused && !light) 1.06f else 1f, label = "poster"
     )
     val shape = RoundedCornerShape(com.avio.player.ui.AzRadii.poster)
     Column(
         Modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .then(if (light) Modifier else Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
             .neonGlow(shape, focused, light = light)
             .clip(shape)
             .background(if (focused) Az.Elevated else Az.Surface)
@@ -587,7 +592,7 @@ private fun DetailFrame(
         Row(Modifier.fillMaxSize().padding(24.dp)) {
             NetImage(
                 item.posterUrl,
-                Modifier.width(180.dp).aspectRatio(2f / 3f),
+                Modifier.width(180.dp).aspectRatio(2f / 3f).clip(Az.cardShape),
                 contentScale = ContentScale.Crop,
                 decodeWidth = 360, decodeHeight = 540
             )

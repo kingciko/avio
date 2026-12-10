@@ -271,7 +271,8 @@ fun LiveTvScreen(
     }
 
     fun focusSelectedGroup() {
-        val entryIndex = entries.indexOfFirst { !it.header && it.playlist.id == source.id && it.group?.id == state.groupId }.coerceAtLeast(0)
+        val entryIndex = entries.indexOfFirst { !it.header && it.playlist.id == source.id && it.group?.id == state.groupId }
+        if (entryIndex < 0) return
         // LazyColumn item 0 is the "Kategorien" heading, so groups start at 1.
         scope.launch { groupListState.focusItem(entryIndex + 1, selectedGroupFocus) }
     }

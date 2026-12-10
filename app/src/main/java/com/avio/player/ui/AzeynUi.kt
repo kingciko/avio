@@ -1,6 +1,7 @@
 package com.avio.player.ui
 
 import com.avio.player.ui.tr
+import androidx.compose.ui.composed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Shape
@@ -34,6 +35,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -70,6 +72,47 @@ object Az {
     val GlassEdge: Color get() = if (dark) Color(0x22FFFFFF) else Color(0x22000000)
     val FocusFill: Color get() = Accent.copy(alpha = if (dark) 0.22f else 0.14f)
     val SelectedFill: Color get() = Accent.copy(alpha = if (dark) 0.14f else 0.10f)
+    /** Poster and card shape (older name). */
+    val cardShape: Shape get() = RoundedCornerShape(AzRadii.poster)
+}
+
+/**
+ * Glass: see-through tinted body, a light sheen from the top and a very fine
+ * rim of light. [liquidGlass] adds a soft shadow and clips to the shape.
+ */
+fun Modifier.liquidRim(shape: Shape, focused: Boolean = false, tint: Float = 0.08f): Modifier = this
+    .background(Color.White.copy(alpha = if (focused) tint + 0.16f else tint), shape)
+    .background(
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = if (focused) 0.26f else 0.16f), 0.45f to Color.Transparent, 1f to Color.White.copy(alpha = 0.06f)
+        ), shape
+    )
+    .border(
+        androidx.compose.foundation.BorderStroke(
+            if (focused) 1.dp else 0.6.dp,
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = if (focused) 0.60f else 0.30f),
+                    Color.White.copy(alpha = 0.04f),
+                    Color.White.copy(alpha = if (focused) 0.35f else 0.14f)
+                ),
+                start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset.Infinite
+            )
+        ), shape
+    )
+
+fun Modifier.liquidGlass(shape: Shape, focused: Boolean = false, tint: Float = 0.08f): Modifier = this
+    .shadow(if (focused) 18.dp else 8.dp, shape, clip = false,
+        ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
+    .clip(shape)
+    .liquidRim(shape, focused, tint)
+
+/** Panel over a playing video (channel list, groups): rounded dark glass with a little space to the edge. */
+fun Modifier.overlayPanel(): Modifier {
+    val shape = RoundedCornerShape(26.dp)
+    return this.padding(8.dp)
+        .background(Color(0xFF0E1216).copy(alpha = 0.50f), shape)
+        .liquidGlass(shape, tint = 0.06f)
 }
 
 /**
@@ -355,3 +398,37 @@ fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false, light: Boole
 fun Modifier.neonFrame(focused: Boolean): Modifier =
     if (!focused) this
     else this.border(FocusRingWidth, Az.Accent, RoundedCornerShape(AzRadii.poster))
+
+/**
+ * Posters fly in in 3D the first time they appear: turned away, smaller and
+ * a little lower, they swing into place one after another ([order] staggers
+ * them). Each poster only does this once (also when scrolled out and back).
+ *
+ * Disabled on Android TV and weak devices — many simultaneous 3D graphicsLayer updates on the
+ * first DPAD focus crash RenderThread on typical STB GPUs.
+ */
+fun Modifier.flyIn3d(order: Int): Modifier = composed {
+    val context = LocalContext.current
+    if (isTvDevice(context) || DevicePerf.lightEffects(context)) return@composed this
+    var done by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val progress = remember { androidx.compose.animation.core.Animatable(if (done) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!done) {
+            kotlinx.coroutines.delay((order % 10) * 45L)
+            progress.animateTo(1f, androidx.compose.animation.core.tween(560, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            done = true
+        }
+    }
+    this.graphicsLayer {
+        val rest = 1f - progress.value
+        cameraDistance = 14f * density
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+        rotationY = 70f * rest
+        rotationX = -14f * rest
+        translationX = 90.dp.toPx() * rest
+        translationY = 36.dp.toPx() * rest
+        scaleX = 1f - 0.25f * rest
+        scaleY = 1f - 0.25f * rest
+        alpha = progress.value
+    }
+}

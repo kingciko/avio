@@ -5,6 +5,12 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.focus.onFocusChanged
+import com.avio.player.ui.neonFocus
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,9 +58,10 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Settings in five tabs. Each tab is a set of cards that sit side by side
- * when the screen is wide enough; choices open a small pop-up instead of
- * long rows of buttons.
+ * Settings: the five areas on the left (symbol + name), the chosen area on
+ * the right. A choice with up to three options switches with OK; more options
+ * open as a sub-page on the right, Back returns to the row it came from.
+ * On a narrow (upright) phone the areas sit in a row above the content.
  */
 @Composable
 fun AppSettingsScreen(
@@ -67,34 +74,120 @@ fun AppSettingsScreen(
     var message by remember { mutableStateOf<String?>(null) }
     var category by remember { mutableStateOf(SettingsCategory.LOOK) }
     val say: (String) -> Unit = { message = it }
+    val nav = remember { SettingsNav() }
+    val categoryFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { com.avio.player.ui.focusSoon(categoryFocus) }
+    LaunchedEffect(category) { nav.clear() }
+    androidx.activity.compose.BackHandler(enabled = nav.stack.isNotEmpty()) { nav.pop() }
+    val onCategory: (SettingsCategory) -> Unit = { category = it; message = null }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text(tr("Einstellungen"), color = Az.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 4.dp)) {
-            items(SettingsCategory.entries.size) { i ->
-                val c = SettingsCategory.entries[i]
-                com.avio.player.ui.TvPill(c.label, selected = c == category) { category = c; message = null }
+    androidx.compose.runtime.CompositionLocalProvider(LocalSettingsNav provides nav) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= 640.dp
+            val right: @Composable (Modifier) -> Unit = { modifier ->
+                Column(modifier) {
+                    val page = nav.stack.lastOrNull()
+                    Text(tr(page?.title ?: category.label), color = Az.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = 10.dp))
+                    message?.let {
+                        Text(it, color = Az.Accent, fontSize = 14.sp,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                                .background(Az.Surface, RoundedCornerShape(com.avio.player.ui.AzRadii.sm)).padding(horizontal = 12.dp, vertical = 8.dp))
+                    }
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (page != null) {
+                            ActionField("‹  " + tr("Zurück")) { nav.pop() }
+                            page.content()
+                        } else when (category) {
+                            SettingsCategory.GENERAL -> GeneralTab(say)
+                            SettingsCategory.PLAYLISTS -> PlaylistsTab(onAddPlaylist, onEditPlaylist, onDeletePlaylist, playlistsVersion, onDataRefreshed, say)
+                            SettingsCategory.PLAYBACK -> PlaybackTab(say)
+                            SettingsCategory.LOOK -> LookTab()
+                            SettingsCategory.MEDIA -> MediaTab(say)
+                        }
+                    }
+                    Text(
+                        tr("Hoch/Runter zum Blättern, OK zum Ändern, Zurück zum Schließen"),
+                        color = Az.Muted, fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                            .border(1.dp, Az.GlassEdge, RoundedCornerShape(50))
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
             }
-        }
-        message?.let {
-            Text(it, color = Az.Accent, fontSize = 14.sp,
-                modifier = Modifier.fillMaxWidth().background(Az.Surface, RoundedCornerShape(com.avio.player.ui.AzRadii.sm)).padding(horizontal = 12.dp, vertical = 8.dp))
-        }
-        when (category) {
-            SettingsCategory.GENERAL -> GeneralTab(say)
-            SettingsCategory.PLAYLISTS -> PlaylistsTab(onAddPlaylist, onEditPlaylist, onDeletePlaylist, playlistsVersion, onDataRefreshed, say)
-            SettingsCategory.PLAYBACK -> PlaybackTab(say)
-            SettingsCategory.LOOK -> LookTab()
-            SettingsCategory.MEDIA -> MediaTab(say)
+            if (wide) {
+                Row(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 16.dp)) {
+                    Column(Modifier.width(270.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(tr("Einstellungen"), color = Az.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
+                        SettingsCategory.entries.forEach { c ->
+                            CategoryRow(c, c == category, modifier = if (c == category) Modifier.focusRequester(categoryFocus) else Modifier) { onCategory(c) }
+                        }
+                    }
+                    Spacer(Modifier.width(28.dp))
+                    right(Modifier.weight(1f).fillMaxHeight())
+                }
+            } else {
+                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp)) {
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+                        items(SettingsCategory.entries.size) { i ->
+                            val c = SettingsCategory.entries[i]
+                            CategoryRow(c, c == category, compact = true,
+                                modifier = if (c == category) Modifier.focusRequester(categoryFocus) else Modifier) { onCategory(c) }
+                        }
+                    }
+                    right(Modifier.weight(1f).fillMaxWidth())
+                }
+            }
         }
     }
 }
 
-private enum class SettingsCategory(val label: String) {
-    LOOK("Erscheinungsbild"), GENERAL("Allgemein"), PLAYLISTS("Konten"), PLAYBACK("Wiedergabe"), MEDIA("Untertitel")
+/** An area on the left: symbol tile and name; accent field while focused, light field when chosen. */
+@Composable
+private fun CategoryRow(category: SettingsCategory, selected: Boolean, compact: Boolean = false, modifier: Modifier = Modifier, onSelect: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(com.avio.player.ui.AzRadii.sm)
+    Row(
+        modifier
+            .then(if (compact) Modifier else Modifier.fillMaxWidth())
+            .then(
+                when {
+                    focused -> Modifier.neonFocus(true)
+                    selected -> Modifier.background(Az.Surface, shape)
+                    else -> Modifier
+                }
+            )
+            .onFocusChanged {
+                focused = it.isFocused
+                // On the TV the content follows the focus.
+                if (it.isFocused && !selected) onSelect()
+            }
+            .clickable(onClick = onSelect)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(36.dp).background(if (selected || focused) Az.Violet else Az.Elevated, RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            androidx.compose.material3.Icon(category.icon, contentDescription = null, tint = if (selected || focused) Color.White else Az.Text, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(tr(category.label), color = if (selected || focused) Az.Text else Az.Muted, fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
+    }
+}
+
+private enum class SettingsCategory(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    LOOK("Erscheinungsbild", com.avio.player.ui.AzIcons.Image),
+    GENERAL("Allgemein", com.avio.player.ui.AzIcons.Settings),
+    PLAYLISTS("Konten", com.avio.player.ui.AzIcons.Playlist),
+    PLAYBACK("Wiedergabe", com.avio.player.ui.AzIcons.Play),
+    MEDIA("Untertitel", com.avio.player.ui.AzIcons.Series)
 }
 
 private fun formatDate(ms: Long): String = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(ms))

@@ -453,7 +453,9 @@ async function loadMeta() {
     for (const [name, s] of Object.entries(m.sources).sort()) {
       const count = [s.fixtures ?? s.channels, s.used_today != null ? `${s.used_today}/${m.daily_limit} heute` : null,
         s.remaining != null ? `Rest ${s.remaining}` : null].filter((x) => x != null).join(' · ');
-      rows.push(el('tr', {}, el('td', {}, name), el('td', {}, t(s.ok)), el('td', {}, count), el('td', {}, s.error || '')));
+      const label = name.startsWith('epg:') ? 'Zusatz-EPG ' + name.slice(4) : name;
+      rows.push(el('tr', {}, el('td', {}, label), el('td', {}, s.missing ? 'bei epgshare01 nicht vorhanden' : t(s.ok)), el('td', {}, count),
+        el('td', {}, s.missing ? '' : (s.error || ''))));
     }
     $('metaRows').replaceChildren(...rows);
   } catch (e) { fail(e); }

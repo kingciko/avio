@@ -1,6 +1,7 @@
 package com.avio.player.ui
 
 import com.avio.player.ui.tr
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,7 +78,7 @@ fun DownloadsScreen(openFullscreen: ((@Composable () -> Unit)?) -> Unit) {
                         }
                     }
                 ) {
-                    NetImage(entry.posterUrl, Modifier.size(width = 44.dp, height = 62.dp))
+                    NetImage(entry.posterUrl, Modifier.size(width = 44.dp, height = 62.dp).clip(com.avio.player.ui.Az.cardShape))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(entry.title, color = Az.Text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

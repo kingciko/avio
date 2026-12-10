@@ -1,5 +1,7 @@
 package com.avio.player.ui.vod
 
+import com.avio.player.ui.flyIn3d
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -122,8 +124,8 @@ private fun PosterRow(items: List<VodItem>, onOpen: (VodItem) -> Unit) {
         contentPadding = PaddingValues(vertical = 12.dp, horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        items(items, key = { it.key }) { item ->
-            Box(Modifier.width(118.dp)) {
+        itemsIndexed(items, key = { _, it -> it.key }) { index, item ->
+            Box(Modifier.width(118.dp).flyIn3d(index)) {
                 PosterCard(item.name, item.posterUrl, item.rating?.takeIf { it.isNotBlank() && it != "0" }?.let { "★ $it" }) { onOpen(item) }
             }
         }

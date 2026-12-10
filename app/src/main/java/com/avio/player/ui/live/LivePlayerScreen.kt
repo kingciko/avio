@@ -82,6 +82,7 @@ import com.avio.player.ui.Az
 import com.avio.player.ui.FocusRow
 import com.avio.player.ui.focusItem
 import com.avio.player.ui.NetImage
+import com.avio.player.ui.overlayPanel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -521,7 +522,7 @@ fun LivePlayerScreen(
                     .align(Alignment.CenterEnd)
                     .width(340.dp)
                     .fillMaxHeight()
-                    .background(Az.Bg.copy(alpha = 0.95f))
+                    .overlayPanel()
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -568,7 +569,7 @@ fun LivePlayerScreen(
                     LazyColumn(
                         state = groupListState,
                         modifier = Modifier.width(groupWidth).fillMaxHeight()
-                            .background(Color.Black.copy(alpha = 0.5f)).padding(6.dp)
+                            .overlayPanel().padding(6.dp)
                             .onFocusChanged { focusInGroups = it.hasFocus },
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -590,7 +591,7 @@ fun LivePlayerScreen(
                 Column(
                     Modifier
                         .width(channelWidth).fillMaxHeight()
-                        .background(Color.Black.copy(alpha = 0.5f)).padding(6.dp)
+                        .overlayPanel().padding(6.dp)
                 ) {
                     Text(
                         allGroups.firstOrNull { it?.id == listGroupId }?.name ?: tr("Alle Sender"),

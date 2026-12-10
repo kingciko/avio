@@ -2,6 +2,8 @@ package com.avio.player.ui.home
 
 import com.avio.player.ui.tr
 import com.avio.player.data.displayLogo
+import com.avio.player.ui.flyIn3d
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -86,6 +88,7 @@ import com.avio.player.ui.live.LivePlayerScreen
 import com.avio.player.ui.player.PlayerEntry
 import com.avio.player.ui.player.VodPlayerScreen
 import kotlinx.coroutines.async
+import com.avio.player.ui.isTvDevice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -488,10 +491,10 @@ private fun Hero(
         Modifier.fillMaxWidth().height(330.dp)
             .onFocusChanged { focusedInside = it.hasFocus }
     ) {
-        // Low-end: swap image without Offscreen + DstIn (GPU fill-rate killers on old TVs).
+        // Low-end and TV: swap image without Offscreen + DstIn (GPU fill-rate killers on old TVs).
         if (backdrop != null) {
             Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).fillMaxHeight()) { backdrop(current) }
-        } else if (light) {
+        } else if (light || isTvDevice(context)) {
             NetImage(
                 current.meta?.backdropUrl ?: current.item.posterUrl,
                 Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).fillMaxHeight(),
@@ -668,7 +671,7 @@ private fun SectionHeader(title: String, count: Int? = null) {
 @Composable
 private fun Shelf(entries: List<ShelfEntry>, tile: @Composable (ShelfEntry) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(entries, key = { it.url }) { tile(it) }
+        itemsIndexed(entries, key = { _, it -> it.url }) { index, entry -> Box(Modifier.flyIn3d(index)) { tile(entry) } }
     }
 }
 
@@ -677,12 +680,14 @@ private fun Shelf(entries: List<ShelfEntry>, tile: @Composable (ShelfEntry) -> U
 private fun FocusTile(width: Dp, onClick: () -> Unit, content: @Composable (Boolean) -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val light = remember(context) { DevicePerf.lightEffects(context) }
+    // Weak boxes and TVs: no scale (graphicsLayer updates on the first key crashed TV GPUs).
+    val light = remember(context) { DevicePerf.lightEffects(context) || isTvDevice(context) }
+    val tv = light
     val scale by animateFloatAsState(if (focused && !light) 1.06f else 1f, label = "tile")
     Column(
         Modifier
             .width(width)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .then(if (tv) Modifier else Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
     ) { content(focused) }
@@ -693,7 +698,7 @@ private fun PosterTile(title: String, caption: String?, posterUrl: String?, prog
     val context = LocalContext.current
     val light = remember(context) { DevicePerf.lightEffects(context) }
     FocusTile(112.dp, onClick) { focused ->
-        val shape = androidx.compose.ui.graphics.RectangleShape
+        val shape = Az.cardShape
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .neonGlow(shape, focused, light = light)
@@ -802,8 +807,8 @@ private fun NewRow(title: String, items: List<VodItem>?, onOpen: (VodItem) -> Un
         return
     }
     LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(items.take(ROW_MAX), key = { it.key }) { item ->
-            PosterTile(item.name, item.rating?.takeIf { it.isNotBlank() && it != "0" }?.let { "★ $it" }, item.posterUrl, null) { onOpen(item) }
+        itemsIndexed(items.take(ROW_MAX), key = { _, it -> it.key }) { index, item ->
+            Box(Modifier.flyIn3d(index)) { PosterTile(item.name, item.rating?.takeIf { it.isNotBlank() && it != "0" }?.let { "★ $it" }, item.posterUrl, null) { onOpen(item) } }
         }
         if (items.size > ROW_MAX) item(key = "more") { MoreTile(onShowAll) }
     }
@@ -813,7 +818,7 @@ private fun NewRow(title: String, items: List<VodItem>?, onOpen: (VodItem) -> Un
 @Composable
 private fun MoreTile(onClick: () -> Unit) {
     FocusTile(112.dp, onClick) { focused ->
-        val shape = androidx.compose.ui.graphics.RectangleShape
+        val shape = Az.cardShape
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .then(
@@ -855,7 +860,7 @@ private fun formatClock(ms: Long): String {
 @Composable
 private fun SportsMoreTile(onClick: () -> Unit) {
     FocusTile(112.dp, onClick) { focused ->
-        val shape = androidx.compose.ui.graphics.RectangleShape
+        val shape = Az.cardShape
         Box(
             Modifier.fillMaxWidth().height(138.dp)
                 .then(if (focused) Modifier.clip(shape).background(Az.Accent) else Modifier.glass(shape, strong = true)),

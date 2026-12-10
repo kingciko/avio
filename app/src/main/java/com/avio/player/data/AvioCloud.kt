@@ -44,7 +44,7 @@ object AvioCloud {
                     when {
                         r.isSuccessful -> r.body.string()
                         // Not configured / not allowed: don't ask again for 30 minutes.
-                        r.code == 503 || r.code == 402 || r.code == 403 || r.code == 401 || r.code == 404 && name != "tmdb" -> {
+                        r.code == 503 || r.code == 402 || r.code == 403 || r.code == 401 || r.code == 404 && name != "tmdb" && name != "epg" -> {
                             off[source] = System.currentTimeMillis() + 30 * 60_000L
                             AppLog.w("Cloud", "$name → HTTP ${r.code}")
                             null
