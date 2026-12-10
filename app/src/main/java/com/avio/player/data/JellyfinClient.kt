@@ -74,6 +74,47 @@ class JellyfinClient(private val playlist: PlaylistConfig) {
         }
     }
 
+    /** POST without an interesting answer (playback reports). */
+    suspend fun post(path: String, body: JSONObject) {
+        val s = session()
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder().url("$base/$path")
+                .header("Authorization", authHeader(s.token))
+                .header("X-Emby-Authorization", authHeader(s.token))
+                .post(body.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) AppLog.w(playlist.name, "$path → HTTP ${response.code}")
+            }
+        }
+    }
+
+    /** Started but not finished: movies and episodes, last watched first. */
+    suspend fun resume(): JSONArray {
+        val s = session()
+        return get(
+            "Users/${s.userId}/Items/Resume", "Limit" to "24", "MediaTypes" to "Video", "Recursive" to "true",
+            "Fields" to "ProviderIds,ProductionYear", "EnableImageTypes" to "Primary"
+        ).optJSONArray("Items") ?: JSONArray()
+    }
+
+    /** The next unwatched episode of each series being watched. */
+    suspend fun nextUp(): JSONArray {
+        val s = session()
+        return get("Shows/NextUp", "UserId" to s.userId, "Limit" to "24", "Fields" to "ProviderIds,ProductionYear")
+            .optJSONArray("Items") ?: JSONArray()
+    }
+
+    /** Where playback stopped (or that it was watched to the end), so every app shows the same. */
+    suspend fun reportPosition(id: String, positionMs: Long, finished: Boolean) {
+        val s = session()
+        if (finished) {
+            post("Users/${s.userId}/PlayedItems/$id", JSONObject())
+        } else {
+            post("Sessions/Playing/Stopped", JSONObject().put("ItemId", id).put("PositionTicks", positionMs * 10_000L))
+        }
+    }
+
     /** The server's libraries / categories as it offers them: id, name, collection type. */
     suspend fun views(): List<Triple<String, String, String>> {
         val s = session()

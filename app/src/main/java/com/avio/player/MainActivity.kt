@@ -1489,19 +1489,23 @@ private fun MediaServerScreen(
             Text(tr("Auf dem Server gibt es keine Film- oder Serienbibliothek."), color = Muted)
         }
         else -> {
-            val current = list.firstOrNull { it.first == viewId } ?: list.first()
+            // "Start" first: continue watching and next episodes; then the libraries.
+            val tabs = listOf(Triple(SERVER_HOME, tr("Start"), "home")) + list
+            val current = tabs.firstOrNull { it.first == viewId } ?: tabs.first()
             Column(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.lazy.LazyRow(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(list.size) { i ->
-                        val view = list[i]
+                    items(tabs.size) { i ->
+                        val view = tabs[i]
                         com.avio.player.ui.TvPill(view.second, selected = view.first == current.first) { onView(view.first) }
                     }
                 }
                 Box(Modifier.weight(1f)) {
-                    key(current.first) {
+                    if (current.first == SERVER_HOME) {
+                        com.avio.player.ui.vod.ServerHomeScreen(type, server, openFullscreen)
+                    } else key(current.first) {
                         val kind = if (current.third == "tvshows") VodKind.SERIES else VodKind.MOVIES
                         val state = states.getOrPut(type.id + "/" + current.first) { VodState() }
                         VodScreen(
@@ -1515,3 +1519,6 @@ private fun MediaServerScreen(
         }
     }
 }
+
+/** Tab id of a media server's start page (not a library id). */
+private const val SERVER_HOME = "__home__"

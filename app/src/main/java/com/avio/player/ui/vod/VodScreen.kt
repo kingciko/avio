@@ -431,7 +431,8 @@ private fun MovieDetail(
                                 favoriteKey = FavoritesRepository.key(playlist.id, "movie:" + item.key),
                                 meta = info,
                                 year = meta?.year,
-                                logoTmdbId = meta?.tmdbId
+                                logoTmdbId = meta?.tmdbId,
+                                serverKey = com.avio.player.data.ServerProgress.key(playlist.kind, item.key.substringAfter(':'))
                             )
                         ),
                         startIndex = 0,
@@ -574,7 +575,8 @@ private fun SeriesDetail(
                                 episode = e.number,
                                 year = meta?.year,
                                 isSeries = true,
-                                logoTmdbId = meta?.tmdbId
+                                logoTmdbId = meta?.tmdbId,
+                                serverKey = com.avio.player.data.ServerProgress.key(playlist.kind, e.key)
                             )
                         }
                         val start = all.indexOfFirst { it.key == episode.key }.coerceAtLeast(0)

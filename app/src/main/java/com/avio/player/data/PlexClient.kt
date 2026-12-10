@@ -83,6 +83,23 @@ class PlexClient(playlist: PlaylistConfig, private val clientId: String) {
     suspend fun episodes(showKey: String): JSONArray =
         get("library/metadata/$showKey/allLeaves").optJSONArray("Metadata") ?: JSONArray()
 
+    /** Continue watching and next episodes ("On Deck"). */
+    suspend fun onDeck(): JSONArray =
+        get("library/onDeck", "X-Plex-Container-Start" to "0", "X-Plex-Container-Size" to "40").optJSONArray("Metadata") ?: JSONArray()
+
+    /** Where playback stopped, or that the title was watched to the end. */
+    suspend fun reportPosition(ratingKey: String, positionMs: Long, durationMs: Long, finished: Boolean) = withContext(Dispatchers.IO) {
+        val path = if (finished) "$base/:/scrobble?identifier=com.plexapp.plugins.library&key=$ratingKey"
+        else "$base/:/timeline?ratingKey=$ratingKey&key=%2Flibrary%2Fmetadata%2F$ratingKey&state=stopped" +
+            "&time=$positionMs" + (if (durationMs > 0) "&duration=$durationMs" else "")
+        runCatching {
+            http.newCall(request(path, clientId).header("X-Plex-Token", token).get().build()).execute().use { response ->
+                if (!response.isSuccessful) AppLog.w("Plex", "Position → HTTP ${response.code}")
+            }
+        }.onFailure { AppLog.w("Plex", "Position nicht gemeldet", it) }
+        Unit
+    }
+
     fun image(path: String?): String? = path?.takeIf { it.isNotBlank() }?.let { "$base$it?X-Plex-Token=$token" }
 
     fun part(key: String): String = "$base$key?X-Plex-Token=$token"

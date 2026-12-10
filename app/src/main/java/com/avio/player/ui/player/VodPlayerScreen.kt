@@ -112,7 +112,11 @@ data class PlayerEntry(
     /** For the title logo on the pause screen (TMDB). */
     val year: String? = null,
     val isSeries: Boolean = false,
-    val logoTmdbId: String? = null
+    val logoTmdbId: String? = null,
+    /** Jellyfin/Emby/Plex: where the server says playback stopped (used when the device has nothing). */
+    val startMs: Long = 0L,
+    /** Jellyfin/Emby/Plex item ("KIND:id"): the position is reported back to the server. */
+    val serverKey: String? = null
 )
 
 private class TrackOption(val label: String, val group: Tracks.Group?, val trackIndex: Int, val selected: Boolean)
@@ -187,6 +191,7 @@ fun VodPlayerScreen(
     var index by remember { mutableIntStateOf(startIndex.coerceIn(0, (queue.size - 1).coerceAtLeast(0))) }
     val entry = queue[index]
     val currentUrl by rememberUpdatedState(entry.streamUrl)
+    val currentServerKey by rememberUpdatedState(entry.serverKey)
 
     var controls by remember { mutableStateOf(true) }
     var controlsTick by remember { mutableIntStateOf(0) }
@@ -296,10 +301,11 @@ fun VodPlayerScreen(
         position = target
     }
 
-    fun saveProgress() {
+    fun saveProgress(forceServer: Boolean = false) {
         val pos = player.currentPosition
         val ended = player.playbackState == Player.STATE_ENDED
         val url = entry.streamUrl
+        com.avio.player.data.ServerProgress.report(context, entry.serverKey, pos, player.duration.coerceAtLeast(0L), ended, force = forceServer || !player.isPlaying)
         scope.launch {
             runCatching {
                 if (ended) history.clearProgress(url)
@@ -310,7 +316,7 @@ fun VodPlayerScreen(
 
     fun playIndex(target: Int) {
         if (target !in queue.indices || target == index) return
-        saveProgress()
+        saveProgress(forceServer = true)
         index = target
         showControls()
     }
@@ -407,6 +413,7 @@ fun VodPlayerScreen(
             val pos = player.currentPosition
             val ended = player.playbackState == Player.STATE_ENDED
             val url = currentUrl
+            com.avio.player.data.ServerProgress.report(context, currentServerKey, pos, player.duration.coerceAtLeast(0L), ended, force = true)
             player.release()
             // Final position is written after the screen is gone.
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
@@ -423,7 +430,7 @@ fun VodPlayerScreen(
         position = 0L
         duration = 0L
         val resumeAt = runCatching { history.all().firstOrNull { it.url == entry.streamUrl }?.positionMs ?: 0L }
-            .getOrDefault(0L)
+            .getOrDefault(0L).takeIf { it > 0L } ?: entry.startMs
         if (entry.keepHistory) runCatching { history.record(PlaybackItem(entry.title, entry.streamUrl, entry.subtitle, resumeAt, playlistId)) }
         isFavorite = runCatching { favorites.all().any { it.key == entry.favoriteKey } }.getOrDefault(false)
         player.setMediaItem(MediaItem.fromUri(entry.streamUrl))
@@ -458,6 +465,7 @@ fun VodPlayerScreen(
         if (endedTick == 0) return@LaunchedEffect
         val url = entry.streamUrl
         runCatching { history.clearProgress(url) }
+        com.avio.player.data.ServerProgress.report(context, entry.serverKey, player.currentPosition, player.duration.coerceAtLeast(0L), finished = true, force = true)
         if (index < queue.size - 1) index++ else focus(Area.BUTTONS)
     }
 
