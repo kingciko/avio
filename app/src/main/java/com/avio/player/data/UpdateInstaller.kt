@@ -14,6 +14,9 @@ import java.io.File
 import java.security.MessageDigest
 
 /** What a chosen APK file is, compared with the installed app. */
+/** Shown when the key of a file cannot be read. */
+internal const val UNKNOWN_SIGNATURE = "unbekannt"
+
 data class ApkCheck(
     val file: File,
     val versionName: String,
@@ -22,7 +25,12 @@ data class ApkCheck(
     val installedVersionCode: Long,
     val installedSignature: String
 ) {
-    val sameSignature get() = signature == installedSignature
+    /**
+     * Unknown is not a mismatch: Fire OS / Android 9–12 often cannot read the key of a
+     * not yet installed APK (v2/v3 signature only). Android itself still refuses a
+     * foreign key on install, and [InstallResultReceiver] reports that.
+     */
+    val sameSignature get() = signature == UNKNOWN_SIGNATURE || installedSignature == UNKNOWN_SIGNATURE || signature == installedSignature
     val newer get() = versionCode > installedVersionCode
     val problem: String?
         get() = when {
@@ -49,7 +57,8 @@ object UpdateInstaller {
 
     fun check(context: Context, file: File): ApkCheck {
         val pm = context.packageManager
-        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+        @Suppress("DEPRECATION")
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES else PackageManager.GET_SIGNATURES
         val archive = pm.getPackageArchiveInfo(file.path, flags)
             ?: throw IllegalArgumentException("Die Datei ist kein gültiges APK.")
         if (archive.packageName != context.packageName) throw IllegalArgumentException("Das APK ist nicht AVIO (${archive.packageName}).")
@@ -84,11 +93,13 @@ object UpdateInstaller {
     private fun code(info: PackageInfo): Long =
         if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
 
-    private fun fingerprint(info: PackageInfo): String = runCatching {
-        val bytes = if (Build.VERSION.SDK_INT >= 28) info.signingInfo!!.apkContentsSigners.first().toByteArray()
-        else @Suppress("DEPRECATION") info.signatures!!.first().toByteArray()
-        MessageDigest.getInstance("SHA-256").digest(bytes).take(8).joinToString(":") { "%02X".format(it) }
-    }.getOrDefault("unbekannt")
+    private fun fingerprint(info: PackageInfo): String {
+        // New API first, then the old field (filled for archives on some devices where signingInfo stays empty).
+        val signer = (if (Build.VERSION.SDK_INT >= 28) runCatching { info.signingInfo?.apkContentsSigners?.firstOrNull() }.getOrNull() else null)
+            ?: @Suppress("DEPRECATION") info.signatures?.firstOrNull()
+            ?: return UNKNOWN_SIGNATURE
+        return MessageDigest.getInstance("SHA-256").digest(signer.toByteArray()).take(8).joinToString(":") { "%02X".format(it) }
+    }
 }
 
 /** Receives the installer's answer: asks for confirmation or reports the reason it failed. */
