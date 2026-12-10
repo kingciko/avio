@@ -69,17 +69,10 @@ internal val LocalSettingsNav = androidx.compose.runtime.staticCompositionLocalO
 
 /** Places [cards] in as many columns as fit (each at least [minWidth] wide). */
 @Composable
-internal fun SettingsGrid(minWidth: Dp = 340.dp, cards: List<@Composable () -> Unit>) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = (maxWidth / minWidth).toInt().coerceIn(1, 3)
-        // Fill column by column in reading order: card i goes to column i % columns.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            for (c in 0 until columns) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    cards.filterIndexed { i, _ -> i % columns == c }.forEach { it() }
-                }
-            }
-        }
+internal fun SettingsGrid(@Suppress("UNUSED_PARAMETER") minWidth: Dp = 340.dp, cards: List<@Composable () -> Unit>) {
+    // One card under the other, each over the full width: compact and easy to walk with up/down.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        cards.forEach { it() }
     }
 }
 
@@ -87,8 +80,8 @@ internal fun SettingsGrid(minWidth: Dp = 340.dp, cards: List<@Composable () -> U
 @Composable
 internal fun SettingsCard(title: String, description: String? = null, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().glass(RoundedCornerShape(com.avio.player.ui.AzRadii.card)).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(com.avio.player.ui.AzRadii.card)).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Text(tr(title), color = Az.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         description?.let { Text(tr(it), color = Az.Muted, fontSize = 12.sp) }
@@ -116,7 +109,7 @@ internal fun SettingField(
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
+            .heightIn(min = 38.dp)
             .then(if (focused) Modifier.neonFocus(true) else Modifier.background(Az.Secondary, shape))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
