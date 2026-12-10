@@ -154,6 +154,8 @@ fun HomeScreen(
     onShowAllMovies: () -> Unit = {},
     onShowAllSeries: () -> Unit = {},
     openFullscreen: ((@Composable () -> Unit)?) -> Unit,
+    /** A recently watched channel: played in the Live TV tab (playlist id, channel). */
+    onOpenLive: ((String, LiveChannel) -> Unit)? = null,
     state: HomeState = remember { HomeState() }
 ) {
     val context = LocalContext.current
@@ -423,7 +425,7 @@ fun HomeScreen(
                 Box(pivot(header)) {
                     LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(liveNow.take(ROW_MAX), key = { it.key }) { channel ->
-                            LiveTile(liveCatalog, channel) { playLive(channel, emptyList()) }
+                            LiveTile(liveCatalog, channel) { onOpenLive?.invoke(source.id, channel) ?: playLive(channel, emptyList()) }
                         }
                     }
                 }

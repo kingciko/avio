@@ -547,6 +547,12 @@ private fun AzeynApp() {
                             onShowAllMovies = { movieState.groupId = null; movieState.detail = null; selected = "Filme" },
                             onShowAllSeries = { seriesState.groupId = null; seriesState.detail = null; selected = "Serien" },
                             openFullscreen = { fullscreen = it },
+                            onOpenLive = { playlistId, channel ->
+                                liveState.playlistId = playlistId
+                                if (playlistId !in liveState.expanded) liveState.expanded.add(playlistId)
+                                liveState.pendingPlay = playlistId to channel
+                                selected = "Live TV"
+                            },
                             state = homeState
                         )
                     }

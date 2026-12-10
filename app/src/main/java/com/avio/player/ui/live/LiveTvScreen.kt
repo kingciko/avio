@@ -102,6 +102,9 @@ class LiveTvState {
     /** First key after a restore aborts the pending focus request. */
     var cancelFocusRestore = false
 
+    /** Channel to start full screen when the tab opens (from "Zuletzt geschaute Sender" on Home): playlist id and channel. */
+    var pendingPlay by mutableStateOf<Pair<String, LiveChannel>?>(null)
+
     /** Player of the small preview; the full-screen view uses the same one. */
     var player by mutableStateOf<androidx.media3.exoplayer.ExoPlayer?>(null)
         private set
@@ -381,6 +384,26 @@ fun LiveTvScreen(
             runCatching { com.avio.player.data.RecentChannels.add(context.applicationContext, source.id, channel) }
             openFull(channels, index)
         }
+    }
+
+    // Opened from Home: go into the channel's group, then play it full screen. Back then
+    // behaves as in Live TV (list, that group, focus on the running channel).
+    LaunchedEffect(state.pendingPlay, source.id) {
+        val (pid, wanted) = state.pendingPlay ?: return@LaunchedEffect
+        if (pid != source.id) return@LaunchedEffect
+        state.query = ""
+        state.groupId = wanted.groupId
+        val index = kotlinx.coroutines.withTimeoutOrNull(6000) {
+            androidx.compose.runtime.snapshotFlow {
+                val i = channels.indexOfFirst { it.key == wanted.key }
+                if (i >= 0 && (wanted.groupId == null || channels.first().groupId == wanted.groupId)) i else -1
+            }.first { it >= 0 }
+        }
+        // Cleared only now: clearing it first would restart (cancel) this effect.
+        state.pendingPlay = null
+        if (index == null) return@LaunchedEffect
+        state.focusedChannel = channels[index]
+        playLive(index)
     }
 
     /** First OK → preview pane; second OK on the same channel → fullscreen. */
