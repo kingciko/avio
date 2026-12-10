@@ -83,6 +83,7 @@ import com.avio.player.ui.glass
 import com.avio.player.ui.neonGlow
 import com.avio.player.ui.neonFocus
 import com.avio.player.ui.neonFrame
+import com.avio.player.ui.glassPlaceholder
 import com.avio.player.ui.stopAtBottom
 import com.avio.player.ui.live.LivePlayerScreen
 import com.avio.player.ui.player.PlayerEntry
@@ -717,20 +718,12 @@ private fun PosterTile(title: String, caption: String?, posterUrl: String?, prog
                 .background(Az.Surface)
                 .neonFrame(focused)
         ) {
-            if (posterUrl != null) {
-                NetImage(
-                    posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-                    decodeWidth = POSTER_DECODE_W, decodeHeight = POSTER_DECODE_H
-                )
-            } else {
-                Box(
-                    Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2A4A80), Color(0xFF0E1A30)))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(title, color = Az.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(12.dp))
-                }
-            }
+            // Glass placeholder underneath: shows when there is no poster or it fails to load.
+            com.avio.player.ui.GlassPlaceholder(Modifier.fillMaxSize(), title)
+            if (!posterUrl.isNullOrBlank()) NetImage(
+                posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                decodeWidth = POSTER_DECODE_W, decodeHeight = POSTER_DECODE_H
+            )
             progress?.let { p ->
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.25f)))
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(p.coerceIn(0f, 1f)).height(4.dp).background(Az.Cyan))
@@ -759,7 +752,7 @@ private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> 
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .neonGlow(shape, focused, light = light)
                 .clip(shape)
-                .background(Brush.verticalGradient(listOf(Color(0xFF26324A), Color(0xFF111827))))
+                .glassPlaceholder()
                 .neonFrame(focused),
             contentAlignment = Alignment.Center
         ) {

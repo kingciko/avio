@@ -429,7 +429,9 @@ fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () ->
             .clickable(onClick = onClick)
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
-            NetImage(
+            // Glass placeholder underneath: shows when there is no poster or it fails to load.
+            com.avio.player.ui.GlassPlaceholder(Modifier.fillMaxSize(), title)
+            if (!posterUrl.isNullOrBlank()) NetImage(
                 posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
                 decodeWidth = 240, decodeHeight = 360
             )

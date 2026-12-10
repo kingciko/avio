@@ -32,6 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.layout.offset
+import com.avio.player.ui.glassPlaceholder
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -103,51 +106,46 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .neonGlow(shape, focused)
                 .clip(shape)
-                .background(Brush.verticalGradient(listOf(Color(0xFF1F3A2E), Color(0xFF0F1A24))))
+                .glassPlaceholder()
                 .neonFrame(focused)
                 .alpha(if (open) 1f else 0.6f)
         ) {
-            // Middle: both teams (with the score while live) or the sport.
-            Column(
-                Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (teams) {
-                    TeamBadge(fixture!!.home!!, fixture.homeLogo)
+            if (teams) {
+                // Home crest top left, away crest bottom right: large, turned 45° and running
+                // off the edge a little, so the tile reads as a poster rather than a list.
+                Crest(fixture!!.homeLogo, fixture.home!!, Modifier.align(Alignment.TopStart).offset(x = (-14).dp, y = (-10).dp))
+                Crest(fixture.awayLogo, fixture.away!!, Modifier.align(Alignment.BottomEnd).offset(x = 18.dp, y = 16.dp))
+                // Middle: score while live, else "VS"; the league logo above it.
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                    fixture.leagueLogo?.let { NetImage(it, Modifier.size(22.dp), contentScale = ContentScale.Fit) }
                     Text(
-                        if (live && fixture.scoreHome != null && fixture.scoreAway != null) "${fixture.scoreHome} : ${fixture.scoreAway}" else "vs",
-                        color = Az.Text, fontSize = if (live) 15.sp else 11.sp, fontWeight = FontWeight.Bold
+                        if (live && fixture.scoreHome != null && fixture.scoreAway != null) "${fixture.scoreHome}:${fixture.scoreAway}" else "VS",
+                        color = Az.Text, fontSize = if (live) 18.sp else 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
                     )
-                    TeamBadge(fixture.away!!, fixture.awayLogo)
-                } else {
-                    val leagueLogo = fixture?.leagueLogo
-                    if (leagueLogo != null) NetImage(leagueLogo, Modifier.size(54.dp), contentScale = ContentScale.Fit)
-                    else Text(event.sport.icon, fontSize = 38.sp)
+                }
+            } else {
+                val leagueLogo = fixture?.leagueLogo
+                Box(Modifier.align(Alignment.Center)) {
+                    if (leagueLogo != null) NetImage(leagueLogo, Modifier.size(58.dp), contentScale = ContentScale.Fit)
+                    else Text(event.sport.icon, fontSize = 40.sp)
                 }
             }
-            // Top: time or LIVE, league logo / sport.
+            // Top right: time or LIVE.
             Text(
                 whenText(event),
                 color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
                     .background(if (live) Color(0xFFE5484D) else Color.Black.copy(alpha = 0.55f), RoundedCornerShape(com.avio.player.ui.AzRadii.xs))
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             )
-            val corner = Modifier.align(Alignment.TopEnd).padding(6.dp)
-            if (teams && fixture?.leagueLogo != null) NetImage(fixture.leagueLogo, corner.size(20.dp), contentScale = ContentScale.Fit)
-            else if (teams) Text(event.sport.icon, fontSize = 13.sp, modifier = corner)
-            // Bottom: the channels showing it, or the lock until shortly before the start.
-            Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 6.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (open) event.channels.take(3).forEach { NetImage(it.displayLogo, Modifier.size(width = 26.dp, height = 16.dp), contentScale = ContentScale.Fit) }
-                else Text("🔒 " + tr("ab") + " " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(event.opensAt)),
-                    color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            }
+            // Bottom left: the lock until shortly before the start.
+            if (!open) Text(
+                "🔒 " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(event.opensAt)),
+                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(com.avio.player.ui.AzRadii.xs))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            )
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -162,12 +160,17 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
     }
 }
 
-/** Team logo with the name under it (name alone when there is no logo). */
+/** A team crest, large and turned 45°; without a logo the team's initials in a disc. */
 @Composable
-private fun TeamBadge(name: String, logo: String?) {
-    if (logo != null) NetImage(logo, Modifier.size(34.dp), contentScale = ContentScale.Fit)
-    Text(name, color = Az.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-        overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+private fun Crest(logo: String?, name: String, modifier: Modifier) {
+    Box(modifier.size(78.dp).rotate(45f), contentAlignment = Alignment.Center) {
+        if (logo != null) NetImage(logo, Modifier.size(78.dp), contentScale = ContentScale.Fit)
+        else Box(Modifier.size(60.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Az.Accent.copy(alpha = 0.25f)),
+            contentAlignment = Alignment.Center) {
+            Text(name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() },
+                color = Az.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+    }
 }
 
 private fun channelCount(event: SportEvent) =
