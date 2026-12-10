@@ -112,6 +112,18 @@ class VodState {
     var lastKey: String? = null
     var gridIndex = 0
     var gridOffset = 0
+
+    /** Back to the start: "Alle", top of the grid, no title open. */
+    fun reset() {
+        playlistId = null
+        groupId = null
+        detail = null
+        query = ""
+        returnFocus = false
+        lastKey = null
+        gridIndex = 0
+        gridOffset = 0
+    }
 }
 
 /** Movies or series: groups on the left, poster grid on the right, detail page on select. */

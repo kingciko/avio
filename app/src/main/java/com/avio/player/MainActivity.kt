@@ -281,6 +281,15 @@ private fun AzeynApp() {
     }
     // The live preview keeps playing while the full-screen player is open and
     // stops only when Live TV is left.
+    // Movies, series and media servers start fresh when you come back from another tab
+    // (Live TV keeps its place on purpose).
+    LaunchedEffect(selected) {
+        if (selected != "Filme") movieState.reset()
+        if (selected != "Serien") seriesState.reset()
+        val server = com.avio.player.data.MediaServerType.ofLabel(selected)
+        serverStates.keys.removeAll { server == null || !it.startsWith(server.id + "/") }
+        serverViews.keys.removeAll { it != server?.id }
+    }
     LaunchedEffect(selected, fullscreen == null) {
         if (selected != "Live TV" && fullscreen == null) liveState.release()
     }
