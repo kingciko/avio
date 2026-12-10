@@ -542,8 +542,8 @@ private fun AzeynApp() {
                         com.avio.player.ui.home.HomeScreen(
                             repository = repository,
                             onAddPlaylist = { editingPlaylist = null; showAdd = true },
-                            onOpenMovie = { movieState.detail = it; selected = "Filme" },
-                            onOpenSeries = { seriesState.detail = it; selected = "Serien" },
+                            onOpenMovie = { val from = selected; movieState.detail = it; movieState.backTo = { selected = from }; selected = "Filme" },
+                            onOpenSeries = { val from = selected; seriesState.detail = it; seriesState.backTo = { selected = from }; selected = "Serien" },
                             onShowAllMovies = { movieState.groupId = null; movieState.detail = null; selected = "Filme" },
                             onShowAllSeries = { seriesState.groupId = null; seriesState.detail = null; selected = "Serien" },
                             openFullscreen = { fullscreen = it },
@@ -581,8 +581,8 @@ private fun AzeynApp() {
                     )
                     selected == "Suche" -> com.avio.player.ui.search.SearchScreen(
                         repository = repository,
-                        onOpenMovie = { movieState.detail = it; selected = "Filme" },
-                        onOpenSeries = { seriesState.detail = it; selected = "Serien" },
+                        onOpenMovie = { val from = selected; movieState.detail = it; movieState.backTo = { selected = from }; selected = "Filme" },
+                        onOpenSeries = { val from = selected; seriesState.detail = it; seriesState.backTo = { selected = from }; selected = "Serien" },
                         openFullscreen = { fullscreen = it }
                     )
                     selected == "Downloads" -> com.avio.player.ui.DownloadsScreen { fullscreen = it }

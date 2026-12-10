@@ -268,7 +268,11 @@ fun LiveTvScreen(
 
     fun focusFirstChannel() {
         if (channels.isEmpty()) return
-        scope.launch { channelListState.focusItem(0, firstChannelFocus) }
+        // The running (or last chosen) channel is in this group: go straight to it.
+        val key = state.previewChannel?.key ?: state.focusedChannel?.key
+        val index = LiveTvFocus.channelIndex(channels.map { it.key }, key)
+        if (index >= 0) scope.launch { channelListState.focusItem(index, playingFocus) }
+        else scope.launch { channelListState.focusItem(0, firstChannelFocus) }
     }
 
     fun focusSelectedGroup() {

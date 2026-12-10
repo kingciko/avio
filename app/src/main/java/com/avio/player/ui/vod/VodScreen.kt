@@ -112,6 +112,16 @@ class VodState {
     var lastKey: String? = null
     var gridIndex = 0
     var gridOffset = 0
+    /** Title opened from another page (Home hero, search): Back returns there. */
+    var backTo: (() -> Unit)? = null
+
+    /** Closes the detail page; back to the page it was opened from, if any. */
+    fun closeDetail() {
+        val back = backTo
+        backTo = null
+        detail = null
+        back?.invoke()
+    }
 
     /** Back to the start: "Alle", top of the grid, no title open. */
     fun reset() {
@@ -120,6 +130,7 @@ class VodState {
         detail = null
         query = ""
         returnFocus = false
+        backTo = null
         lastKey = null
         gridIndex = 0
         gridOffset = 0
@@ -161,12 +172,12 @@ fun VodScreen(
 
     val detail = state.detail
     if (detail != null) {
-        BackHandler { state.detail = null }
+        BackHandler { state.closeDetail() }
         if (kind == VodKind.MOVIES) {
-            MovieDetail(catalog, detail, onBack = { state.detail = null }, openFullscreen = openFullscreen,
+            MovieDetail(catalog, detail, onBack = { state.closeDetail() }, openFullscreen = openFullscreen,
                 onOpen = { state.detail = it })
         } else {
-            SeriesDetail(catalog, detail, onBack = { state.detail = null }, openFullscreen = openFullscreen,
+            SeriesDetail(catalog, detail, onBack = { state.closeDetail() }, openFullscreen = openFullscreen,
                 onOpen = { state.detail = it })
         }
         return
