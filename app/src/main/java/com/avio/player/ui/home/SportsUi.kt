@@ -32,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.offset
 import com.avio.player.ui.glassPlaceholder
 import androidx.compose.ui.focus.FocusRequester
@@ -108,13 +107,13 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
                 .clip(shape)
                 .glassPlaceholder()
                 .neonFrame(focused)
-                .alpha(if (open) 1f else 0.6f)
+                .alpha(if (open) 1f else 0.9f)
         ) {
             if (teams) {
-                // Home crest top left, away crest bottom right: large, turned 45° and running
+                // Home crest top left, away crest bottom right: large, upright and running
                 // off the edge a little, so the tile reads as a poster rather than a list.
-                Crest(fixture!!.homeLogo, fixture.home!!, Modifier.align(Alignment.TopStart).offset(x = (-14).dp, y = (-10).dp))
-                Crest(fixture.awayLogo, fixture.away!!, Modifier.align(Alignment.BottomEnd).offset(x = 18.dp, y = 16.dp))
+                Crest(fixture!!.homeLogo, fixture.home!!, Modifier.align(Alignment.TopStart).offset(x = (-16).dp, y = (-12).dp))
+                Crest(fixture.awayLogo, fixture.away!!, Modifier.align(Alignment.BottomEnd).offset(x = 20.dp, y = 18.dp))
                 // Middle: score while live, else "VS"; the league logo above it.
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     fixture.leagueLogo?.let { NetImage(it, Modifier.size(22.dp), contentScale = ContentScale.Fit) }
@@ -160,12 +159,12 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
     }
 }
 
-/** A team crest, large and turned 45°; without a logo the team's initials in a disc. */
+/** A team crest, large and upright (at most a little see-through); without a logo the team's initials in a disc. */
 @Composable
 private fun Crest(logo: String?, name: String, modifier: Modifier) {
-    Box(modifier.size(78.dp).rotate(45f), contentAlignment = Alignment.Center) {
-        if (logo != null) NetImage(logo, Modifier.size(78.dp), contentScale = ContentScale.Fit)
-        else Box(Modifier.size(60.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Az.Accent.copy(alpha = 0.25f)),
+    Box(modifier.size(92.dp).alpha(0.92f), contentAlignment = Alignment.Center) {
+        if (logo != null) NetImage(logo, Modifier.size(92.dp), contentScale = ContentScale.Fit)
+        else Box(Modifier.size(70.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Az.Accent.copy(alpha = 0.25f)),
             contentAlignment = Alignment.Center) {
             Text(name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() },
                 color = Az.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
