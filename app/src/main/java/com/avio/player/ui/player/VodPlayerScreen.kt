@@ -116,7 +116,9 @@ data class PlayerEntry(
     /** Jellyfin/Emby/Plex: where the server says playback stopped (used when the device has nothing). */
     val startMs: Long = 0L,
     /** Jellyfin/Emby/Plex item ("KIND:id"): the position is reported back to the server. */
-    val serverKey: String? = null
+    val serverKey: String? = null,
+    /** "Von vorne": ignore the saved position this time. */
+    val fromStart: Boolean = false
 )
 
 private class TrackOption(val label: String, val group: Tracks.Group?, val trackIndex: Int, val selected: Boolean)
@@ -430,7 +432,7 @@ fun VodPlayerScreen(
         position = 0L
         duration = 0L
         val resumeAt = runCatching { history.all().firstOrNull { it.url == entry.streamUrl }?.positionMs ?: 0L }
-            .getOrDefault(0L).takeIf { it > 0L } ?: entry.startMs
+            .getOrDefault(0L).takeIf { it > 0L && !entry.fromStart } ?: (if (entry.fromStart) 0L else entry.startMs)
         if (entry.keepHistory) runCatching { history.record(PlaybackItem(entry.title, entry.streamUrl, entry.subtitle, resumeAt, playlistId)) }
         isFavorite = runCatching { favorites.all().any { it.key == entry.favoriteKey } }.getOrDefault(false)
         player.setMediaItem(MediaItem.fromUri(entry.streamUrl))

@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.mutableIntStateOf
+import com.avio.player.data.VodEpisode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -443,6 +445,9 @@ private fun MovieDetail(
             .onFailure { error = it.message ?: tr("Details konnten nicht geladen werden.") }
     }
     LaunchedEffect(streamUrl) { if (streamUrl != null) runCatching { playFocus.requestFocus() } }
+    // Saved spots on this device (refreshed after the player closes).
+    var progressTick by remember { mutableIntStateOf(0) }
+    val savedPositions = rememberSavedPositions(progressTick)
 
     val guarded = rememberParentalGuard(catalog, item, meta, openFullscreen)
     DetailFrame(item, meta, onBack, below = { DetailExtras(catalog, item, meta, onOpen) }) {
@@ -450,7 +455,7 @@ private fun MovieDetail(
         if (url == null) {
             if (error != null) Text(error!!, color = Az.Error) else CircularProgressIndicator(color = Az.Cyan)
         } else {
-            fun play(playUrl: String) {
+            fun play(playUrl: String, fromStart: Boolean = false) {
                 val playlist = catalog.playlist
                 guarded {
                     val info = listOfNotNull(meta?.year, meta?.genre, meta?.duration)
@@ -465,12 +470,13 @@ private fun MovieDetail(
                                 meta = info,
                                 year = meta?.year,
                                 logoTmdbId = meta?.tmdbId,
-                                serverKey = com.avio.player.data.ServerProgress.key(playlist.kind, item.key.substringAfter(':'))
+                                serverKey = com.avio.player.data.ServerProgress.key(playlist.kind, item.key.substringAfter(':')),
+                                fromStart = fromStart
                             )
                         ),
                         startIndex = 0,
                         playlistId = playlist.id,
-                        onClose = { openFullscreen(null) }
+                        onClose = { openFullscreen(null); progressTick++ }
                     )
                 }
             }
@@ -480,16 +486,26 @@ private fun MovieDetail(
                     // The server offers several versions: all are listed, the viewer chooses.
                     Text("${sources.size} Quellen – bitte auswählen", color = Az.Muted, fontSize = 13.sp)
                     sources.forEachIndexed { i, source ->
+                        val at = savedPositions[source.url] ?: 0L
                         ActionButton(
-                            "▶  " + source.label,
+                            "▶  " + source.label + (if (at > 0L) " · weiter ab " + clockText(at) else ""),
                             if (i == 0) Modifier.focusRequester(playFocus) else Modifier,
                             primary = i == 0
                         ) { play(source.url) }
                     }
                 }
+                val savedAt = savedPositions[url] ?: 0L
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (sources.size <= 1) {
-                        ActionButton("▶  Abspielen", Modifier.focusRequester(playFocus), primary = true) { play(url) }
+                        if (savedAt > 0L) {
+                            // Stopped part-way: continue there, or start over.
+                            ActionButton("▶  Weiterschauen ab " + clockText(savedAt), Modifier.focusRequester(playFocus), primary = true) { play(url) }
+                            ActionButton("↺  Von vorne") { play(url, fromStart = true) }
+                        } else {
+                            ActionButton("▶  Abspielen", Modifier.focusRequester(playFocus), primary = true) { play(url) }
+                        }
+                    } else if (sources.any { (savedPositions[it.url] ?: 0L) > 0L }) {
+                        ActionButton("↺  Von vorne") { play(sources.first().url, fromStart = true) }
                     }
                     if (catalog.isMediaServer) {
                         // Jellyfin/Emby/Plex: save on the device for offline viewing (first version if several).
@@ -549,6 +565,51 @@ private fun SeriesDetail(
     }
 
     val guarded = rememberParentalGuard(catalog, item, meta, openFullscreen)
+    var progressTick by remember { mutableIntStateOf(0) }
+    val savedPositions = rememberSavedPositions(progressTick)
+    var askEpisode by remember { mutableStateOf<VodEpisode?>(null) }
+    fun playEpisode(episode: VodEpisode, fromStart: Boolean) {
+        val list = seasons ?: return
+        SeriesMemory.lastEpisode[item.key] = episode.key
+        val playlist = catalog.playlist
+        val all = list.flatMap { it.episodes }
+        val queue = all.map { e ->
+            com.avio.player.ui.player.PlayerEntry(
+                title = item.name,
+                subtitle = String.format(java.util.Locale.ROOT, tr("S%02dE%02d"), e.season, e.number) + " · " + e.title,
+                streamUrl = e.streamUrl,
+                favoriteKey = FavoritesRepository.key(playlist.id, "episode:" + e.key),
+                meta = "Staffel ${e.season} · Folge ${e.number}",
+                episodeTitle = e.title,
+                tmdbId = meta?.tmdbId,
+                season = e.season,
+                episode = e.number,
+                year = meta?.year,
+                isSeries = true,
+                logoTmdbId = meta?.tmdbId,
+                serverKey = com.avio.player.data.ServerProgress.key(playlist.kind, e.key),
+                fromStart = fromStart && e.key == episode.key
+            )
+        }
+        val start = all.indexOfFirst { it.key == episode.key }.coerceAtLeast(0)
+        guarded {
+            VodPlayerScreen(
+                queue = queue,
+                startIndex = start,
+                playlistId = playlist.id,
+                onClose = { openFullscreen(null); progressTick++ }
+            )
+        }
+    }
+    askEpisode?.let { episode ->
+        ResumeDialog(
+            title = String.format(java.util.Locale.ROOT, tr("S%02dE%02d"), episode.season, episode.number) + " · " + episode.title,
+            savedAt = savedPositions[episode.streamUrl] ?: 0L,
+            onResume = { askEpisode = null; playEpisode(episode, false) },
+            onRestart = { askEpisode = null; playEpisode(episode, true) },
+            onDismiss = { askEpisode = null }
+        )
+    }
     DetailFrame(item, meta, onBack, below = { DetailExtras(catalog, item, meta, onOpen) }) {
         val list = seasons
         ActionButton("🎬  Trailer", Modifier.focusRequester(trailerFocus)) {
@@ -591,40 +652,14 @@ private fun SeriesDetail(
                 val last = SeriesMemory.lastEpisode[item.key]
                 val focusKey = season.episodes.firstOrNull { it.key == last }?.key ?: season.episodes.firstOrNull()?.key
                 season.episodes.forEach { episode ->
+                    val at = savedPositions[episode.streamUrl] ?: 0L
                     FocusRow(modifier = if (episode.key == focusKey) Modifier.focusRequester(episodeFocus) else Modifier, onClick = {
-                        SeriesMemory.lastEpisode[item.key] = episode.key
-                        val playlist = catalog.playlist
-                        val all = list.flatMap { it.episodes }
-                        val queue = all.map { e ->
-                            com.avio.player.ui.player.PlayerEntry(
-                                title = item.name,
-                                subtitle = String.format(java.util.Locale.ROOT, tr("S%02dE%02d"), e.season, e.number) + " · " + e.title,
-                                streamUrl = e.streamUrl,
-                                favoriteKey = FavoritesRepository.key(playlist.id, "episode:" + e.key),
-                                meta = "Staffel ${e.season} · Folge ${e.number}",
-                                episodeTitle = e.title,
-                                tmdbId = meta?.tmdbId,
-                                season = e.season,
-                                episode = e.number,
-                                year = meta?.year,
-                                isSeries = true,
-                                logoTmdbId = meta?.tmdbId,
-                                serverKey = com.avio.player.data.ServerProgress.key(playlist.kind, e.key)
-                            )
-                        }
-                        val start = all.indexOfFirst { it.key == episode.key }.coerceAtLeast(0)
-                        guarded {
-                            VodPlayerScreen(
-                                queue = queue,
-                                startIndex = start,
-                                playlistId = playlist.id,
-                                onClose = { openFullscreen(null) }
-                            )
-                        }
+                        if (at > 0L) askEpisode = episode else playEpisode(episode, false)
                     }) {
                         Text("${episode.number}", color = Az.Cyan, modifier = Modifier.width(36.dp))
                         Text(episode.title, color = Az.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f))
+                        if (at > 0L) Text(clockText(at) + "  ", color = Az.Accent, fontSize = 13.sp)
                         Text("▶", color = Az.Muted)
                     }
                     Spacer(Modifier.height(4.dp))
@@ -744,5 +779,44 @@ private val PosterPivot = object : androidx.compose.foundation.gestures.BringInt
         if (size > containerSize) return offset
         val target = containerSize * 0.12f
         return offset - target
+    }
+}
+
+/** Saved playback positions on this device by stream address; read again when [tick] changes. */
+@Composable
+private fun rememberSavedPositions(tick: Int): Map<String, Long> {
+    val context = LocalContext.current
+    val positions by androidx.compose.runtime.produceState(emptyMap<String, Long>(), tick) {
+        if (tick > 0) kotlinx.coroutines.delay(400) // the player writes the last spot as it closes
+        value = runCatching {
+            com.avio.player.data.PlaybackHistoryRepository(context.applicationContext).all()
+                .filter { it.positionMs > 0L }.associate { it.url to it.positionMs }
+        }.getOrDefault(emptyMap())
+    }
+    return positions
+}
+
+private fun clockText(ms: Long): String {
+    val s = ms / 1000
+    return if (s >= 3600) String.format(java.util.Locale.ROOT, "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+    else String.format(java.util.Locale.ROOT, "%d:%02d", s / 60, s % 60)
+}
+
+/** An episode stopped part-way: continue there or start over. */
+@Composable
+private fun ResumeDialog(title: String, savedAt: Long, onResume: () -> Unit, onRestart: () -> Unit, onDismiss: () -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusSoon(first) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.clip(RoundedCornerShape(com.avio.player.ui.AzRadii.dialog)).background(Az.ElevatedSolid).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(title, color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ActionButton("▶  Weiterschauen ab " + clockText(savedAt), Modifier.focusRequester(first), primary = true, onClick = onResume)
+                ActionButton("↺  Von vorne", onClick = onRestart)
+            }
+        }
     }
 }
