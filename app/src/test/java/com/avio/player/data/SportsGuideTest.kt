@@ -157,5 +157,9 @@ class SportsGuideTest {
         assertEquals(false, league(Sport.ICE_HOCKEY, "NHL", "USA"))
         assertEquals(true, league(Sport.AMERICAN_FOOTBALL, "NFL", "USA"))
         assertEquals(false, league(Sport.TENNIS, "ATP Finals", "World"))
+        assertEquals(true, league(Sport.FOOTBALL, "DFB Pokal", "Germany"))
+        assertEquals(true, league(Sport.FOOTBALL, "Cup", "Turkey"))
+        assertEquals(false, league(Sport.FOOTBALL, "Cup", "Brazil"))
+        assertEquals(false, league(Sport.FOOTBALL, "Copa Libertadores", "World"))
     }
 }

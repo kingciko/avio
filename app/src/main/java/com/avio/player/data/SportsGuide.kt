@@ -145,6 +145,16 @@ internal object SportLeagues {
         "women|frauen|femenin|femminil|f(é|e)minin|kad(ı|i)n|\\bu ?\\d{2}\\b|youth|jugend|junior|reserve|friendlies clubs|club friendl|vereine|\\bafc\\b|caf\\b|concacaf|conmebol libertadores|asia|africa"
     )
 
+    /** National cups of the wanted football countries (the cup filter below would drop them). */
+    private val cups = listOf(
+        Rule(Sport.FOOTBALL, "dfb[ -]?pokal", GERMANY),
+        Rule(Sport.FOOTBALL, "\\bfa cup\\b", "england|english"),
+        Rule(Sport.FOOTBALL, "copa del rey", "spain|spanish|spanien|españa"),
+        Rule(Sport.FOOTBALL, "coppa italia", "italy|italian|italien|italia"),
+        Rule(Sport.FOOTBALL, "coupe de france", "france|french|frankreich"),
+        Rule(Sport.FOOTBALL, "t(ü|u)rkiye kupas|ziraat|turkish cup|^\\s*cup\\s*$", TURKEY)
+    )
+
     fun wanted(event: SportEvent): Boolean {
         val f = event.fixture
         val league = f?.league ?: event.competition
@@ -153,12 +163,16 @@ internal object SportLeagues {
         international[event.sport]?.let { rx ->
             if (rx.containsMatchIn(text) && !notSenior.containsMatchIn(league.orEmpty())) return true
         }
+        if (!notSenior.containsMatchIn(league.orEmpty()) && cups.any { matches(it, event, text, league) }) return true
         if (excluded.containsMatchIn(league.orEmpty())) return false
-        return rules.any { r ->
-            r.sport == event.sport && r.league.containsMatchIn(text) &&
-                // The country decides between same-named leagues (Serie A in Brazil, Premier League elsewhere …).
-                (f?.country == null || r.country.containsMatchIn(f.country) || r.country.containsMatchIn(league.orEmpty()))
-        }
+        return rules.any { matches(it, event, text, league) }
+    }
+
+    // The country decides between same-named leagues (Serie A in Brazil, Premier League elsewhere …).
+    private fun matches(r: Rule, event: SportEvent, text: String, league: String?): Boolean {
+        val country = event.fixture?.country
+        return r.sport == event.sport && r.league.containsMatchIn(text) &&
+            (country == null || r.country.containsMatchIn(country) || r.country.containsMatchIn(league.orEmpty()))
     }
 }
 
