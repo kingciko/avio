@@ -688,7 +688,7 @@ private fun Shelf(entries: List<ShelfEntry>, tile: @Composable (ShelfEntry) -> U
 
 /** Card that grows a little and gets a white rim while focused. */
 @Composable
-private fun FocusTile(width: Dp, onClick: () -> Unit, content: @Composable (Boolean) -> Unit) {
+internal fun FocusTile(width: Dp, onClick: () -> Unit, content: @Composable (Boolean) -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val context = LocalContext.current
     // Weak boxes and TVs: no scale (graphicsLayer updates on the first key crashed TV GPUs).
@@ -867,7 +867,7 @@ private fun SportsMoreTile(onClick: () -> Unit) {
     FocusTile(112.dp, onClick) { focused ->
         val shape = Az.cardShape
         Box(
-            Modifier.fillMaxWidth().height(138.dp)
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .then(if (focused) Modifier.clip(shape).background(Az.Accent) else Modifier.glass(shape, strong = true)),
             contentAlignment = Alignment.Center
         ) {

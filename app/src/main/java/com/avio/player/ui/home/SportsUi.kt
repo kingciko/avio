@@ -35,7 +35,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.aspectRatio
+import com.avio.player.ui.neonFrame
+import com.avio.player.ui.neonGlow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,76 +83,91 @@ private fun whenText(event: SportEvent): String {
     return if (day.get(Calendar.DAY_OF_YEAR) != today.get(Calendar.DAY_OF_YEAR)) tr("Morgen") + " " + time else time
 }
 
-/** One event: time or LIVE, sport, title, competition and channel logos. */
+/**
+ * One event as a poster tile (same size as the movie posters): team logos or the
+ * sport on the "poster", time/LIVE and channel logos on it, title and channels below.
+ */
 @Composable
 internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    // Re-checked every half minute, so the card opens by itself shortly before kickoff.
+    // Re-checked every half minute, so the tile opens by itself shortly before kickoff.
     val now by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
         while (true) { kotlinx.coroutines.delay(30_000); value = System.currentTimeMillis() }
     }
     val live = event.isLive(now)
     val open = event.canWatch(now)
-    Column(
-        Modifier
-            .alpha(if (open) 1f else 0.6f)
-            .width(260.dp)
-            .height(138.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .then(if (focused) Modifier.neonFocus(true) else Modifier.glass(RoundedCornerShape(4.dp)))
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    val fixture = event.fixture
+    val teams = fixture != null && fixture.hasTeams
+    FocusTile(112.dp, onClick) { focused ->
+        val shape = Az.cardShape
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+                .neonGlow(shape, focused)
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(Color(0xFF1F3A2E), Color(0xFF0F1A24))))
+                .neonFrame(focused)
+                .alpha(if (open) 1f else 0.6f)
+        ) {
+            // Middle: both teams (with the score while live) or the sport.
+            Column(
+                Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (teams) {
+                    TeamBadge(fixture!!.home!!, fixture.homeLogo)
+                    Text(
+                        if (live && fixture.scoreHome != null && fixture.scoreAway != null) "${fixture.scoreHome} : ${fixture.scoreAway}" else "vs",
+                        color = Az.Text, fontSize = if (live) 15.sp else 11.sp, fontWeight = FontWeight.Bold
+                    )
+                    TeamBadge(fixture.away!!, fixture.awayLogo)
+                } else {
+                    val leagueLogo = fixture?.leagueLogo
+                    if (leagueLogo != null) NetImage(leagueLogo, Modifier.size(54.dp), contentScale = ContentScale.Fit)
+                    else Text(event.sport.icon, fontSize = 38.sp)
+                }
+            }
+            // Top: time or LIVE, league logo / sport.
             Text(
                 whenText(event),
-                color = Az.Text, fontSize = if (live) 10.sp else 14.sp, fontWeight = FontWeight.Bold,
-                modifier = if (live) Modifier.background(Az.Error, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp) else Modifier
+                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+                    .background(if (live) Color(0xFFE5484D) else Color.Black.copy(alpha = 0.55f), RoundedCornerShape(com.avio.player.ui.AzRadii.xs))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
             )
-            Spacer(Modifier.weight(1f))
-            // League/tour logo when known, else the sport.
-            val leagueLogo = event.fixture?.leagueLogo
-            if (leagueLogo != null) {
-                NetImage(leagueLogo, Modifier.size(width = 34.dp, height = 20.dp))
-                Spacer(Modifier.width(6.dp))
+            val corner = Modifier.align(Alignment.TopEnd).padding(6.dp)
+            if (teams && fixture?.leagueLogo != null) NetImage(fixture.leagueLogo, corner.size(20.dp), contentScale = ContentScale.Fit)
+            else if (teams) Text(event.sport.icon, fontSize = 13.sp, modifier = corner)
+            // Bottom: the channels showing it, or the lock until shortly before the start.
+            Row(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 6.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (open) event.channels.take(3).forEach { NetImage(it.displayLogo, Modifier.size(width = 26.dp, height = 16.dp), contentScale = ContentScale.Fit) }
+                else Text("🔒 " + tr("ab") + " " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(event.opensAt)),
+                    color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
-            Text(event.sport.icon + " " + tr(event.sport.label), color = Az.Muted, fontSize = 11.sp, maxLines = 1)
         }
-        val fixture = event.fixture
-        if (fixture != null && fixture.hasTeams) {
-            TeamLine(fixture.home!!, fixture.homeLogo, fixture.scoreHome.takeIf { live })
-            TeamLine(fixture.away!!, fixture.awayLogo, fixture.scoreAway.takeIf { live })
-        } else {
-            Text(event.title, color = Az.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
-        }
-        Spacer(Modifier.weight(1f))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            event.channels.take(3).forEach { NetImage(it.displayLogo, Modifier.size(width = 34.dp, height = 22.dp)) }
-            Text(
-                listOfNotNull(
-                    event.competition,
-                    if (open) channelCount(event)
-                    else "🔒 " + tr("ab") + " " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(event.opensAt))
-                ).joinToString(" · "),
-                color = Az.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
-        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (teams) "${fixture!!.home} – ${fixture.away}" else event.title,
+            color = Az.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            listOfNotNull(event.competition ?: (event.sport.icon + " " + tr(event.sport.label)), channelCount(event).takeIf { open })
+                .joinToString(" · "),
+            color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
-/** Team logo, name and (while live) its score. */
+/** Team logo with the name under it (name alone when there is no logo). */
 @Composable
-private fun TeamLine(name: String, logo: String?, score: Int?) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (logo != null) NetImage(logo, Modifier.size(20.dp)) else Spacer(Modifier.width(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(name, color = Az.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (score != null) Text(score.toString(), color = Az.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-    }
+private fun TeamBadge(name: String, logo: String?) {
+    if (logo != null) NetImage(logo, Modifier.size(34.dp), contentScale = ContentScale.Fit)
+    Text(name, color = Az.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 }
 
 private fun channelCount(event: SportEvent) =

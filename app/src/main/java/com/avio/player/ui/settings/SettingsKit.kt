@@ -112,12 +112,13 @@ internal fun SettingField(
     val origin = remember { FocusRequester() }
     if (nav != null) LaunchedEffect(nav.restore) {
         if (nav.restore == title && nav.stack.isEmpty()) {
-            nav.restore = null
+            // Clear the mark only at the end: clearing it first restarts this effect
+            // (its key changes) and cancels the retries before the row got the focus.
             repeat(30) {
                 androidx.compose.runtime.withFrameNanos { }
-                if (focused) return@LaunchedEffect
-                runCatching { origin.requestFocus() }
+                if (!focused) runCatching { origin.requestFocus() }
             }
+            if (nav.restore == title) nav.restore = null
         }
     }
     Row(
@@ -203,7 +204,10 @@ internal fun <T> ChoiceDialog(
     if (nav != null) {
         LaunchedEffect(Unit) {
             nav.push(title, title) {
-                OptionsPage(options, selected, label, description, hint, leading, optionFont) { o -> onPick(o); if (!multi) nav.pop() }
+                // Single choice: the page stays open and marks the new entry; Back returns to the row.
+                var picked by remember { mutableStateOf<List<T>>(emptyList()) }
+                val isSelected: (T) -> Boolean = if (multi || picked.isEmpty()) selected else ({ it == picked.first() })
+                OptionsPage(options, isSelected, label, description, hint, leading, optionFont) { o -> onPick(o); if (!multi) picked = listOf(o) }
             }
             onDismiss()
         }
