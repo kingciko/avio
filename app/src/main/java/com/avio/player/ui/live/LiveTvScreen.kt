@@ -81,6 +81,7 @@ import com.avio.player.ui.stopAtBottom
 import kotlinx.coroutines.async
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -97,7 +98,7 @@ class LiveTvState {
     var groupId by mutableStateOf<String?>(null)
     var query by mutableStateOf("")
     /** Set when the player closes or the tab is left, so focus returns once. */
-    var returnFocus = false
+    var returnFocus by mutableStateOf(false)
     /** First key after a restore aborts the pending focus request. */
     var cancelFocusRestore = false
 
@@ -302,14 +303,26 @@ fun LiveTvScreen(
     LaunchedEffect(Unit) {
         androidx.compose.runtime.snapshotFlow { state.returnFocus }.collect { restore ->
             if (!restore) return@collect
-            val key = state.previewChannel?.key ?: state.focusedChannel?.key
-            val index = LiveTvFocus.channelIndex(channels.map { it.key }, key)
             state.returnFocus = false
             state.cancelFocusRestore = false
-            if (index < 0) return@collect
+            // Let the fullscreen overlay go first; while it is up it blocks focus.
+            androidx.compose.runtime.withFrameNanos { }
+            androidx.compose.runtime.withFrameNanos { }
+            val last = state.previewChannel ?: state.focusedChannel
+            val key = last?.key
+            var index = LiveTvFocus.channelIndex(channels.map { it.key }, key)
+            // Zapped into another group in fullscreen: open that group, then wait for its list.
+            if (index < 0 && last != null && searchKey(state.query).length < 2 && state.groupId != null && last.groupId != state.groupId) {
+                state.groupId = last.groupId
+                index = kotlinx.coroutines.withTimeoutOrNull(4000) {
+                    androidx.compose.runtime.snapshotFlow { LiveTvFocus.channelIndex(channels.map { it.key }, key) }
+                        .first { it >= 0 }
+                } ?: -1
+            }
+            if (index < 0 || state.cancelFocusRestore) return@collect
             state.focusedChannel = channels[index]
             channelListState.scrollToItem(index)
-            repeat(15) {
+            repeat(30) {
                 if (state.cancelFocusRestore) return@collect
                 androidx.compose.runtime.withFrameNanos { }
                 val laidOut = channelListState.layoutInfo.visibleItemsInfo.any { it.index == index }
