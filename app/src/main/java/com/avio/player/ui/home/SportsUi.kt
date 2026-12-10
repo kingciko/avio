@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -80,9 +81,15 @@ private fun whenText(event: SportEvent): String {
 @Composable
 internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val live = event.isLive()
+    // Re-checked every half minute, so the card opens by itself shortly before kickoff.
+    val now by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
+        while (true) { kotlinx.coroutines.delay(30_000); value = System.currentTimeMillis() }
+    }
+    val live = event.isLive(now)
+    val open = event.canWatch(now)
     Column(
         Modifier
+            .alpha(if (open) 1f else 0.6f)
             .width(260.dp)
             .height(138.dp)
             .clip(RoundedCornerShape(4.dp))
@@ -119,7 +126,11 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             event.channels.take(3).forEach { NetImage(it.displayLogo, Modifier.size(width = 34.dp, height = 22.dp)) }
             Text(
-                listOfNotNull(event.competition, channelCount(event)).joinToString(" · "),
+                listOfNotNull(
+                    event.competition,
+                    if (open) channelCount(event)
+                    else "🔒 " + tr("ab") + " " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(event.opensAt))
+                ).joinToString(" · "),
                 color = Az.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }

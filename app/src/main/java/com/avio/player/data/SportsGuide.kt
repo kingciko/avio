@@ -78,6 +78,17 @@ data class SportEvent(
      * or kickoff (from the fixture) has passed, or the guide marks it live.
      * A replay that merely runs right now is not live.
      */
+    /** Channels open shortly before kickoff (not hours ahead), and while it runs. */
+    fun canWatch(now: Long = System.currentTimeMillis()) = isLive(now) || now >= startMs - WATCH_EARLY_MS
+
+    /** When the channels open: [WATCH_EARLY_MS] before the start. */
+    val opensAt get() = startMs - WATCH_EARLY_MS
+
+    companion object {
+        /** Channels can be started 5 minutes before the start. */
+        const val WATCH_EARLY_MS = 5 * 60_000L
+    }
+
     fun isLive(now: Long = System.currentTimeMillis()) = when {
         fixture?.live == true -> true
         fixture?.finished == true -> false

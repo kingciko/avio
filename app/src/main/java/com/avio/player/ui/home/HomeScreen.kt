@@ -324,6 +324,7 @@ fun HomeScreen(
                     initialChannels = all,
                     initialIndex = index,
                     initialGroupId = null,
+                    backCloses = true,
                     onClose = { openFullscreen(null) }
                 )
             }
@@ -331,6 +332,15 @@ fun HomeScreen(
     }
 
     fun pickEvent(event: com.avio.player.data.SportEvent) {
+        // Channels open only shortly before the start, not hours ahead.
+        if (!event.canWatch()) {
+            val at = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(event.opensAt))
+            android.widget.Toast.makeText(
+                context, tr("Die Sender sind 5 Minuten vor Beginn verfügbar") + " (" + at + ").",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
         if (event.channels.size == 1) playLive(event.channels.first(), event.channels) else pickedEvent = event
     }
 

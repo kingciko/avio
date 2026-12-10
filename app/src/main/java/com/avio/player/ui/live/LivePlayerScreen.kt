@@ -113,6 +113,8 @@ fun LivePlayerScreen(
     /** Player of the Live TV preview: keeps running when this screen closes. */
     sharedPlayer: androidx.media3.exoplayer.ExoPlayer? = null,
     onChannelChange: (LiveChannel) -> Unit = {},
+    /** Started from Home (sport, recent channels): Back closes right away instead of opening the list. */
+    backCloses: Boolean = false,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -393,6 +395,8 @@ fun LivePlayerScreen(
             // Opened from the Live TV overview: Back returns there (the channel keeps playing).
             sharedPlayer != null && listOpen -> closeList()
             sharedPlayer != null -> onClose()
+            backCloses && listOpen -> closeList()
+            backCloses -> onClose()
             listOpen -> onClose()
             else -> openList()
         }
