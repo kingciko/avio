@@ -397,7 +397,7 @@ fun VodPlayerScreen(
             }
 
             override fun onTracksChanged(tracks: Tracks) {
-                audioOptions = trackOptions(tracks, C.TRACK_TYPE_AUDIO, "Spur")
+                audioOptions = trackOptions(tracks, C.TRACK_TYPE_AUDIO, tr("Spur"))
                 val text = trackOptions(tracks, C.TRACK_TYPE_TEXT, "Untertitel")
                 val noneSelected = text.none { it.selected }
                 // The online search is always offered; without an API key it explains where to enter one.
@@ -1042,14 +1042,14 @@ private fun streamInfo(player: ExoPlayer): List<String> {
     val lines = ArrayList<String>()
     player.videoFormat?.let { f ->
         if (f.width > 0) lines += "Auflösung: ${f.width} × ${f.height}"
-        f.sampleMimeType?.let { lines += "Video: " + it.substringAfter('/') }
+        f.sampleMimeType?.let { lines += tr("Video") + ": " + it.substringAfter('/') }
         if (f.frameRate > 0) lines += "Bildrate: ${"%.2f".format(Locale.ROOT, f.frameRate)} fps"
         if (f.bitrate > 0) lines += "Bitrate: ${f.bitrate / 1000} kbit/s"
     }
     player.audioFormat?.let { f ->
-        f.sampleMimeType?.let { lines += "Audio: " + it.substringAfter('/') }
+        f.sampleMimeType?.let { lines += tr("Audio") + ": " + it.substringAfter('/') }
         if (f.channelCount > 0) lines += "Kanäle: ${f.channelCount}"
-        f.language?.takeIf { it != "und" }?.let { lines += "Sprache: " + it.uppercase(Locale.ROOT) }
+        f.language?.takeIf { it != "und" }?.let { lines += tr("Sprache") + ": " + it.uppercase(Locale.ROOT) }
     }
     if (lines.isEmpty()) lines += "Keine Informationen verfügbar"
     return lines

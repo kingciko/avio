@@ -91,22 +91,22 @@ object PlaybackDiagnostics {
         val lines = ArrayList<String>()
         exo.videoFormat?.let { f ->
             if (f.width > 0) lines += "Auflösung: ${f.width} × ${f.height}"
-            f.sampleMimeType?.let { lines += "Video: " + it.substringAfter('/').uppercase(Locale.ROOT) }
+            f.sampleMimeType?.let { lines += com.avio.player.ui.tr("Video") + ": " + it.substringAfter('/').uppercase(Locale.ROOT) }
             if (f.frameRate > 0) lines += "Bildrate: ${"%.2f".format(Locale.ROOT, f.frameRate)} fps"
             else info?.measuredFps?.takeIf { it > 0f }?.let { lines += "Bildrate: ${"%.2f".format(Locale.ROOT, it)} fps (gemessen)" }
             if (f.bitrate > 0) lines += "Bitrate: ${f.bitrate / 1000} kbit/s"
         }
         info?.video?.let { lines += "Video-Decoder: $it (${kind(it)})" }
         exo.audioFormat?.let { f ->
-            f.sampleMimeType?.let { lines += "Ton: " + it.substringAfter('/').uppercase(Locale.ROOT) }
+            f.sampleMimeType?.let { lines += com.avio.player.ui.tr("Ton") + ": " + it.substringAfter('/').uppercase(Locale.ROOT) }
             if (f.channelCount > 0) lines += "Kanäle: ${f.channelCount}" + if (f.sampleRate > 0) " · ${f.sampleRate / 1000.0} kHz" else ""
-            f.language?.takeIf { it != "und" }?.let { lines += "Sprache: " + it.uppercase(Locale.ROOT) }
+            f.language?.takeIf { it != "und" }?.let { lines += com.avio.player.ui.tr("Sprache") + ": " + it.uppercase(Locale.ROOT) }
         }
         if (exo.audioFormat != null) {
             lines += info?.audio?.let { "Ton-Decoder: $it (${kind(it)})" } ?: "Ton: direkt an TV/Verstärker (Passthrough)"
         }
         val tunneling = (exo.trackSelector as? DefaultTrackSelector)?.parameters?.tunnelingEnabled == true
-        lines += "Bild-Ton-Sync (Tunneling): " + if (tunneling) "an" else "aus"
+        lines += com.avio.player.ui.tr("Bild-Ton-Sync (Tunneling)") + ": " + com.avio.player.ui.tr(if (tunneling) "An" else "Aus")
         val buffered = (exo.bufferedPosition - exo.currentPosition).coerceAtLeast(0L)
         lines += "Puffer: ${"%.1f".format(Locale.ROOT, buffered / 1000.0)} s"
         info?.let { lines += "Verworfene Bilder: ${it.dropped}" }
@@ -143,7 +143,7 @@ object SleepTimer {
     fun clear() { minutes = 0; endsAt = 0L }
 
     fun label(): String {
-        if (endsAt == 0L) return "Schlaf-Timer aus"
+        if (endsAt == 0L) return com.avio.player.ui.tr("Schlaf-Timer aus")
         val left = ((endsAt - System.currentTimeMillis()) / 60_000L).coerceAtLeast(0L) + 1
         return "Schlaf-Timer: noch $left min"
     }

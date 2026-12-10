@@ -395,7 +395,7 @@ fun HomeScreen(
                         val remaining = if (entry.durationMs > 0) entry.durationMs - entry.positionMs else -1L
                         PosterTile(
                             title = entry.title,
-                            caption = if (remaining > 0) formatRemaining(remaining) else "Weiter bei " + formatClock(entry.positionMs),
+                            caption = if (remaining > 0) formatRemaining(remaining) else tr("Weiter bei") + " " + formatClock(entry.positionMs),
                             posterUrl = entry.posterUrl,
                             progress = if (entry.durationMs > 0) entry.positionMs.toFloat() / entry.durationMs else null,
                             onClick = { playShelf(entry) }

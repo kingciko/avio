@@ -536,3 +536,118 @@ Gerätestandort verwenden	Use device location	Usa la posizione del dispositivo	U
 Wetter folgt dem Gerätestandort.	Weather follows the device location.	Il meteo segue la posizione del dispositivo.	El tiempo sigue la ubicación del dispositivo.	Hava durumu cihaz konumunu izler.	يتبع الطقس موقع الجهاز.	La météo suit la position de l'appareil.
 Standortfreigabe verweigert. Es gilt der eingestellte Ort.	Location permission denied. The chosen place is used.	Permesso di posizione negato. Si usa il luogo impostato.	Permiso de ubicación denegado. Se usa el lugar elegido.	Konum izni reddedildi. Seçilen yer kullanılır.	تم رفض إذن الموقع. يُستخدم المكان المحدد.	Autorisation de localisation refusée. Le lieu choisi est utilisé.
 Temperatur in °C von Open-Meteo. Mit Standortfreigabe gilt der Gerätestandort, sonst der Ort unten.	Temperature in °C from Open-Meteo. With location permission the device location is used, otherwise the place below.	Temperatura in °C da Open-Meteo. Con il permesso di posizione vale quella del dispositivo, altrimenti il luogo sotto.	Temperatura en °C de Open-Meteo. Con permiso de ubicación se usa el dispositivo; si no, el lugar de abajo.	Open-Meteo'dan °C sıcaklık. Konum izniyle cihaz konumu, yoksa aşağıdaki yer geçerli.	درجة الحرارة بالـ °C من Open-Meteo. مع إذن الموقع يُستخدم موقع الجهاز، وإلا المكان أدناه.	Température en °C via Open-Meteo. Avec l'autorisation, la position de l'appareil est utilisée, sinon le lieu ci-dessous.
+Schlaf-Timer: App wird beendet	Sleep timer: closing the app	Timer di spegnimento: l'app si chiude	Temporizador: la app se cierra	Uyku zamanlayıcısı: uygulama kapanıyor	مؤقت النوم: يتم إغلاق التطبيق	Minuterie : fermeture de l'app
+Möchtest du Avio Player wirklich verlassen?	Do you really want to exit Avio Player?	Vuoi davvero uscire da Avio Player?	¿Seguro que quieres salir de Avio Player?	Avio Player'dan çıkmak istediğine emin misin?	هل تريد حقًا الخروج من Avio Player؟	Voulez-vous vraiment quitter Avio Player ?
+KONTO BEARBEITEN	EDIT ACCOUNT	MODIFICA ACCOUNT	EDITAR CUENTA	HESABI DÜZENLE	تعديل الحساب	MODIFIER LE COMPTE
+Playlist oder Xtream Codes verbinden	Connect a playlist or Xtream Codes	Collega una playlist o Xtream Codes	Conecta una playlist o Xtream Codes	Playlist veya Xtream Codes bağla	اربط قائمة تشغيل أو Xtream Codes	Connecter une playlist ou Xtream Codes
+Server verbinden	Connect server	Collega server	Conectar servidor	Sunucuya bağlan	ربط الخادم	Connecter le serveur
+Zugangsdaten aktualisieren	Update login details	Aggiorna credenziali	Actualizar credenciales	Giriş bilgilerini güncelle	تحديث بيانات الدخول	Mettre à jour les identifiants
+Als Nächstes brauchst du deine Playlist-URL oder Xtream-Zugangsdaten. Du kannst sie auch per Handy eingeben.	Next you need your playlist URL or Xtream login. You can also enter it on your phone.	Ora ti servono l'URL della playlist o le credenziali Xtream. Puoi inserirle anche dal telefono.	Ahora necesitas la URL de tu playlist o tus datos de Xtream. También puedes introducirlos desde el móvil.	Şimdi playlist URL'ine veya Xtream giriş bilgilerine ihtiyacın var. Bunları telefondan da girebilirsin.	تحتاج الآن إلى رابط قائمة التشغيل أو بيانات Xtream. يمكنك إدخالها من الهاتف أيضًا.	Il vous faut maintenant l'URL de votre playlist ou vos identifiants Xtream. Vous pouvez aussi les saisir sur votre téléphone.
+Verbergen	Hide	Nascondi	Ocultar	Gizle	إخفاء	Masquer
+Anzeigen	Show	Mostra	Mostrar	Göster	إظهار	Afficher
+Zugangsdaten und EPG-Adresse werden lokal geschützt gespeichert. Es werden keine Sender bereitgestellt.	Login details and EPG address are stored securely on this device. No channels are provided.	Credenziali e indirizzo EPG vengono salvati in modo protetto sul dispositivo. Non vengono forniti canali.	Las credenciales y la dirección EPG se guardan de forma protegida en el dispositivo. No se ofrecen canales.	Giriş bilgileri ve EPG adresi cihazda korumalı saklanır. Kanal sağlanmaz.	تُحفظ بيانات الدخول وعنوان EPG بشكل محمي على الجهاز. لا يتم توفير أي قنوات.	Les identifiants et l'adresse EPG sont enregistrés de façon protégée sur l'appareil. Aucune chaîne n'est fournie.
+Bitte eine gültige Server- oder M3U-URL eingeben.	Please enter a valid server or M3U URL.	Inserisci un URL server o M3U valido.	Introduce una URL de servidor o M3U válida.	Lütfen geçerli bir sunucu veya M3U URL'i gir.	يرجى إدخال رابط خادم أو M3U صالح.	Veuillez saisir une URL de serveur ou M3U valide.
+Server nicht erreichbar oder Zugangsdaten ungültig.	Server unreachable or login details invalid.	Server non raggiungibile o credenziali non valide.	Servidor no disponible o credenciales no válidas.	Sunucuya ulaşılamıyor veya giriş bilgileri geçersiz.	تعذر الوصول إلى الخادم أو بيانات الدخول غير صالحة.	Serveur injoignable ou identifiants invalides.
+Testen	Test	Prova	Probar	Test et	اختبار	Tester
+Serie	Series	Serie	Serie	Dizi	مسلسل	Série
+Keine Favoriten	No favourites	Nessun preferito	Sin favoritos	Favori yok	لا توجد مفضلة	Aucun favori
+Keine Favoriten in dieser Kategorie.	No favourites in this category.	Nessun preferito in questa categoria.	No hay favoritos en esta categoría.	Bu kategoride favori yok.	لا توجد مفضلة في هذه الفئة.	Aucun favori dans cette catégorie.
+Film	Movie	Film	Película	Film	فيلم	Film
+Laden fehlgeschlagen	Loading failed	Caricamento non riuscito	Error al cargar	Yükleme başarısız	فشل التحميل	Échec du chargement
+Wiedergabeverlauf konnte nicht geladen werden.	Playback history could not be loaded.	Impossibile caricare la cronologia.	No se pudo cargar el historial.	İzleme geçmişi yüklenemedi.	تعذر تحميل سجل التشغيل.	Impossible de charger l'historique.
+Unbekannt	Unknown	Sconosciuto	Desconocido	Bilinmiyor	غير معروف	Inconnu
+Verschlüsselte Verlaufsdaten konnten nicht gelesen werden.	Encrypted history data could not be read.	Impossibile leggere la cronologia crittografata.	No se pudo leer el historial cifrado.	Şifreli geçmiş verileri okunamadı.	تعذرت قراءة بيانات السجل المشفرة.	Impossible de lire l'historique chiffré.
+Verschlüsselte Cache-Daten konnten nicht gelesen werden.	Encrypted cache data could not be read.	Impossibile leggere la cache crittografata.	No se pudo leer la caché cifrada.	Şifreli önbellek verileri okunamadı.	تعذرت قراءة بيانات التخزين المؤقت المشفرة.	Impossible de lire le cache chiffré.
+Start	Home	Home	Inicio	Başlangıç	البداية	Accueil
+Heruntergeladene Filme und Folgen auf diesem Gerät – ohne Internet abspielbar.	Downloaded movies and episodes on this device – playable without internet.	Film ed episodi scaricati su questo dispositivo – riproducibili senza internet.	Películas y episodios descargados en este dispositivo: se reproducen sin internet.	Bu cihaza indirilen filmler ve bölümler – internetsiz oynatılabilir.	أفلام وحلقات مُنزّلة على هذا الجهاز – تعمل دون إنترنت.	Films et épisodes téléchargés sur cet appareil – lisibles sans internet.
+Kinderprofil verlassen	Leave kids profile	Esci dal profilo bambini	Salir del perfil infantil	Çocuk profilinden çık	مغادرة ملف الأطفال	Quitter le profil enfant
+Willkommen	Welcome	Benvenuto	Bienvenido	Hoş geldin	مرحبًا	Bienvenue
+Richte zuerst dein Profil ein – danach verbindest du Playlist oder Xtream Codes.	Set up your profile first – then connect a playlist or Xtream Codes.	Prima configura il tuo profilo, poi collega una playlist o Xtream Codes.	Primero configura tu perfil y después conecta una playlist o Xtream Codes.	Önce profilini oluştur – sonra playlist veya Xtream Codes bağla.	أنشئ ملفك الشخصي أولًا – ثم اربط قائمة تشغيل أو Xtream Codes.	Configurez d'abord votre profil – puis connectez une playlist ou Xtream Codes.
+Dein Name	Your name	Il tuo nome	Tu nombre	Adın	اسمك	Votre nom
+An – PIN-Schutz	On – PIN protection	Attivo – protezione PIN	Activado: protección con PIN	Açık – PIN koruması	مفعّل – حماية بالرمز	Activé – protection par PIN
+Weiter	Next	Avanti	Siguiente	İleri	التالي	Suivant
+Profil löschen	Delete profile	Elimina profilo	Eliminar perfil	Profili sil	حذف الملف الشخصي	Supprimer le profil
+QR-Code mit dem Handy scannen – das Kundenportal öffnet sich. Dort Lizenz aktivieren und Playlists an dieses Gerät senden. Oder auf	Scan the QR code with your phone – the customer portal opens. Activate your licence there and send playlists to this device. Or go to	Scansiona il QR code con il telefono: si apre il portale clienti. Lì attiva la licenza e invia le playlist a questo dispositivo. Oppure vai su	Escanea el código QR con el móvil y se abrirá el portal de clientes. Allí activa la licencia y envía playlists a este dispositivo. O entra en	QR kodunu telefonla tara – müşteri portalı açılır. Orada lisansı etkinleştir ve playlistleri bu cihaza gönder. Ya da şu adrese git:	امسح رمز QR بهاتفك – ستُفتح بوابة العملاء. فعّل الترخيص هناك وأرسل قوائم التشغيل إلى هذا الجهاز. أو افتح	Scannez le QR code avec votre téléphone – le portail client s'ouvre. Activez-y la licence et envoyez les playlists à cet appareil. Ou allez sur
+Playlist wird vorbereitet	Preparing playlist	Preparazione playlist	Preparando la playlist	Playlist hazırlanıyor	جارٍ تجهيز قائمة التشغيل	Préparation de la playlist
+Trotzdem weiter	Continue anyway	Continua comunque	Continuar de todos modos	Yine de devam et	المتابعة على أي حال	Continuer quand même
+2. QR-Code mit der Kamera scannen.\n	2. Scan the QR code with the camera.\n	2. Scansiona il QR code con la fotocamera.\n	2. Escanea el código QR con la cámara.\n	2. QR kodunu kamerayla tara.\n	2. امسح رمز QR بالكاميرا.\n	2. Scannez le QR code avec l'appareil photo.\n
+3. Daten eintippen und „An Fernseher senden“.	3. Type in the details and tap “Send to TV”.	3. Inserisci i dati e tocca “Invia alla TV”.	3. Escribe los datos y pulsa “Enviar a la TV”.	3. Bilgileri gir ve “Televizyona gönder”e dokun.	3. أدخل البيانات واضغط “إرسال إلى التلفاز”.	3. Saisissez les données et touchez « Envoyer à la TV ».
+Erneut	Retry	Riprova	Reintentar	Tekrar dene	إعادة المحاولة	Réessayer
+Verbinden …	Connecting …	Connessione …	Conectando …	Bağlanıyor …	جارٍ الاتصال …	Connexion …
+Verbindung zum Server wird aufgebaut.	Connecting to the server.	Connessione al server in corso.	Conectando con el servidor.	Sunucuya bağlanılıyor.	جارٍ الاتصال بالخادم.	Connexion au serveur en cours.
+Laden …	Loading …	Caricamento …	Cargando …	Yükleniyor …	جارٍ التحميل …	Chargement …
+Inhalte werden geladen.	Loading content.	Caricamento dei contenuti.	Cargando contenido.	İçerik yükleniyor.	جارٍ تحميل المحتوى.	Chargement du contenu.
+Verbunden	Connected	Connesso	Conectado	Bağlandı	متصل	Connecté
+Die Verbindung ist bereit.	The connection is ready.	La connessione è pronta.	La conexión está lista.	Bağlantı hazır.	الاتصال جاهز.	La connexion est prête.
+Verbindung fehlgeschlagen	Connection failed	Connessione non riuscita	Error de conexión	Bağlantı başarısız	فشل الاتصال	Échec de la connexion
+Keine Inhalte	No content	Nessun contenuto	Sin contenido	İçerik yok	لا يوجد محتوى	Aucun contenu
+Für diese Quelle wurden keine Sender oder Titel gefunden.	No channels or titles were found for this source.	Nessun canale o titolo trovato per questa fonte.	No se encontraron canales ni títulos para esta fuente.	Bu kaynak için kanal veya içerik bulunamadı.	لم يتم العثور على قنوات أو عناوين لهذا المصدر.	Aucune chaîne ni aucun titre trouvé pour cette source.
+Zugangsdaten und Serveradressen sind darin unkenntlich gemacht.	Login details and server addresses are masked in it.	Credenziali e indirizzi server sono oscurati.	Las credenciales y las direcciones de servidor están ocultas.	Giriş bilgileri ve sunucu adresleri gizlenmiştir.	تم إخفاء بيانات الدخول وعناوين الخوادم فيه.	Les identifiants et adresses de serveur y sont masqués.
+AVIO – Fehlerprotokoll	AVIO – error log	AVIO – registro errori	AVIO – registro de errores	AVIO – hata günlüğü	AVIO – سجل الأخطاء	AVIO – journal des erreurs
+Jetzt prüfen	Check now	Controlla ora	Comprobar ahora	Şimdi kontrol et	تحقق الآن	Vérifier maintenant
+Sichert Einstellungen, Playlists, Favoriten, Jugendschutz und Erinnerungen in eine Datei – 	Saves settings, playlists, favourites, parental controls and reminders to a file – 	Salva impostazioni, playlist, preferiti, controllo genitori e promemoria in un file – 	Guarda ajustes, playlists, favoritos, control parental y recordatorios en un archivo, 	Ayarları, playlistleri, favorileri, ebeveyn denetimini ve hatırlatıcıları bir dosyaya kaydeder – 	يحفظ الإعدادات وقوائم التشغيل والمفضلة والرقابة الأبوية والتذكيرات في ملف – 	Enregistre réglages, playlists, favoris, contrôle parental et rappels dans un fichier – 
+geschützt mit deinem Passwort, auch auf einem anderen Gerät wiederherstellbar.	protected with your password, can be restored on another device too.	protetto dalla tua password, ripristinabile anche su un altro dispositivo.	protegido con tu contraseña y restaurable también en otro dispositivo.	şifrenle korunur, başka bir cihazda da geri yüklenebilir.	محمي بكلمة مرورك، ويمكن استعادته على جهاز آخر أيضًا.	protégé par votre mot de passe, restaurable aussi sur un autre appareil.
+Schriften	Fonts	Caratteri	Fuentes	Yazı tipleri	الخطوط	Polices
+Akzentfarben	Accent colours	Colori di accento	Colores de acento	Vurgu renkleri	ألوان التمييز	Couleurs d'accent
+Akzentfarbe	Accent colour	Colore di accento	Color de acento	Vurgu rengi	لون التمييز	Couleur d'accent
+Hoch/Runter zum Blättern, OK zum Ändern, Zurück zum Schließen	Up/Down to scroll, OK to change, Back to close	Su/Giù per scorrere, OK per modificare, Indietro per chiudere	Arriba/Abajo para desplazarte, OK para cambiar, Atrás para cerrar	Yukarı/Aşağı ile gez, OK ile değiştir, Geri ile kapat	أعلى/أسفل للتنقل، OK للتغيير، رجوع للإغلاق	Haut/Bas pour défiler, OK pour modifier, Retour pour fermer
+Erscheinungsbild	Appearance	Aspetto	Apariencia	Görünüm	المظهر	Apparence
+Konten	Accounts	Account	Cuentas	Hesaplar	الحسابات	Comptes
+Avio Player ist auf dem neuesten Stand.	Avio Player is up to date.	Avio Player è aggiornato.	Avio Player está actualizado.	Avio Player güncel.	Avio Player محدَّث.	Avio Player est à jour.
+Über Avio Player	About Avio Player	Info su Avio Player	Acerca de Avio Player	Avio Player hakkında	حول Avio Player	À propos d'Avio Player
+Theme & Akzent	Theme & accent	Tema e accento	Tema y acento	Tema ve vurgu	السمة واللون المميز	Thème et accent
+Erscheinungsbild der App. Änderungen gelten sofort und bleiben gespeichert.	Look of the app. Changes apply immediately and are saved.	Aspetto dell'app. Le modifiche si applicano subito e restano salvate.	Apariencia de la app. Los cambios se aplican al instante y se guardan.	Uygulamanın görünümü. Değişiklikler hemen uygulanır ve kaydedilir.	مظهر التطبيق. تُطبَّق التغييرات فورًا وتبقى محفوظة.	Apparence de l'app. Les modifications s'appliquent immédiatement et sont enregistrées.
+Theme	Theme	Tema	Tema	Tema	السمة	Thème
+Hell oder Dunkel für alle Bildschirme.	Light or dark for all screens.	Chiaro o scuro per tutte le schermate.	Claro u oscuro para todas las pantallas.	Tüm ekranlar için açık veya koyu.	فاتح أو داكن لجميع الشاشات.	Clair ou sombre pour tous les écrans.
+Aktive Navigation, Buttons, Fokusrahmen und Status.	Active navigation, buttons, focus frame and status.	Navigazione attiva, pulsanti, cornice di focus e stato.	Navegación activa, botones, marco de foco y estado.	Etkin gezinme, düğmeler, odak çerçevesi ve durum.	التنقل النشط والأزرار وإطار التركيز والحالة.	Navigation active, boutons, cadre de focus et statut.
+Schneidet dein Fernseher die Ränder ab, rückt Menüs und Listen etwas nach innen.	If your TV cuts off the edges, this moves menus and lists inwards a little.	Se la TV taglia i bordi, sposta menu ed elenchi un po' verso l'interno.	Si tu televisor recorta los bordes, mueve los menús y listas un poco hacia dentro.	Televizyonun kenarları kesiyorsa menüleri ve listeleri biraz içeri alır.	إذا كان التلفاز يقص الحواف، تُزاح القوائم قليلًا نحو الداخل.	Si votre TV coupe les bords, les menus et listes sont légèrement décalés vers l'intérieur.
+Einfarbig (Theme)	Solid colour (theme)	Tinta unita (tema)	Color sólido (tema)	Düz renk (tema)	لون موحّد (السمة)	Couleur unie (thème)
+Dezente Bewegung	Subtle motion	Movimento discreto	Movimiento sutil	Hafif hareket	حركة هادئة	Mouvement discret
+Ruhig, dem Theme folgend	Calm, following the theme	Tranquillo, segue il tema	Tranquilo, según el tema	Sakin, temaya uygun	هادئ، يتبع السمة	Calme, selon le thème
+Verbinde …	Connecting …	Connessione …	Conectando …	Bağlanıyor …	جارٍ الاتصال …	Connexion …
+Besetzung	Cast	Cast	Reparto	Oyuncular	طاقم التمثيل	Distribution
+Ähnliche Serien	Similar series	Serie simili	Series similares	Benzer diziler	مسلسلات مشابهة	Séries similaires
+Ähnliche Filme	Similar movies	Film simili	Películas similares	Benzer filmler	أفلام مشابهة	Films similaires
+Weiterschauen ab	Continue from	Riprendi da	Continuar desde	Şuradan devam et:	المتابعة من	Reprendre à
+weiter ab	resume at	riprendi da	continuar desde	devam:	متابعة من	reprendre à
+Weiter bei	Resume at	Riprendi da	Continuar en	Devam:	متابعة عند	Reprendre à
+Von vorne	From the start	Dall'inizio	Desde el principio	Baştan	من البداية	Depuis le début
+Server nicht erreichbar.	Server unreachable.	Server non raggiungibile.	Servidor no disponible.	Sunucuya ulaşılamıyor.	تعذر الوصول إلى الخادم.	Serveur injoignable.
+Folge nicht gefunden.	Episode not found.	Episodio non trovato.	Episodio no encontrado.	Bölüm bulunamadı.	لم يتم العثور على الحلقة.	Épisode introuvable.
+Titel lässt sich nicht abspielen.	This title can't be played.	Impossibile riprodurre il titolo.	No se puede reproducir el título.	Bu içerik oynatılamıyor.	لا يمكن تشغيل هذا العنوان.	Impossible de lire ce titre.
+Noch nichts angefangen. Filme und Serien findest du in den Bibliotheken oben.	Nothing started yet. Movies and series are in the libraries above.	Non hai ancora iniziato nulla. Film e serie sono nelle librerie qui sopra.	Aún no has empezado nada. Las películas y series están en las bibliotecas de arriba.	Henüz bir şey başlatılmadı. Filmler ve diziler yukarıdaki kütüphanelerde.	لم تبدأ أي شيء بعد. ستجد الأفلام والمسلسلات في المكتبات بالأعلى.	Rien de commencé pour l'instant. Films et séries se trouvent dans les bibliothèques ci-dessus.
+Nächste Folge	Next episode	Prossimo episodio	Siguiente episodio	Sonraki bölüm	الحلقة التالية	Épisode suivant
+Kategorien	Categories	Categorie	Categorías	Kategoriler	الفئات	Catégories
+Vorschau	Preview	Anteprima	Vista previa	Önizleme	معاينة	Aperçu
+Kein Sender gewählt	No channel selected	Nessun canale selezionato	Ningún canal seleccionado	Kanal seçilmedi	لم يتم اختيار قناة	Aucune chaîne sélectionnée
+Jetzt	Now	Ora	Ahora	Şimdi	الآن	Maintenant
+Als Nächstes	Up next	A seguire	A continuación	Sıradaki	التالي	À suivre
+Catch-up	Catch-up	Catch-up	Catch-up	Geriye dönük izleme	المشاهدة الاستدراكية	Replay
+Keine Aufzeichnungen geladen.	No recordings loaded.	Nessuna registrazione caricata.	No se cargaron grabaciones.	Kayıt yüklenmedi.	لم يتم تحميل أي تسجيلات.	Aucun enregistrement chargé.
+Rückblick überspringen	Skip recap	Salta riassunto	Saltar resumen	Özeti atla	تخطي الملخص	Passer le récap
+Rückblick	Recap	Riassunto	Resumen	Özet	الملخص	Récap
+Rückblick übersprungen	Recap skipped	Riassunto saltato	Resumen omitido	Özet atlandı	تم تخطي الملخص	Récap passé
+Intro übersprungen	Intro skipped	Intro saltata	Intro omitida	Giriş atlandı	تم تخطي المقدمة	Intro passée
+Spur	Track	Traccia	Pista	Parça	مسار	Piste
+Zu Favoriten hinzugefügt	Added to favourites	Aggiunto ai preferiti	Añadido a favoritos	Favorilere eklendi	أُضيف إلى المفضلة	Ajouté aux favoris
+Aus Favoriten entfernt	Removed from favourites	Rimosso dai preferiti	Eliminado de favoritos	Favorilerden çıkarıldı	أُزيل من المفضلة	Retiré des favoris
+Geschwindigkeit	Speed	Velocità	Velocidad	Hız	السرعة	Vitesse
+Folgen	Episodes	Episodi	Episodios	Bölümler	الحلقات	Épisodes
+Informationen	Information	Informazioni	Información	Bilgiler	معلومات	Informations
+Kein OpenSubtitles-Schlüssel – unter Einstellungen → Untertitel → Online-Untertitel eintragen.	No OpenSubtitles key – add it under Settings → Subtitles → Online subtitles.	Nessuna chiave OpenSubtitles: inseriscila in Impostazioni → Sottotitoli → Sottotitoli online.	No hay clave de OpenSubtitles: añádela en Ajustes → Subtítulos → Subtítulos online.	OpenSubtitles anahtarı yok – Ayarlar → Altyazılar → Çevrimiçi altyazılar bölümüne gir.	لا يوجد مفتاح OpenSubtitles – أضفه من الإعدادات ← الترجمة ← الترجمة عبر الإنترنت.	Pas de clé OpenSubtitles – à saisir dans Réglages → Sous-titres → Sous-titres en ligne.
+Video	Video	Video	Vídeo	Video	فيديو	Vidéo
+Audio	Audio	Audio	Audio	Ses	الصوت	Audio
+Ton	Sound	Audio	Sonido	Ses	الصوت	Son
+Keine Informationen verfügbar	No information available	Nessuna informazione disponibile	No hay información disponible	Bilgi yok	لا توجد معلومات	Aucune information disponible
+Bild-Ton-Sync (Tunneling)	A/V sync (tunneling)	Sincronia A/V (tunneling)	Sincronía A/V (tunneling)	Görüntü-ses senkronu (tunneling)	مزامنة الصورة والصوت (tunneling)	Synchro A/V (tunneling)
+Schlaf-Timer aus	Sleep timer off	Timer di spegnimento disattivato	Temporizador desactivado	Uyku zamanlayıcısı kapalı	مؤقت النوم متوقف	Minuterie désactivée
+Bereit	Ready	Pronto	Listo	Hazır	جاهز	Prêt
+Ungültige Stream-Adresse. Bitte Playlist-Eintrag prüfen.	Invalid stream address. Please check the playlist entry.	Indirizzo stream non valido. Controlla la voce della playlist.	Dirección de stream no válida. Revisa la entrada de la playlist.	Geçersiz yayın adresi. Lütfen playlist girişini kontrol et.	عنوان البث غير صالح. يرجى التحقق من إدخال قائمة التشغيل.	Adresse de flux invalide. Vérifiez l'entrée de la playlist.
+Fehler	Error	Errore	Error	Hata	خطأ	Erreur
+Netzwerkverbindung fehlgeschlagen. Bitte Verbindung und Playlist prüfen.	Network connection failed. Please check the connection and playlist.	Connessione di rete non riuscita. Controlla connessione e playlist.	Error de conexión de red. Revisa la conexión y la playlist.	Ağ bağlantısı başarısız. Lütfen bağlantıyı ve playlisti kontrol et.	فشل اتصال الشبكة. يرجى التحقق من الاتصال وقائمة التشغيل.	Échec de la connexion réseau. Vérifiez la connexion et la playlist.
+Live-Position nicht mehr verfügbar. Bitte erneut laden.	Live position no longer available. Please reload.	Posizione live non più disponibile. Ricarica.	La posición en directo ya no está disponible. Vuelve a cargar.	Canlı konum artık mevcut değil. Lütfen yeniden yükle.	لم يعد موضع البث المباشر متاحًا. يرجى إعادة التحميل.	Position en direct plus disponible. Veuillez recharger.
+Stream konnte nicht wiedergegeben werden.	The stream could not be played.	Impossibile riprodurre lo stream.	No se pudo reproducir el stream.	Yayın oynatılamadı.	تعذر تشغيل البث.	Impossible de lire le flux.
+Wiedergabebereit	Ready to play	Pronto per la riproduzione	Listo para reproducir	Oynatmaya hazır	جاهز للتشغيل	Prêt à lire
+Beendet	Finished	Terminato	Finalizado	Bitti	انتهى	Terminé
+Diese Kategorie ist gesperrt.	This category is locked.	Questa categoria è bloccata.	Esta categoría está bloqueada.	Bu kategori kilitli.	هذه الفئة مقفلة.	Cette catégorie est verrouillée.
+Dieser Sender ist gesperrt.	This channel is locked.	Questo canale è bloccato.	Este canal está bloqueado.	Bu kanal kilitli.	هذه القناة مقفلة.	Cette chaîne est verrouillée.

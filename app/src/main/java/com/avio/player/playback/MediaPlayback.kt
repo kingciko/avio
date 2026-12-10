@@ -16,7 +16,7 @@ class MediaPlayback(context:Context) {
         private set
     var isBuffering by mutableStateOf(false)
         private set
-    var playbackStatus by mutableStateOf("Bereit")
+    var playbackStatus by mutableStateOf(com.avio.player.ui.tr("Bereit"))
         private set
 
     val player:ExoPlayer = ExoPlayer.Builder(context).build().apply {
@@ -26,8 +26,8 @@ class MediaPlayback(context:Context) {
 
     fun play(item:PlaybackItem) {
         if (!item.url.startsWith("http://", true) && !item.url.startsWith("https://", true)) {
-            errorMessage = "Ungültige Stream-Adresse. Bitte Playlist-Eintrag prüfen."
-            playbackStatus = "Fehler"
+            errorMessage = com.avio.player.ui.tr("Ungültige Stream-Adresse. Bitte Playlist-Eintrag prüfen.")
+            playbackStatus = com.avio.player.ui.tr("Fehler")
             return
         }
         errorMessage = null
@@ -47,20 +47,20 @@ class MediaPlayback(context:Context) {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 isBuffering = false
-                playbackStatus = "Fehler"
+                playbackStatus = com.avio.player.ui.tr("Fehler")
                 errorMessage = when (error.errorCode) {
-                    androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> "Netzwerkverbindung fehlgeschlagen. Bitte Verbindung und Playlist prüfen."
-                    androidx.media3.common.PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> "Live-Position nicht mehr verfügbar. Bitte erneut laden."
-                    else -> error.localizedMessage ?: "Stream konnte nicht wiedergegeben werden."
+                    androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> com.avio.player.ui.tr("Netzwerkverbindung fehlgeschlagen. Bitte Verbindung und Playlist prüfen.")
+                    androidx.media3.common.PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> com.avio.player.ui.tr("Live-Position nicht mehr verfügbar. Bitte erneut laden.")
+                    else -> error.localizedMessage ?: com.avio.player.ui.tr("Stream konnte nicht wiedergegeben werden.")
                 }
             }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 isBuffering = playbackState == Player.STATE_BUFFERING
                 playbackStatus = when (playbackState) {
                     Player.STATE_BUFFERING -> "Lädt …"
-                    Player.STATE_READY -> { errorMessage = null; "Wiedergabebereit" }
-                    Player.STATE_ENDED -> "Beendet"
-                    Player.STATE_IDLE -> "Bereit"
+                    Player.STATE_READY -> { errorMessage = null; com.avio.player.ui.tr("Wiedergabebereit") }
+                    Player.STATE_ENDED -> com.avio.player.ui.tr("Beendet")
+                    Player.STATE_IDLE -> com.avio.player.ui.tr("Bereit")
                     else -> playbackStatus
                 }
             }
@@ -69,5 +69,5 @@ class MediaPlayback(context:Context) {
 
     fun retry(item: PlaybackItem) = play(item)
 
-    fun release() { isBuffering = false; playbackStatus = "Beendet"; player.release() }
+    fun release() { isBuffering = false; playbackStatus = com.avio.player.ui.tr("Beendet"); player.release() }
 }

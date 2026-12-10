@@ -512,7 +512,7 @@ private fun MovieDetail(
                     sources.forEachIndexed { i, source ->
                         val at = savedPositions[source.url] ?: 0L
                         ActionButton(
-                            "▶  " + source.label + (if (at > 0L) " · weiter ab " + clockText(at) else ""),
+                            "▶  " + source.label + (if (at > 0L) " · " + tr("weiter ab") + " " + clockText(at) else ""),
                             if (i == 0) Modifier.focusRequester(playFocus) else Modifier,
                             primary = i == 0
                         ) { play(source.url) }
@@ -523,13 +523,13 @@ private fun MovieDetail(
                     if (sources.size <= 1) {
                         if (savedAt > 0L) {
                             // Stopped part-way: continue there, or start over.
-                            ActionButton("▶  Weiterschauen ab " + clockText(savedAt), Modifier.focusRequester(playFocus), primary = true) { play(url) }
-                            ActionButton("↺  Von vorne") { play(url, fromStart = true) }
+                            ActionButton("▶  " + tr("Weiterschauen ab") + " " + clockText(savedAt), Modifier.focusRequester(playFocus), primary = true) { play(url) }
+                            ActionButton("↺  " + tr("Von vorne")) { play(url, fromStart = true) }
                         } else {
                             ActionButton("▶  Abspielen", Modifier.focusRequester(playFocus), primary = true) { play(url) }
                         }
                     } else if (sources.any { (savedPositions[it.url] ?: 0L) > 0L }) {
-                        ActionButton("↺  Von vorne") { play(sources.first().url, fromStart = true) }
+                        ActionButton("↺  " + tr("Von vorne")) { play(sources.first().url, fromStart = true) }
                     }
                     if (catalog.isMediaServer) {
                         // Jellyfin/Emby/Plex: save on the device for offline viewing (first version if several).
@@ -839,8 +839,8 @@ private fun ResumeDialog(title: String, savedAt: Long, onResume: () -> Unit, onR
         ) {
             Text(title, color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ActionButton("▶  Weiterschauen ab " + clockText(savedAt), Modifier.focusRequester(first), primary = true, onClick = onResume)
-                ActionButton("↺  Von vorne", onClick = onRestart)
+                ActionButton("▶  " + tr("Weiterschauen ab") + " " + clockText(savedAt), Modifier.focusRequester(first), primary = true, onClick = onResume)
+                ActionButton("↺  " + tr("Von vorne"), onClick = onRestart)
             }
         }
     }
