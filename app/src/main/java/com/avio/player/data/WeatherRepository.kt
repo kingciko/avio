@@ -23,7 +23,7 @@ import kotlin.coroutines.resume
 
 data class WeatherPlace(val name: String, val latitude: Double, val longitude: Double)
 
-data class WeatherNow(val temperature: Double, val code: Int) {
+data class WeatherNow(val temperature: Double, val code: Int, val isDay: Boolean = true) {
     /** Small symbol for the WMO weather code. */
     val symbol: String
         get() = when (code) {
@@ -120,13 +120,13 @@ object WeatherRepository {
                     .addPathSegments("v1/forecast")
                     .addQueryParameter("latitude", place.latitude.toString())
                     .addQueryParameter("longitude", place.longitude.toString())
-                    .addQueryParameter("current", "temperature_2m,weather_code")
+                    .addQueryParameter("current", "temperature_2m,weather_code,is_day")
                     .addQueryParameter("temperature_unit", "celsius")
                     .build()
                 http.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
                     if (!response.isSuccessful) return@use null
                     val current = JSONObject(response.body.string()).getJSONObject("current")
-                    WeatherNow(current.getDouble("temperature_2m"), current.optInt("weather_code"))
+                    WeatherNow(current.getDouble("temperature_2m"), current.optInt("weather_code"), current.optInt("is_day", 1) == 1)
                 }
             }.getOrNull()
         }

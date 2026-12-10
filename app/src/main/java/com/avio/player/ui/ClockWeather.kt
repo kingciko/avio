@@ -3,7 +3,12 @@ package com.avio.player.ui
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.draw.alpha
+import com.avio.player.data.ThemeSetting
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,28 +54,35 @@ fun ClockWeather(modifier: Modifier = Modifier, sample: WeatherNow? = null) {
         }
     }
     val timeText = remember(now) { DateFormat.getTimeFormat(context).format(Date(now)) }
+    // Full date, e.g. "10. Dezember 2026".
     val dateText = remember(now) {
-        DateUtils.formatDateTime(
-            context, now,
-            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR
-        )
+        DateUtils.formatDateTime(context, now, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR)
     }
-    Row(
-        modifier.focusProperties { canFocus = false },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    val calm = remember(context) { DevicePerf.lightEffects(context) }
+    Box(modifier.focusProperties { canFocus = false }, contentAlignment = Alignment.CenterStart) {
+        // The weather symbol floats large and see-through behind temperature, clock and date,
+        // without making the bar taller.
         weather?.let { reading ->
-            Text(reading.symbol, fontSize = 18.sp)
-            Spacer(Modifier.width(6.dp))
-            Text(
-                "${kotlin.math.round(reading.temperature).toInt()}°C",
-                color = Az.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.width(14.dp))
+            Box(Modifier.matchParentSize().wrapContentSize(Alignment.Center, unbounded = true)) {
+                AnimatedWeatherIcon(
+                    reading.code, reading.isDay,
+                    Modifier.requiredSize(72.dp).alpha(if (ThemeSetting.isDark) 0.42f else 0.5f),
+                    animate = !calm
+                )
+            }
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(timeText, color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(dateText, color = Az.Muted, fontSize = 11.sp, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp)) {
+            weather?.let { reading ->
+                Text(
+                    "${kotlin.math.round(reading.temperature).toInt()}°C",
+                    color = Az.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.width(14.dp))
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(timeText, color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(dateText, color = Az.Muted, fontSize = 11.sp, maxLines = 1)
+            }
         }
     }
 }
