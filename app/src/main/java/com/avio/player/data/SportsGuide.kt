@@ -97,6 +97,71 @@ data class SportEvent(
     }
 }
 
+/**
+ * Only the wanted sports and leagues: football (top leagues of England, Spain,
+ * Italy, France, Germany plus the Turkish Süper Lig), basketball (NBA, German
+ * BBL, Turkish Süper Lig), ice hockey (German DEL) and American football (NFL).
+ */
+internal object SportLeagues {
+    private class Rule(val sport: Sport, league: String, country: String) {
+        val league = rx(league)
+        val country = rx(country)
+    }
+    private const val GERMANY = "germany|german|deutschland"
+    private const val TURKEY = "turkey|t(ü|u)rkiye|turkish|t(ü|u)rkei"
+    private const val USA = "usa|united states|america|\\bus\\b"
+    private val rules = listOf(
+        Rule(Sport.FOOTBALL, "premier league", "england|english"),
+        Rule(Sport.FOOTBALL, "la ?liga|primera divisi", "spain|spanish|spanien|españa"),
+        Rule(Sport.FOOTBALL, "serie a\\b", "italy|italian|italien|italia"),
+        Rule(Sport.FOOTBALL, "ligue 1", "france|french|frankreich"),
+        Rule(Sport.FOOTBALL, "bundesliga", GERMANY),
+        Rule(Sport.FOOTBALL, "s(ü|u)per ?lig", TURKEY),
+        Rule(Sport.BASKETBALL, "\\bnba\\b", USA),
+        Rule(Sport.BASKETBALL, "\\bbbl\\b|easycredit|bundesliga", GERMANY),
+        Rule(Sport.BASKETBALL, "s(ü|u)per ?lig|basketbol|basketball super league", TURKEY),
+        Rule(Sport.ICE_HOCKEY, "\\bdel\\b|penny del", GERMANY),
+        Rule(Sport.AMERICAN_FOOTBALL, "\\bnfl\\b", USA)
+    )
+    /** Second leagues, women, youth, cups and the like of those names. */
+    private val excluded = rx(
+        "\\b2\\b|\\b[23]\\.|women|frauen|femenin|femminil|f(é|e)minin|kad(ı|i)n|\\bu ?\\d{2}\\b|youth|jugend|reserve|" +
+            "\\bcup\\b|pokal|kupa|copa|coppa|coupe|g league|summer league|preseason|pre-season|wnba|\\bdel ?2\\b"
+    )
+
+    /** International competitions (any country): European cups, national teams, top tournaments. */
+    private val international = mapOf(
+        Sport.FOOTBALL to rx(
+            "champions league|europa league|conference league|uefa super ?cup|nations league|world cup|weltmeisterschaft|\\bwm\\b|" +
+                "euro(pean)? championship|europameisterschaft|\\bem\\b|\\beuro 20\\d\\d|copa am(é|e)rica|club world cup|" +
+                "qualif|quali\\b|friendl|l(ä|a)nderspiel|testspiel|international"
+        ),
+        Sport.BASKETBALL to rx(
+            "euro ?league|euro ?cup|\\bfiba\\b|eurobasket|world cup|weltmeisterschaft|olympi|champions league|final four"
+        )
+    )
+    /** Not the first teams: women, youth, reserves, club friendlies. */
+    private val notSenior = rx(
+        "women|frauen|femenin|femminil|f(é|e)minin|kad(ı|i)n|\\bu ?\\d{2}\\b|youth|jugend|junior|reserve|friendlies clubs|club friendl|vereine|\\bafc\\b|caf\\b|concacaf|conmebol libertadores|asia|africa"
+    )
+
+    fun wanted(event: SportEvent): Boolean {
+        val f = event.fixture
+        val league = f?.league ?: event.competition
+        val text = (league ?: "") + " " + if (f == null) event.title + " " + event.description.orEmpty().take(200) else ""
+        if (text.isBlank()) return false
+        international[event.sport]?.let { rx ->
+            if (rx.containsMatchIn(text) && !notSenior.containsMatchIn(league.orEmpty())) return true
+        }
+        if (excluded.containsMatchIn(league.orEmpty())) return false
+        return rules.any { r ->
+            r.sport == event.sport && r.league.containsMatchIn(text) &&
+                // The country decides between same-named leagues (Serie A in Brazil, Premier League elsewhere …).
+                (f?.country == null || r.country.containsMatchIn(f.country) || r.country.containsMatchIn(league.orEmpty()))
+        }
+    }
+}
+
 object SportsGuide {
     /** Channels whose name or group says "sport" (generic sports broadcasters). */
     private val sportsChannel = rx(
@@ -173,7 +238,7 @@ object SportsGuide {
             }
         }
         val fixtures = runCatching { SportsFixtures.load(force) }.getOrDefault(emptyList())
-        val events = withFixtures(index.events(), fixtures, now, channels, end).sortedWith(compareByDescending<SportEvent> { it.isLive(now) }.thenBy { it.startMs }.thenBy { it.title })
+        val events = withFixtures(index.events(), fixtures, now, channels, end).filter(SportLeagues::wanted).sortedWith(compareByDescending<SportEvent> { it.isLive(now) }.thenBy { it.startMs }.thenBy { it.title })
         cache = playlistId to (now to events)
         events
     }

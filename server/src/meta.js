@@ -24,7 +24,7 @@ export function metaConfig(env = process.env) {
     apiSportsDailyLimit: Number(env.APISPORTS_DAILY_LIMIT || 95),
     apiSportsRefreshHours: Number(env.APISPORTS_REFRESH_HOURS || 3),
     apiSportsLiveMinutes: Number(env.APISPORTS_LIVE_MINUTES || 20),
-    apiSportsSports: list(env.APISPORTS_SPORTS, 'football,basketball,hockey,handball,volleyball,american-football'),
+    apiSportsSports: list(env.APISPORTS_SPORTS, 'football,basketball,hockey,american-football'),
     countries: list(env.SPORTS_COUNTRIES,
       'Germany,England,Spain,Italy,France,Turkey,Netherlands,Portugal,Austria,Switzerland,Belgium,Scotland,World,Europe,USA'),
     sportsDbKey: String(env.SPORTSDB_KEY || '123').trim(),

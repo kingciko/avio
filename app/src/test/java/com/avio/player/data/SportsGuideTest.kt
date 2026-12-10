@@ -136,4 +136,26 @@ class SportsGuideTest {
         assertEquals(listOf("s1"), out[0].channels.map { it.key })
         assertEquals(kickoff, out[0].startMs)
     }
+
+    private fun league(sport: Sport, league: String, country: String?) = SportLeagues.wanted(
+        SportEvent("x", "A – B", sport, 0L, 1L, null, emptyList(),
+            Fixture("x", sport, league, country, "A", "B", null, 0L, "scheduled", null, null, null, null, null, null))
+    )
+
+    @Test fun onlyWantedLeagues() {
+        assertEquals(true, league(Sport.FOOTBALL, "Premier League", "England"))
+        assertEquals(false, league(Sport.FOOTBALL, "Premier League", "Russia"))
+        assertEquals(false, league(Sport.FOOTBALL, "Serie A", "Brazil"))
+        assertEquals(false, league(Sport.FOOTBALL, "2. Bundesliga", "Germany"))
+        assertEquals(true, league(Sport.FOOTBALL, "Süper Lig", "Turkey"))
+        assertEquals(true, league(Sport.FOOTBALL, "UEFA Champions League", "World"))
+        assertEquals(true, league(Sport.FOOTBALL, "Friendlies", "World"))
+        assertEquals(false, league(Sport.FOOTBALL, "Friendlies Clubs", "World"))
+        assertEquals(true, league(Sport.BASKETBALL, "NBA", "USA"))
+        assertEquals(true, league(Sport.BASKETBALL, "Euroleague", "Europe"))
+        assertEquals(true, league(Sport.ICE_HOCKEY, "DEL", "Germany"))
+        assertEquals(false, league(Sport.ICE_HOCKEY, "NHL", "USA"))
+        assertEquals(true, league(Sport.AMERICAN_FOOTBALL, "NFL", "USA"))
+        assertEquals(false, league(Sport.TENNIS, "ATP Finals", "World"))
+    }
 }
