@@ -244,8 +244,14 @@ private fun AzeynApp() {
         needsPlaylistSetup = repository.all().none { it.kind == "XTREAM" || it.kind == "M3U" }
     }
     // Downloads appear in the menu once something was downloaded.
-    val sections = MainSections +
-        (if (com.avio.player.data.Downloads.items.isNotEmpty()) listOf("Downloads") else emptyList())
+    // Media servers (Jellyfin, Emby, Plex) get their own entry once connected in the settings.
+    val serverViews = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    val serverStates = remember { HashMap<String, VodState>() }
+    val serverSections = com.avio.player.data.MediaServerType.entries
+        .filter { com.avio.player.data.MediaServers.configs.containsKey(it) }.map { it.label }
+    val sections = MainSections.dropLast(1) + serverSections +
+        (if (com.avio.player.data.Downloads.items.isNotEmpty()) listOf("Downloads") else emptyList()) +
+        MainSections.last()
     val navFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val backToMenu = remember { booleanArrayOf(false) }
     val wideScreen = LocalConfiguration.current.screenWidthDp >= 800
@@ -574,6 +580,14 @@ private fun AzeynApp() {
                     selected == "Live TV" -> key(refreshPlaylists, com.avio.player.data.ContentFilter.version, com.avio.player.data.Profiles.current.id) { LiveTvScreen(repository, liveState) { fullscreen = it } }
                     selected == "Filme" -> key(refreshPlaylists, com.avio.player.data.ContentFilter.version, com.avio.player.data.Profiles.current.id) { VodScreen(repository, VodKind.MOVIES, movieState) { fullscreen = it } }
                     selected == "Serien" -> key(refreshPlaylists, com.avio.player.data.ContentFilter.version, com.avio.player.data.Profiles.current.id) { VodScreen(repository, VodKind.SERIES, seriesState) { fullscreen = it } }
+                    com.avio.player.data.MediaServerType.ofLabel(selected) != null -> {
+                        val type = com.avio.player.data.MediaServerType.ofLabel(selected)!!
+                        com.avio.player.data.MediaServers.config(type)?.let { server ->
+                            key(type) {
+                                MediaServerScreen(repository, type, server, serverViews[type.id], { serverViews[type.id] = it }, serverStates) { fullscreen = it }
+                            }
+                        } ?: PlaceholderScreen(selected)
+                    }
                     else -> PlaceholderScreen(selected)
                 }
                 }
@@ -635,6 +649,7 @@ private fun navIcon(section: String) = when (section) {
     "Suche" -> com.avio.player.ui.AzIcons.Search
     "Einstellungen" -> com.avio.player.ui.AzIcons.Settings
     "Downloads" -> com.avio.player.ui.AzIcons.Download
+    "Jellyfin", "Emby", "Plex" -> com.avio.player.ui.AzIcons.Playlist
     else -> com.avio.player.ui.AzIcons.Home
 }
 @Composable private fun AddPlaylistScreen(
@@ -1427,5 +1442,76 @@ private fun PlaybackHistoryScreen() {
 @Composable private fun PlaceholderScreen(title:String) {
     Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center) {
         Column(horizontalAlignment=Alignment.CenterHorizontally){Text(tr(title),color=com.avio.player.ui.Az.Text,fontSize=30.sp,fontWeight=FontWeight.Bold);Text(tr("Dieser Bereich wird als nächstes angebunden."),color=Muted)}
+    }
+}
+
+/**
+ * A media server (Jellyfin, Emby or Plex) in its own menu entry: the server's
+ * libraries as tabs, each shown like the movie/series pages.
+ */
+@Composable
+private fun MediaServerScreen(
+    repository: PlaylistRepository,
+    type: com.avio.player.data.MediaServerType,
+    server: PlaylistConfig,
+    viewId: String?,
+    onView: (String) -> Unit,
+    states: HashMap<String, VodState>,
+    openFullscreen: ((@Composable () -> Unit)?) -> Unit
+) {
+    val context = LocalContext.current
+    // Keyed on the server, not its address: Plex may switch to another address on its own.
+    var attempt by remember { mutableStateOf(0) }
+    var views by remember(server.id, server.username, attempt) { mutableStateOf<List<Triple<String, String, String>>?>(null) }
+    var error by remember(server.id, server.username, attempt) { mutableStateOf<String?>(null) }
+    LaunchedEffect(server.id, server.username, attempt) {
+        runCatching {
+            if (type == com.avio.player.data.MediaServerType.PLEX)
+                com.avio.player.data.PlexClient(server, com.avio.player.data.MediaServers.plexClientId(context)).views()
+            else com.avio.player.data.JellyfinClient(server).views()
+        }
+            .onSuccess { views = it }
+            .onFailure {
+                com.avio.player.data.AppLog.e(type.label, "Bibliotheken nicht lesbar", it)
+                error = it.message ?: "${type.label} ist nicht erreichbar."
+            }
+    }
+    val list = views
+    when {
+        error != null -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(error!!, color = com.avio.player.ui.Az.Error, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                com.avio.player.ui.TvPill("Erneut versuchen", selected = true) { attempt++ }
+            }
+        }
+        list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(color = Cyan) }
+        list.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(tr("Auf dem Server gibt es keine Film- oder Serienbibliothek."), color = Muted)
+        }
+        else -> {
+            val current = list.firstOrNull { it.first == viewId } ?: list.first()
+            Column(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.lazy.LazyRow(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(list.size) { i ->
+                        val view = list[i]
+                        com.avio.player.ui.TvPill(view.second, selected = view.first == current.first) { onView(view.first) }
+                    }
+                }
+                Box(Modifier.weight(1f)) {
+                    key(current.first) {
+                        val kind = if (current.third == "tvshows") VodKind.SERIES else VodKind.MOVIES
+                        val state = states.getOrPut(type.id + "/" + current.first) { VodState() }
+                        VodScreen(
+                            repository, kind, state,
+                            fixedSource = server.copy(id = type.id + "/" + current.first),
+                            openFullscreen = openFullscreen
+                        )
+                    }
+                }
+            }
+        }
     }
 }
