@@ -741,59 +741,53 @@ private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> 
         if (light) delay(600)
         value = runCatching { catalog.nowNext(channel) }.getOrNull()
     }
-    FocusTile(230.dp, onClick) { focused ->
-        val shape = RoundedCornerShape(com.avio.player.ui.AzRadii.sm)
-        Column(
-            Modifier.fillMaxWidth()
-                .then(if (light) Modifier else Modifier.shadow(if (focused) 14.dp else 0.dp, shape))
-                .then(
-                    if (focused) Modifier.clip(shape).background(Az.FocusFill).border(2.dp, Az.Accent, shape)
-                    else Modifier.glass(shape)
-                )
-                .padding(14.dp)
+    // Same size as the movie/series posters: logo as the "poster", programme below.
+    FocusTile(112.dp, onClick) { focused ->
+        val shape = Az.cardShape
+        val now = info?.now
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+                .neonGlow(shape, focused, light = light)
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(Color(0xFF26324A), Color(0xFF111827))))
+                .neonFrame(focused),
+            contentAlignment = Alignment.Center
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(36.dp).clip(RoundedCornerShape(com.avio.player.ui.AzRadii.sm))
-                        .background(Brush.linearGradient(listOf(Color(0xFF3A63B8), Color(0xFF1A2C66)))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (channel.displayLogo.isNullOrBlank()) {
-                        Text(initials(channel.name), color = Az.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    } else {
-                        NetImage(
-                            channel.displayLogo, Modifier.fillMaxSize().padding(4.dp),
-                            decodeWidth = 72, decodeHeight = 72
-                        )
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(channel.name, color = Az.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(info?.now?.title ?: tr("Live"), color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+            if (channel.displayLogo.isNullOrBlank()) {
+                Text(initials(channel.name), color = Az.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            } else {
+                NetImage(
+                    channel.displayLogo, Modifier.fillMaxWidth().padding(14.dp),
+                    contentScale = ContentScale.Fit, decodeWidth = 200, decodeHeight = 200
+                )
             }
-            Spacer(Modifier.height(12.dp))
-            val now = info?.now
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // LIVE badge and how far the current programme is.
+            Row(
+                Modifier.align(Alignment.TopStart).padding(6.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(com.avio.player.ui.AzRadii.xs))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFE5484D)))
-                Spacer(Modifier.width(5.dp))
-                Text(tr("LIVE"), color = Color(0xFFE5484D), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(8.dp))
-                val fraction = if (now != null) {
-                    ((System.currentTimeMillis() - now.startMs).toFloat() / (now.endMs - now.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
-                } else 0f
-                Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Az.Secondary)) {
-                    Box(Modifier.fillMaxWidth(fraction).height(3.dp).background(Color(0xFFE5484D)))
-                }
-                if (now != null) {
-                    Spacer(Modifier.width(8.dp))
-                    val f = SimpleDateFormat("HH:mm", Locale.getDefault())
-                    Text("${f.format(Date(now.startMs))} – ${f.format(Date(now.endMs))}", color = Az.Muted, fontSize = 10.sp)
-                }
+                Spacer(Modifier.width(4.dp))
+                Text(tr("LIVE"), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+            if (now != null) {
+                val fraction = ((System.currentTimeMillis() - now.startMs).toFloat() /
+                    (now.endMs - now.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.25f)))
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(fraction).height(4.dp).background(Color(0xFFE5484D)))
             }
         }
+        Spacer(Modifier.height(8.dp))
+        // What is on now (EPG); without a guide the channel name.
+        Text(now?.title ?: channel.name, color = Az.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val caption = if (now != null) {
+            val f = SimpleDateFormat("HH:mm", Locale.getDefault())
+            "${f.format(Date(now.startMs))} – ${f.format(Date(now.endMs))} · ${channel.name}"
+        } else tr("Live")
+        Text(caption, color = Az.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
