@@ -91,6 +91,9 @@ import kotlinx.coroutines.launch
 
 /** Survives leaving the screen for the player, so group and detail stay open. */
 /** One row of the group column: a playlist header or a group (null = all titles). */
+/** Group id of the "Weiterschauen" entry: titles stopped part-way, newest first. */
+private const val CONTINUE_GROUP = "__continue__"
+
 private data class VodGroupEntry(val playlist: PlaylistConfig, val group: VodGroup?, val header: Boolean = false)
 
 class VodState {
@@ -178,11 +181,38 @@ fun VodScreen(
         loading = false
     }
     val searching = searchKey(state.query).length >= 2
-    LaunchedEffect(source.id, kind, state.groupId, state.query, loading, groupsByPlaylist) {
+    // "Weiterschauen": titles of this playlist stopped part-way (the device remembers the spot).
+    var continueItems by remember(source.id, kind) { mutableStateOf<List<VodItem>>(emptyList()) }
+    var continueBadges by remember(source.id, kind) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(source.id, kind, loading) {
+        if (loading) return@LaunchedEffect
+        val episode = Regex("^S\\d+E\\d+")
+        val started = runCatching { com.avio.player.data.PlaybackHistoryRepository(context.applicationContext).all() }
+            .getOrDefault(emptyList())
+            .filter { it.positionMs > 0L && (it.playlistId == null || it.playlistId == source.id) }
+            .filter { (it.subtitle?.let(episode::containsMatchIn) == true) == (kind == VodKind.SERIES) }
+        if (started.isEmpty()) { continueItems = emptyList(); return@LaunchedEffect }
+        val byName = runCatching { catalog.items(null) }.getOrDefault(emptyList()).groupBy { it.name }
+        val found = LinkedHashMap<String, VodItem>()
+        val badges = HashMap<String, String>()
+        started.forEach { h ->
+            val item = byName[h.title]?.firstOrNull() ?: return@forEach
+            if (found.containsKey(item.key)) return@forEach
+            found[item.key] = item
+            val total = com.avio.player.data.DurationStore.get(context, h.url)
+            badges[item.key] = if (kind == VodKind.SERIES && h.subtitle != null) "▶ " + h.subtitle.substringBefore(" ·")
+                else if (total > 0) "▶ " + (h.positionMs * 100 / total) + " %" else "▶"
+        }
+        continueItems = found.values.toList()
+        continueBadges = badges
+        if (continueItems.isEmpty() && state.groupId == CONTINUE_GROUP) state.groupId = null
+    }
+    LaunchedEffect(source.id, kind, state.groupId, state.query, loading, groupsByPlaylist, continueItems) {
         if (loading || error != null) return@LaunchedEffect
         val q = searchKey(state.query)
         gridItems = runCatching {
             if (q.length >= 2) catalog.items(null).filter { searchKey(it.name).contains(q) }
+            else if (state.groupId == CONTINUE_GROUP) continueItems
             else catalog.items(state.groupId)
         }.getOrDefault(emptyList())
     }
@@ -204,11 +234,13 @@ fun VodScreen(
     // Rows of the group column: with several playlists each one gets a header
     // that folds its groups in and out.
     val multi = playlists.size > 1
-    val entries = remember(groupsByPlaylist, multi, state.expanded.toList()) {
+    val continueName = tr("Weiterschauen")
+    val entries = remember(groupsByPlaylist, multi, state.expanded.toList(), continueItems.isNotEmpty(), source.id) {
         playlists.flatMap { p ->
             val header = if (multi) listOf(VodGroupEntry(p, null, header = true)) else emptyList()
             val open = !multi || p.id in state.expanded
-            header + if (open) (listOf<VodGroup?>(null) + (groupsByPlaylist[p.id] ?: emptyList())).map { VodGroupEntry(p, it) } else emptyList()
+            val resume = if (p.id == source.id && continueItems.isNotEmpty()) listOf(VodGroup(CONTINUE_GROUP, continueName)) else emptyList()
+            header + if (open) (resume + listOf<VodGroup?>(null) + (groupsByPlaylist[p.id] ?: emptyList())).map { VodGroupEntry(p, it) } else emptyList()
         }
     }
     // Back from a title: the grid starts where it was, not at the top.
@@ -335,7 +367,8 @@ fun VodScreen(
                                 .flyIn3d(index)
                                 .onFocusChanged { if (it.hasFocus) focusedIndex = index }
                         ) {
-                            PosterCard(item.name, item.posterUrl, item.rating?.let { "★ $it" }) {
+                            PosterCard(item.name, item.posterUrl,
+                                (if (state.groupId == CONTINUE_GROUP) continueBadges[item.key] else null) ?: item.rating?.let { "★ $it" }) {
                                 state.returnFocus = true
                                 state.lastKey = item.key
                                 state.gridIndex = gridState.firstVisibleItemIndex
