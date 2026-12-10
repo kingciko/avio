@@ -106,8 +106,23 @@ internal fun SettingField(
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(com.avio.player.ui.AzRadii.sm)
+    // Coming back from this row's sub-page, or the screen was rebuilt after a change
+    // (text size, colour): the focus returns to this row, retried until it is laid out.
+    val nav = LocalSettingsNav.current
+    val origin = remember { FocusRequester() }
+    if (nav != null) LaunchedEffect(nav.restore) {
+        if (nav.restore == title && nav.stack.isEmpty()) {
+            nav.restore = null
+            repeat(30) {
+                androidx.compose.runtime.withFrameNanos { }
+                if (focused) return@LaunchedEffect
+                runCatching { origin.requestFocus() }
+            }
+        }
+    }
     Row(
         modifier
+            .focusRequester(origin)
             .fillMaxWidth()
             .heightIn(min = 38.dp)
             .then(if (focused) Modifier.neonFocus(true) else Modifier.background(Az.Secondary, shape))
@@ -187,7 +202,7 @@ internal fun <T> ChoiceDialog(
     val nav = LocalSettingsNav.current
     if (nav != null) {
         LaunchedEffect(Unit) {
-            nav.push(title, null) {
+            nav.push(title, title) {
                 OptionsPage(options, selected, label, description, hint, leading, optionFont) { o -> onPick(o); if (!multi) nav.pop() }
             }
             onDismiss()
@@ -254,18 +269,16 @@ internal fun <T> SelectSetting(
     val shown: (@Composable () -> Unit)? = if (leading != null) ({ leading(selected) }) else null
     val nav = LocalSettingsNav.current
     if (nav != null) {
-        val origin = remember { FocusRequester() }
-        // Coming back from this row's page: the focus returns here.
-        LaunchedEffect(nav.restore) {
-            if (nav.restore == title && nav.stack.isEmpty()) { nav.restore = null; focusSoon(origin) }
-        }
         // Up to three choices: OK switches to the next one. More: own page, which stays open after choosing.
         val small = options.size <= 3
-        SettingField(title, label(selected), modifier = Modifier.focusRequester(origin), leading = shown, valueFont = valueFont, arrow = if (small) "" else "›") {
+        SettingField(title, label(selected),
+            leading = shown, valueFont = valueFont, arrow = if (small) "" else "›") {
             val action = {
                 if (small) {
                     val i = options.indexOf(selected)
                     onSelect(options[(i + 1) % options.size])
+                    // A change can rebuild the screen (e.g. text size): keep the focus on this row.
+                    nav.restore = title
                 } else nav.push(title, title) {
                     var current by remember { mutableStateOf(selected) }
                     OptionsPage(options, { it == current }, label, description, hint, leading, optionFont) { current = it; onSelect(it) }
