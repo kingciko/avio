@@ -429,7 +429,9 @@ private fun MovieDetail(
                                 subtitle = info,
                                 streamUrl = playUrl,
                                 favoriteKey = FavoritesRepository.key(playlist.id, "movie:" + item.key),
-                                meta = info
+                                meta = info,
+                                year = meta?.year,
+                                logoTmdbId = meta?.tmdbId
                             )
                         ),
                         startIndex = 0,
@@ -569,7 +571,10 @@ private fun SeriesDetail(
                                 episodeTitle = e.title,
                                 tmdbId = meta?.tmdbId,
                                 season = e.season,
-                                episode = e.number
+                                episode = e.number,
+                                year = meta?.year,
+                                isSeries = true,
+                                logoTmdbId = meta?.tmdbId
                             )
                         }
                         val start = all.indexOfFirst { it.key == episode.key }.coerceAtLeast(0)

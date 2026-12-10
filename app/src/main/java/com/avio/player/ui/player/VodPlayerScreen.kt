@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -107,7 +108,11 @@ data class PlayerEntry(
     val season: Int? = null,
     val episode: Int? = null,
     /** False for catch-up: not saved in "Weiterschauen". */
-    val keepHistory: Boolean = true
+    val keepHistory: Boolean = true,
+    /** For the title logo on the pause screen (TMDB). */
+    val year: String? = null,
+    val isSeries: Boolean = false,
+    val logoTmdbId: String? = null
 )
 
 private class TrackOption(val label: String, val group: Tracks.Group?, val trackIndex: Int, val selected: Boolean)
@@ -883,10 +888,25 @@ private fun PauseScreen(entry: PlayerEntry) {
             )
             .background(Brush.radialGradient(listOf(Color(0x406E8FD0), Color.Transparent), radius = 900f))
     ) {
+        // Official title logo from TMDB; the plain title while it loads or when there is none.
+        val logo by androidx.compose.runtime.produceState<String?>(null, entry.title, entry.logoTmdbId) {
+            value = runCatching {
+                com.avio.player.data.TmdbClient.titleLogo(entry.logoTmdbId, entry.title, entry.year, entry.isSeries)
+            }.getOrNull()
+        }
         Column(
             Modifier.align(Alignment.CenterStart).padding(start = 96.dp, end = 48.dp).widthIn(max = 640.dp)
         ) {
-            Text(
+            val url = logo
+            if (url != null) {
+                coil3.compose.AsyncImage(
+                    model = url,
+                    contentDescription = entry.title,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    alignment = Alignment.CenterStart,
+                    modifier = Modifier.widthIn(max = 520.dp).heightIn(max = 200.dp)
+                )
+            } else Text(
                 entry.title.uppercase(Locale.getDefault()), color = Color.White, fontSize = 54.sp,
                 fontWeight = FontWeight.Black, lineHeight = 58.sp, maxLines = 3, overflow = TextOverflow.Ellipsis
             )

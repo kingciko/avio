@@ -428,8 +428,8 @@ export function createMeta(db, dataDir, options = {}) {
   }
 
   // ---------- TMDB proxy
-  const TMDB_PATH = /^(search\/(movie|tv)|(movie|tv)\/\d{1,9}\/(credits|aggregate_credits|videos|content_ratings|release_dates)|person\/\d{1,9}\/combined_credits|(movie|tv|person)\/\d{1,9})$/;
-  const TMDB_PARAMS = new Set(['query', 'year', 'first_air_date_year', 'language', 'include_video_language', 'page', 'include_adult']);
+  const TMDB_PATH = /^(search\/(movie|tv)|(movie|tv)\/\d{1,9}\/(credits|aggregate_credits|videos|images|content_ratings|release_dates)|person\/\d{1,9}\/combined_credits|(movie|tv|person)\/\d{1,9})$/;
+  const TMDB_PARAMS = new Set(['query', 'year', 'first_air_date_year', 'language', 'include_video_language', 'include_image_language', 'page', 'include_adult']);
   const tmdbInflight = new Map();
 
   async function tmdb(path, params) {

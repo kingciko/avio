@@ -95,6 +95,29 @@ object TmdbClient {
             }
     }
 
+    /**
+     * Official title logo (the stylised name) as a PNG address: app language
+     * first, then English, then one without text language. Null when TMDB has none.
+     */
+    suspend fun titleLogo(tmdbId: String?, title: String, year: String?, series: Boolean): String? {
+        if (!available) return null
+        val id = tmdbId?.takeIf { it.isNotBlank() } ?: findId(title, year, series) ?: return null
+        val lang = AppLanguage.code()
+        val root = get(
+            (if (series) "tv/" else "movie/") + id + "/images",
+            "include_image_language" to listOf(lang, "en", "null").distinct().joinToString(",")
+        ) ?: return null
+        val logos = root.optJSONArray("logos") ?: return null
+        val best = (0 until logos.length()).mapNotNull { logos.optJSONObject(it) }
+            .filter { it.optString("file_path").endsWith(".png") }
+            .sortedWith(compareBy(
+                { when (it.optString("iso_639_1")) { lang -> 0; "en" -> 1; "", "null" -> 2; else -> 3 } },
+                { -it.optDouble("vote_average", 0.0) }
+            ))
+            .firstOrNull() ?: return null
+        return "https://image.tmdb.org/t/p/w500" + best.optString("file_path")
+    }
+
     /** Language of a YouTube trailer as listed by TMDB (ISO 639-1), if known. */
     val videoLanguages = java.util.concurrent.ConcurrentHashMap<String, String>()
 
