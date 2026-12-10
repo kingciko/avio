@@ -38,6 +38,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
@@ -117,9 +118,16 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
                 // Middle: score while live, else "VS"; the league logo above it.
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     fixture.leagueLogo?.let { NetImage(it, Modifier.size(22.dp), contentScale = ContentScale.Fit) }
+                    val score = live && fixture.scoreHome != null && fixture.scoreAway != null
                     Text(
-                        if (live && fixture.scoreHome != null && fixture.scoreAway != null) "${fixture.scoreHome}:${fixture.scoreAway}" else "VS",
-                        color = Az.Text, fontSize = if (live) 18.sp else 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
+                        if (score) "${fixture.scoreHome}:${fixture.scoreAway}" else "VS",
+                        // Sporty: Russo One, slanted, accent-to-white with a hard shadow.
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontFamily = VersusFont, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                            fontSize = if (score) 22.sp else 26.sp, letterSpacing = (-0.5).sp,
+                            brush = Brush.verticalGradient(listOf(Color.White, Az.Accent)),
+                            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.65f), Offset(2f, 3f), 4f)
+                        )
                     )
                 }
             } else {
@@ -158,6 +166,9 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
         )
     }
 }
+
+/** Bold sports face for "VS" and the live score (OFL, see assets/licenses). */
+private val VersusFont = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.avio.player.R.font.russo_one))
 
 /** A team crest, large and upright (at most a little see-through); without a logo the team's initials in a disc. */
 @Composable
