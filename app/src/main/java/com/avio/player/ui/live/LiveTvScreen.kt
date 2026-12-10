@@ -108,7 +108,7 @@ class LiveTvState {
     /** Channel the remote is on in the list: its programme is shown on the right. */
     var focusedChannel by mutableStateOf<LiveChannel?>(null)
     /** The full-screen player just closed: the preview has to pick the picture up again. */
-    var needsReattach = false
+    var needsReattach by mutableStateOf(false)
     /** Stream address in use (the HLS variant after a .ts read error). */
     private var playingUrl: String? = null
 
@@ -293,6 +293,9 @@ fun LiveTvScreen(
     // block the nav and the category column.
     LaunchedEffect(surfaceEpoch) {
         if (surfaceEpoch == 0) return@LaunchedEffect
+        // Two frames: the fullscreen PlayerView must have detached and cleared
+        // its surface before the preview takes the picture back.
+        androidx.compose.runtime.withFrameNanos { }
         androidx.compose.runtime.withFrameNanos { }
         state.needsReattach = true
     }
