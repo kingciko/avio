@@ -118,7 +118,9 @@ data class PlayerEntry(
     /** Jellyfin/Emby/Plex item ("KIND:id"): the position is reported back to the server. */
     val serverKey: String? = null,
     /** "Von vorne": ignore the saved position this time. */
-    val fromStart: Boolean = false
+    val fromStart: Boolean = false,
+    /** Story of the movie or the episode, shown on the pause screen. */
+    val plot: String? = null
 )
 
 private class TrackOption(val label: String, val group: Tracks.Group?, val trackIndex: Int, val selected: Boolean)
@@ -928,6 +930,11 @@ private fun PauseScreen(entry: PlayerEntry) {
                 Spacer(Modifier.height(4.dp))
                 Text(it, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            entry.plot?.let {
+                Spacer(Modifier.height(14.dp))
+                Text(it, color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp, lineHeight = 22.sp,
+                    maxLines = 6, overflow = TextOverflow.Ellipsis)
             }
         }
     }

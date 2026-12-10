@@ -471,7 +471,8 @@ private fun MovieDetail(
                                 year = meta?.year,
                                 logoTmdbId = meta?.tmdbId,
                                 serverKey = com.avio.player.data.ServerProgress.key(playlist.kind, item.key.substringAfter(':')),
-                                fromStart = fromStart
+                                fromStart = fromStart,
+                                plot = meta?.plot
                             )
                         ),
                         startIndex = 0,
@@ -588,7 +589,8 @@ private fun SeriesDetail(
                 isSeries = true,
                 logoTmdbId = meta?.tmdbId,
                 serverKey = com.avio.player.data.ServerProgress.key(playlist.kind, e.key),
-                fromStart = fromStart && e.key == episode.key
+                fromStart = fromStart && e.key == episode.key,
+                plot = e.plot ?: meta?.plot
             )
         }
         val start = all.indexOfFirst { it.key == episode.key }.coerceAtLeast(0)

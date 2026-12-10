@@ -366,7 +366,8 @@ fun HomeScreen(
                                 queue = listOf(
                                     PlayerEntry(
                                         hero.item.name, info, url,
-                                        FavoritesRepository.key(source.id, "movie:" + hero.item.key), meta = info
+                                        FavoritesRepository.key(source.id, "movie:" + hero.item.key), meta = info,
+                                        year = hero.meta?.year, logoTmdbId = hero.meta?.tmdbId, plot = hero.meta?.plot
                                     )
                                 ),
                                 startIndex = 0,

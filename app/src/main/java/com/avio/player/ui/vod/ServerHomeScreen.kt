@@ -98,7 +98,8 @@ fun ServerHomeScreen(
                         year = meta.year,
                         logoTmdbId = meta.tmdbId,
                         startMs = item.positionMs,
-                        serverKey = ServerProgress.key(type.kind, item.id)
+                        serverKey = ServerProgress.key(type.kind, item.id),
+                        plot = meta.plot
                     )
                     openFullscreen { VodPlayerScreen(listOf(entry), 0, source.id, onClose) }
                 } else {
@@ -124,7 +125,8 @@ fun ServerHomeScreen(
                             isSeries = true,
                             logoTmdbId = meta.tmdbId,
                             startMs = if (i == start) item.positionMs else 0L,
-                            serverKey = ServerProgress.key(type.kind, e.key)
+                            serverKey = ServerProgress.key(type.kind, e.key),
+                            plot = e.plot ?: meta.plot
                         )
                     }
                     openFullscreen { VodPlayerScreen(queue, start, source.id, onClose) }

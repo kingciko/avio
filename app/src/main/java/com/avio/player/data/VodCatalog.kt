@@ -57,7 +57,7 @@ data class VodMeta(
 
 data class StreamChoice(val label: String, val url: String)
 
-data class VodEpisode(val title: String, val season: Int, val number: Int, val streamUrl: String, val key: String)
+data class VodEpisode(val title: String, val season: Int, val number: Int, val streamUrl: String, val key: String, val plot: String? = null)
 
 data class VodSeason(val number: Int, val episodes: List<VodEpisode>)
 
@@ -411,7 +411,8 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
             val e = list.optJSONObject(i) ?: return@mapNotNull null
             val epId = e.optString("Id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
             val number = e.optInt("IndexNumber", i + 1)
-            VodEpisode(e.optString("Name", "Folge $number"), e.optInt("ParentIndexNumber", 1), number, jf.stream(epId, token), epId)
+            VodEpisode(e.optString("Name", "Folge $number"), e.optInt("ParentIndexNumber", 1), number, jf.stream(epId, token), epId,
+                e.optString("Overview").takeIf { it.isNotBlank() })
         }
         val seasons = episodes.groupBy { it.season }.toSortedMap().map { (n, eps) -> VodSeason(n, eps.sortedBy { it.number }) }
         return meta to seasons
@@ -488,7 +489,8 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
             val part = e.optJSONArray("Media")?.optJSONObject(0)?.optJSONArray("Part")?.optJSONObject(0)?.optString("key")
                 ?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
             val number = e.optInt("index", i + 1)
-            VodEpisode(e.optString("title", "Folge $number"), e.optInt("parentIndex", 1), number, px.part(part), e.optString("ratingKey"))
+            VodEpisode(e.optString("title", "Folge $number"), e.optInt("parentIndex", 1), number, px.part(part), e.optString("ratingKey"),
+                e.optString("summary").takeIf { it.isNotBlank() })
         }
         val seasons = episodes.groupBy { it.season }.toSortedMap().map { (n, eps) -> VodSeason(n, eps.sortedBy { it.number }) }
         return meta to seasons
@@ -560,7 +562,8 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
                         playlist, XtreamMediaType.SERIES_EPISODE, episodeId,
                         e.optString("container_extension").takeIf(String::isNotBlank)
                     )
-                    VodEpisode(e.optString("title", "Folge $number"), seasonNumber, number, url, episodeId.toString())
+                    VodEpisode(e.optString("title", "Folge $number"), seasonNumber, number, url, episodeId.toString(),
+                        e.optJSONObject("info")?.optString("plot")?.takeIf { it.isNotBlank() && it != "null" })
                 }.sortedBy { it.number }
                 seasons.add(VodSeason(seasonNumber, episodes))
             }
