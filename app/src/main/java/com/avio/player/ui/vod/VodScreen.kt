@@ -163,7 +163,7 @@ fun VodScreen(
     if (source == null) {
         Centered {
             if (playlistsLoaded) Text(tr("Füge zuerst unter Playlists eine Quelle hinzu."), color = Az.Muted)
-            else CircularProgressIndicator(color = Az.Cyan)
+            else com.avio.player.ui.ExpressiveLoading(color = Az.Cyan)
         }
         return
     }
@@ -245,7 +245,7 @@ fun VodScreen(
     if (loading) {
         Centered {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator(color = Az.Cyan)
+                com.avio.player.ui.ExpressiveLoading(color = Az.Cyan)
                 Text(if (kind == VodKind.MOVIES) tr("Filme werden geladen …") else tr("Serien werden geladen …"), color = Az.Muted)
             }
         }
@@ -478,7 +478,7 @@ private fun MovieDetail(
     DetailFrame(item, meta, onBack, below = { DetailExtras(catalog, item, meta, onOpen) }) {
         val url = streamUrl
         if (url == null) {
-            if (error != null) Text(error!!, color = Az.Error) else CircularProgressIndicator(color = Az.Cyan)
+            if (error != null) Text(error!!, color = Az.Error) else com.avio.player.ui.ExpressiveLoading(color = Az.Cyan)
         } else {
             fun play(playUrl: String, fromStart: Boolean = false) {
                 val playlist = catalog.playlist
@@ -648,7 +648,7 @@ private fun SeriesDetail(
         Spacer(Modifier.height(10.dp))
         when {
             list == null && error != null -> Text(error!!, color = Az.Error)
-            list == null -> CircularProgressIndicator(color = Az.Cyan)
+            list == null -> com.avio.player.ui.ExpressiveLoading(color = Az.Cyan)
             list.isEmpty() -> Text(tr("Keine Folgen gefunden."), color = Az.Muted)
             else -> {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -749,19 +749,8 @@ private fun DetailFrame(
 
 @Composable
 private fun ActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Text(tr(label),
-        color = Az.Text,
-        fontWeight = FontWeight.SemiBold,
-        modifier = modifier
-            .then(
-                if (focused) Modifier.neonFocus(true)
-                else Modifier.clip(RoundedCornerShape(com.avio.player.ui.AzRadii.xs)).background(if (primary) Az.Violet else Az.Elevated)
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp)
-    )
+    // Expressive pill button; corners tighten when focused.
+    com.avio.player.ui.PillButton(label, onClick, modifier, primary = primary)
 }
 
 @Composable

@@ -130,7 +130,7 @@ internal fun GroupManager() {
         ))
         val list = groups
         if (list == null) {
-            CircularProgressIndicator(color = Az.Cyan)
+            com.avio.player.ui.ExpressiveLoading(color = Az.Cyan)
             return@SettingsCard
         }
         if (list.isEmpty()) Text(tr("Keine Gruppen."), color = Az.Muted, fontSize = 13.sp)

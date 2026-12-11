@@ -129,12 +129,10 @@ fun FocusRow(
     content: @Composable RowScope.() -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val light = remember(context) { DevicePerf.lightEffects(context) }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .neonFocus(focused, selected, light = light)
+            .expressiveFocus(focused, selected)
             .onFocusChanged { state ->
                 val now = state.isFocused
                 if (now && !focused) onFocused?.invoke()
@@ -396,9 +394,9 @@ fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false, light: Boole
 }
 
 /** Poster/card focus: accent frame. */
-fun Modifier.neonFrame(focused: Boolean): Modifier =
+fun Modifier.neonFrame(focused: Boolean, shape: Shape = RoundedCornerShape(AzRadii.poster)): Modifier =
     if (!focused) this
-    else this.border(FocusRingWidth, Az.Accent, RoundedCornerShape(AzRadii.poster))
+    else this.border(FocusRingWidth, Az.Accent, shape)
 
 /**
  * Posters fly in in 3D the first time they appear: turned away, smaller and

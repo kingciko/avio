@@ -145,7 +145,7 @@ fun ServerHomeScreen(
             Text(error!!, color = Az.Error)
         }
         data == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = Az.Accent)
+            com.avio.player.ui.ExpressiveLoading(color = Az.Accent)
         }
         data.resume.isEmpty() && data.nextUp.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
             Text(tr("Noch nichts angefangen. Filme und Serien findest du in den Bibliotheken oben."), color = Az.Muted)

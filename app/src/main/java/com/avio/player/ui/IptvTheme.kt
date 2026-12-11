@@ -27,11 +27,12 @@ object AzRadii {
     val md = 16.dp
     val lg = 20.dp
     val xl = 24.dp
-    val card = 20.dp
-    val button = 16.dp
-    val poster = 14.dp
-    val dialog = 22.dp
-    val chip = 12.dp
+    // Expressive: rounder cards and pill-shaped buttons and chips.
+    val card = 28.dp
+    val button = 24.dp
+    val poster = 18.dp
+    val dialog = 28.dp
+    val chip = 22.dp
 }
 
 /** Spacing on an 8px grid. */

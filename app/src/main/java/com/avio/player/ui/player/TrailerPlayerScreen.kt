@@ -190,7 +190,7 @@ fun TrailerPlayerScreen(
             .focusable()
     ) {
         AndroidView(modifier = Modifier.fillMaxSize(), factory = { view })
-        if (buffering && error == null) CircularProgressIndicator(color = Az.Cyan, modifier = Modifier.align(Alignment.Center))
+        if (buffering && error == null) com.avio.player.ui.ExpressiveLoading(color = Az.Cyan, modifier = Modifier.align(Alignment.Center))
 
         if (overlay && error == null) {
             Column(

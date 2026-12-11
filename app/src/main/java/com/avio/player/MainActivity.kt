@@ -503,9 +503,14 @@ private fun AzeynApp() {
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .background(com.avio.player.ui.Az.Rail.copy(alpha = 0.96f))
+                            // Expressive: floating, fully rounded navigation bar.
+                            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp)
+                            .background(
+                                com.avio.player.ui.Az.Rail.copy(alpha = 0.96f),
+                                androidx.compose.foundation.shape.RoundedCornerShape(com.avio.player.ui.Expressive.Panel + 8.dp)
+                            )
                             .onFocusChanged { navFocused = it.hasFocus }
-                            .padding(horizontal = 20.dp, vertical = 10.dp)
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
                             .onPreviewKeyEvent { event ->
                                 if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                 when (event.key) {
@@ -1528,7 +1533,7 @@ private fun MediaServerScreen(
                 com.avio.player.ui.TvPill("Erneut versuchen", selected = true) { attempt++ }
             }
         }
-        list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(color = Cyan) }
+        list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { com.avio.player.ui.ExpressiveLoading(color = Cyan) }
         list.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(tr("Auf dem Server gibt es keine Film- oder Serienbibliothek."), color = Muted)
         }

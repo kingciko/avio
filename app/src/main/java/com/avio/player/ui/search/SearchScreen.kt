@@ -175,7 +175,7 @@ fun SearchScreen(
         when {
             source == null -> Text(tr("Füge zuerst unter Playlists eine Quelle hinzu."), color = Az.Muted)
             busy && live.isEmpty() && movies.isEmpty() && series.isEmpty() ->
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Az.Cyan) }
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { com.avio.player.ui.ExpressiveLoading(color = Az.Cyan) }
             normalize(query).length < 2 -> Text(tr("Mindestens 2 Zeichen eingeben."), color = Az.Muted)
             live.isEmpty() && movies.isEmpty() && series.isEmpty() -> Text(tr("Keine Treffer."), color = Az.Muted)
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {

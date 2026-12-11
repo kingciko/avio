@@ -187,7 +187,7 @@ fun LiveTvScreen(
     if (source == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (playlistsLoaded) Text(tr("Füge zuerst in den Einstellungen eine Playlist hinzu."), color = Az.Muted)
-            else CircularProgressIndicator(color = Az.Accent)
+            else com.avio.player.ui.ExpressiveLoading(color = Az.Accent)
         }
         return
     }
@@ -243,7 +243,7 @@ fun LiveTvScreen(
     if (loading) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator(color = Az.Accent)
+                com.avio.player.ui.ExpressiveLoading(color = Az.Accent)
                 Text(tr("Sender werden geladen …"), color = Az.Muted)
             }
         }
@@ -624,7 +624,7 @@ fun LiveTvScreen(
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(AzRadii.poster))
+                    .clip(RoundedCornerShape(com.avio.player.ui.Expressive.Panel))
                     .background(Az.Secondary)
             ) {
                 val preview = state.previewChannel
@@ -682,8 +682,17 @@ fun LiveTvScreen(
                 val now = nowNext?.now
                 if (now != null) {
                     item(key = "now-${now.startMs}") {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(tr("Jetzt"), color = Az.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        // Expressive: tinted "now" card with a pill badge.
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .background(Az.Accent.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                tr("Jetzt"), color = androidx.compose.ui.graphics.Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.background(Az.Accent, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp)
+                            )
                             Text(formatSpan(now), color = Az.Muted, fontSize = 12.sp)
                             Text(now.title, color = Az.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             now.description?.takeIf { it.isNotBlank() }?.let { desc ->

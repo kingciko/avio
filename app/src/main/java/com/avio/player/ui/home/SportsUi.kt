@@ -209,7 +209,7 @@ internal fun SportsOverviewScreen(
         }
         when {
             events == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Az.Cyan)
+                com.avio.player.ui.ExpressiveLoading(color = Az.Cyan)
             }
             bySport.isEmpty() -> Box(Modifier.fillMaxSize().focusable(), contentAlignment = Alignment.Center) {
                 Text(tr("Keine Sportereignisse im Programm gefunden."), color = Az.Muted)

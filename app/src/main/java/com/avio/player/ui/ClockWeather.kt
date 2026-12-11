@@ -74,8 +74,8 @@ fun ClockWeather(modifier: Modifier = Modifier, sample: WeatherNow? = null) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp)) {
             weather?.let { reading ->
                 Text(
-                    "${kotlin.math.round(reading.temperature).toInt()}°C",
-                    color = Az.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold
+                    "${kotlin.math.round(reading.temperature).toInt()}°",
+                    color = Az.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.width(14.dp))
             }

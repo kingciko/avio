@@ -52,21 +52,7 @@ fun AzPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(AzRadii.button)
-    Box(
-        modifier
-            .heightIn(min = 44.dp)
-            .clip(shape)
-            .background(if (enabled) Az.Accent else Az.Secondary)
-            .then(if (focused) Modifier.border(FocusRingWidth, Color.White, shape) else Modifier)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(tr(label), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-    }
+    PillButton(label, onClick, modifier, primary = true, enabled = enabled)
 }
 
 /** Quiet secondary / outline button. */
@@ -77,21 +63,7 @@ fun AzSecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(AzRadii.button)
-    Box(
-        modifier
-            .heightIn(min = 44.dp)
-            .clip(shape)
-            .background(Az.Secondary)
-            .then(if (focused) Modifier.border(FocusRingWidth, Az.Accent, shape) else Modifier)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(tr(label), color = Az.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-    }
+    PillButton(label, onClick, modifier, primary = false, enabled = enabled)
 }
 
 /** Round icon button for fav / play / close. */
@@ -108,7 +80,7 @@ fun AzIconButton(
     Box(
         modifier
             .size(size)
-            .neonFocus(focused, selected)
+            .expressiveFocus(focused, selected, rest = size / 2, focus = size * 0.3f)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -176,7 +148,7 @@ fun AzChannelRow(
     Row(
         modifier
             .fillMaxWidth()
-            .neonFocus(rowFocused, selected)
+            .expressiveFocus(rowFocused, selected)
             .onFocusChanged {
                 val now = it.hasFocus
                 if (now && !rowFocused) onFocused?.invoke()
@@ -280,7 +252,7 @@ fun AzInfoCard(
 @Composable
 fun AzLoader(modifier: Modifier = Modifier, label: String? = null) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        CircularProgressIndicator(color = Az.Accent)
+        ExpressiveLoading(color = Az.Accent)
         label?.let { Text(tr(it), color = Az.Muted, fontSize = 14.sp) }
     }
 }
@@ -336,15 +308,16 @@ fun AzNavTab(
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(AzRadii.chip)
+    // Expressive: the active section is a filled pill; focus makes the shape squarer.
+    val shape = RoundedCornerShape(expressiveCorner(focused, 24.dp, 14.dp))
     Row(
         modifier
-            .heightIn(min = 44.dp)
-            .clip(shape)
+            .heightIn(min = 46.dp)
             .then(
                 when {
-                    focused -> Modifier.border(FocusRingWidth, Az.Accent, shape).background(Az.FocusFill)
-                    active -> Modifier.background(Az.SelectedFill)
+                    active -> Modifier.background(Az.Accent, shape)
+                        .then(if (focused) Modifier.border(FocusRingWidth, Color.White, shape) else Modifier)
+                    focused -> Modifier.background(Az.FocusFill, shape).border(FocusRingWidth, Az.Accent, shape)
                     else -> Modifier
                 }
             )
@@ -358,7 +331,8 @@ fun AzNavTab(
             icon,
             contentDescription = tr(label),
             tint = when {
-                active || focused -> Az.Accent
+                active -> Color.White
+                focused -> Az.Accent
                 else -> Az.Muted
             },
             modifier = Modifier.size(20.dp)
@@ -366,7 +340,8 @@ fun AzNavTab(
         Text(
             tr(label),
             color = when {
-                active || focused -> Az.Text
+                active -> Color.White
+                focused -> Az.Text
                 else -> Az.Muted
             },
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -448,7 +423,7 @@ fun AzConnectionStatePanel(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (state == ConnectionUiState.CONNECTING || state == ConnectionUiState.LOADING) {
-            CircularProgressIndicator(color = tint)
+            ExpressiveLoading(color = tint)
         } else {
             AzStatusChip(title, tint)
         }

@@ -298,7 +298,7 @@ fun HomeScreen(
     }
 
     if (!playlistsLoaded) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Az.Cyan) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { com.avio.player.ui.ExpressiveLoading(color = Az.Cyan) }
         return
     }
     if (source == null) {
@@ -760,13 +760,14 @@ private fun PosterTile(title: String, caption: String?, posterUrl: String?, prog
     val context = LocalContext.current
     val light = remember(context) { DevicePerf.lightEffects(context) }
     FocusTile(112.dp, onClick) { focused ->
-        val shape = Az.cardShape
+        // Expressive: the focused poster's corners spring rounder (no scaling, TV-safe).
+        val shape = RoundedCornerShape(com.avio.player.ui.expressiveCorner(focused, com.avio.player.ui.AzRadii.poster, 30.dp))
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .neonGlow(shape, focused, light = light)
                 .clip(shape)
                 .background(Az.Surface)
-                .neonFrame(focused)
+                .neonFrame(focused, shape)
         ) {
             // Glass placeholder underneath: shows when there is no poster or it fails to load.
             com.avio.player.ui.GlassPlaceholder(Modifier.fillMaxSize(), title)
