@@ -113,7 +113,22 @@ fun SearchScreen(
         busy = false
     }
 
+    // Voice search: the speech recogniser of the device (Google on Android TV), when there is one.
+    val voiceIntent = remember {
+        android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, tr("Sender, Filme, Serien suchen"))
+    }
+    val canSpeak = remember { runCatching { voiceIntent.resolveActivity(context.packageManager) != null }.getOrDefault(false) }
+    val voice = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val text = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!text.isNullOrBlank()) { query = text; editing = false }
+    }
+
     Column(Modifier.fillMaxSize().padding(20.dp)) {
+      androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -135,7 +150,7 @@ fun SearchScreen(
             ),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(com.avio.player.ui.AzRadii.sm),
             // On a TV remote, up/down leave the field instead of moving the cursor.
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.weight(1f)
                 .onFocusChanged { if (it.isFocused && tv && !editing) keyboard?.hide() }
                 .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -149,6 +164,13 @@ fun SearchScreen(
                 }
             }
         )
+        if (canSpeak) {
+            Spacer(Modifier.width(10.dp))
+            FocusRow(onClick = { runCatching { voice.launch(voiceIntent) } }, modifier = Modifier.width(64.dp)) {
+                Text("🎤", fontSize = 22.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+      }
         Spacer(Modifier.size(12.dp))
         when {
             source == null -> Text(tr("Füge zuerst unter Playlists eine Quelle hinzu."), color = Az.Muted)
