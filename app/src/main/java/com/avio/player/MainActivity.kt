@@ -270,6 +270,9 @@ private fun AzeynApp() {
     var navFocused by remember { mutableStateOf(false) }
     // First-run after profile: force playlist / Xtream until one source exists.
     var needsPlaylistSetup by remember { mutableStateOf<Boolean?>(null) }
+    // "Überspringen": the playlist can also come later from the customer portal.
+    val setupPrefs = remember { context.getSharedPreferences("azeyn_settings", android.content.Context.MODE_PRIVATE) }
+    var setupSkipped by remember { mutableStateOf(setupPrefs.getBoolean("setup_skipped", false)) }
     LaunchedEffect(refreshPlaylists) {
         needsPlaylistSetup = repository.all().none { it.kind == "XTREAM" || it.kind == "M3U" }
     }
@@ -436,13 +439,18 @@ private fun AzeynApp() {
                 playlist = preparing!!,
                 onDone = { preparing = null; selected = "Home" }
             )
-        } else if (needsPlaylistSetup == true && !showAdd) {
+        } else if (needsPlaylistSetup == true && !showAdd && !setupSkipped) {
             // First-run playlist gate: reuse the same Login / PhoneSetup form.
             Box(Modifier.fillMaxSize().background(com.avio.player.ui.Az.Bg).padding(com.avio.player.ui.ScreenFit.insets())) {
                 AddPlaylistScreen(
                     initial = null,
                     onBack = { },
                     firstRun = true,
+                    onSkip = {
+                        setupPrefs.edit().putBoolean("setup_skipped", true).apply()
+                        setupSkipped = true
+                        selected = "Home"
+                    },
                     onSave = { config ->
                         scope.launch {
                             runCatching { repository.save(config) }
@@ -456,6 +464,7 @@ private fun AzeynApp() {
                         }
                     }
                 )
+                com.avio.player.ui.DeviceStrip(Modifier.align(Alignment.BottomCenter))
             }
         } else
         androidx.compose.runtime.CompositionLocalProvider(com.avio.player.ui.LocalContentEntry provides contentEntry) {
@@ -642,6 +651,7 @@ private fun AzeynApp() {
                 }
                 }
                 statusMessage?.let { Text(it, color=Cyan, modifier=Modifier.padding(horizontal=20.dp, vertical=8.dp)) }
+                com.avio.player.ui.DeviceStrip()
                 if (!wide && !showAdd) {
                     NavigationBar(containerColor = SurfaceAz) {
                         sections.forEach { item ->
@@ -706,7 +716,8 @@ private fun navIcon(section: String) = when (section) {
     initial: PlaylistConfig? = null,
     onBack: () -> Unit,
     onSave: (PlaylistConfig) -> Unit,
-    firstRun: Boolean = false
+    firstRun: Boolean = false,
+    onSkip: (() -> Unit)? = null
 ) {
     var type by remember(initial?.id){mutableStateOf(when (initial?.kind) { "M3U" -> "M3U URL"; else -> "Xtream Codes" })}
     var name by remember(initial?.id){mutableStateOf(initial?.name.orEmpty())}; var server by remember(initial?.id){mutableStateOf(initial?.endpoint.orEmpty())}
@@ -727,6 +738,15 @@ private fun navIcon(section: String) = when (section) {
         )
         if (firstRun) {
             Text(tr("Als Nächstes brauchst du deine Playlist-URL oder Xtream-Zugangsdaten. Du kannst sie auch per Handy eingeben."), color = Muted, fontSize = 14.sp)
+            if (onSkip != null) {
+                var licenseOpen by remember { mutableStateOf(false) }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.avio.player.ui.TvPill("🔑 Lizenz & Portal", selected = licenseOpen) { licenseOpen = !licenseOpen }
+                    com.avio.player.ui.TvPill("Überspringen ›") { onSkip() }
+                }
+                Text(tr("Playlist auch später im Kundenportal eintragen – mit Geräte-ID und Device Key (unten am Bildschirm)."), color = Muted, fontSize = 13.sp)
+                if (licenseOpen) com.avio.player.ui.LicenseCard()
+            }
         }
         var phoneOpen by remember { mutableStateOf(false) }
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
