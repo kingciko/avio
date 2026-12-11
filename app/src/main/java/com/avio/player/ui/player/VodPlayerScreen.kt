@@ -1014,13 +1014,11 @@ internal fun CircleIcon(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    // Expressive: circle morphs into a squircle when focused.
-    val shape = RoundedCornerShape(com.avio.player.ui.expressiveCorner(focused, 24.dp, 14.dp))
     Box(
         Modifier
             .size(48.dp)
-            .clip(shape)
-            .background(if (focused) Color.White else Color.Transparent, shape)
+            .clip(CircleShape)
+            .background(if (focused) Color.White else Color.Transparent)
             .onFocusChanged { focused = it.isFocused }
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
