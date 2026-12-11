@@ -213,6 +213,7 @@ object License {
             val fields = JSONObject()
                 .put("model", (Build.MANUFACTURER + " " + Build.MODEL).trim().take(80))
                 .put("app_version", BuildConfig.VERSION_NAME)
+                .put("android", Build.VERSION.SDK_INT.toString())
                 .put("device_key", deviceKey(context))
                 .put("enc_key", PortalInbox.publicKey(context))
             val request = authorizedPost(context, "/api/v1/device/hello", fields)

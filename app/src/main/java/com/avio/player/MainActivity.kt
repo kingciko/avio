@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
             android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
             android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         )
+        com.avio.player.data.ErrorReports.install(this)
         com.avio.player.data.UiSizeSetting.load(this)
         com.avio.player.data.ThemeSetting.load(this)
         com.avio.player.data.AccentSetting.load(this)
@@ -185,6 +186,8 @@ class MainActivity : ComponentActivity() {
                 // Playlists / media servers sent from the customer portal: at start and every 3 minutes.
                 LaunchedEffect(Unit) {
                     kotlinx.coroutines.delay(5_000)
+                    // Crash / playback reports from the last run.
+                    com.avio.player.data.ErrorReports.flush(this@MainActivity)
                     while (true) {
                         com.avio.player.data.PortalInbox.sync(this@MainActivity)
                         // During the trial a purchase in the portal should show up quickly.

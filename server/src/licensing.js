@@ -100,7 +100,8 @@ export function signedStatus(db, signer, device) {
     until: s.until,
     plan: s.plan,
     server_time: now,
-    message: settings.app_message || null,
+    // A message for this one device wins over the one for all apps.
+    message: device.message || settings.app_message || null,
     inbox: db.prepare('SELECT COUNT(*) AS n FROM inbox WHERE device_id = ?').get(device.id).n,
     signed_auth: !!device.sign_key
   });
@@ -127,9 +128,11 @@ export function rememberIp(db, deviceId, ip, now = Date.now()) {
 export function hello(db, signer, body, signed = null, ip = null) {
   const model = String(body.model || '').slice(0, 80) || null;
   const version = String(body.app_version || '').slice(0, 30) || null;
+  const android = String(body.android || '').slice(0, 20) || null;
   const now = Date.now();
   if (signed) {
-    db.prepare('UPDATE devices SET model = ?, app_version = ?, last_seen = ? WHERE id = ?').run(model, version, now, signed.id);
+    db.prepare('UPDATE devices SET model = ?, app_version = ?, android = IFNULL(?, android), last_seen = ? WHERE id = ?')
+      .run(model, version, android, now, signed.id);
     if (ip) rememberIp(db, signed.id, ip, now);
     return finishHello(db, signer, body, db.prepare('SELECT * FROM devices WHERE id = ?').get(signed.id));
   }
@@ -139,9 +142,9 @@ export function hello(db, signer, body, signed = null, ip = null) {
   let device = db.prepare('SELECT * FROM devices WHERE device_id = ?').get(deviceId);
   if (!device) {
     const trialDays = Math.max(0, parseInt(getSettings(db).trial_days, 10) || 0);
-    db.prepare(`INSERT INTO devices(device_id, secret_hash, model, app_version, first_seen, last_seen, trial_until)
-                VALUES(?, ?, ?, ?, ?, ?, ?)`)
-      .run(deviceId, sha256(secret), model, version, now, now, now + trialDays * DAY);
+    db.prepare(`INSERT INTO devices(device_id, secret_hash, model, app_version, android, first_seen, last_seen, trial_until)
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(deviceId, sha256(secret), model, version, android, now, now, now + trialDays * DAY);
     logEvent(db, 'device_new', `${deviceId} · ${model || '?'} · ${version || '?'}`);
     device = db.prepare('SELECT * FROM devices WHERE device_id = ?').get(deviceId);
   } else {
@@ -156,8 +159,8 @@ export function hello(db, signer, body, signed = null, ip = null) {
       // This device signs its requests: the bare secret is no longer enough.
       throw new HttpError(401, 'signature_required');
     }
-    db.prepare('UPDATE devices SET model = ?, app_version = ?, last_seen = ? WHERE id = ?')
-      .run(model, version, now, device.id);
+    db.prepare('UPDATE devices SET model = ?, app_version = ?, android = IFNULL(?, android), last_seen = ? WHERE id = ?')
+      .run(model, version, android, now, device.id);
     device = db.prepare('SELECT * FROM devices WHERE id = ?').get(device.id);
   }
   if (ip) rememberIp(db, device.id, ip, now);

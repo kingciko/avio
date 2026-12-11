@@ -73,6 +73,20 @@ object PlaybackDiagnostics {
             override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
                 info.dropped += droppedFrames
             }
+
+            // Goes to the admin panel (without the stream address), to find problems on old devices.
+            override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: androidx.media3.common.PlaybackException) {
+                val detail = buildString {
+                    appendLine("Fehler: " + error.errorCodeName + " (" + error.errorCode + ")")
+                    info.video?.let { appendLine("Video-Decoder: $it") }
+                    info.audio?.let { appendLine("Audio-Decoder: $it") }
+                    player.videoFormat?.let { appendLine("Video: ${it.sampleMimeType} ${it.width}x${it.height} ${it.codecs ?: ""}") }
+                    player.audioFormat?.let { appendLine("Audio: ${it.sampleMimeType} ${it.channelCount} Kanäle ${it.codecs ?: ""}") }
+                    appendLine("Modus: " + com.avio.player.ui.DevicePerf.mode.name)
+                    append(android.util.Log.getStackTraceString(error))
+                }
+                com.avio.player.data.ErrorReports.playback(error.errorCodeName + (error.message?.let { ": $it" } ?: ""), detail)
+            }
         })
     }
 

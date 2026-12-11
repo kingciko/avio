@@ -13,6 +13,7 @@ import { gunzipSync } from 'node:zlib';
 import * as portal from './portal.js';
 import * as shop from './shop.js';
 import * as admin from './admin.js';
+import { addReport, listReports, deleteReports } from './reports.js';
 import { getSettings } from './db.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -107,7 +108,8 @@ export function createApp(options = {}) {
 
     // ---------- app API
     // App calls: signed (new apps) or with the device secret (first contact / old apps).
-    if ((path === '/api/v1/device/hello' || path === '/api/v1/device/inbox' || path === '/api/v1/device/inbox/ack') && m === 'POST') {
+    if ((path === '/api/v1/device/hello' || path === '/api/v1/device/inbox' || path === '/api/v1/device/inbox/ack'
+        || path === '/api/v1/device/report') && m === 'POST') {
       (path === '/api/v1/device/hello' ? limits.hello : limits.inbox).check(ip);
       const raw = await readRaw(req, 32 * 1024);
       let body = {};
@@ -118,6 +120,7 @@ export function createApp(options = {}) {
       const signed = signedDevice(db, req, raw, path);
       if (path === '/api/v1/device/hello') return send(res, 200, hello(db, signer, body, signed, ip));
       if (path === '/api/v1/device/inbox') return send(res, 200, inboxFor(db, body, signed));
+      if (path === '/api/v1/device/report') return send(res, 200, addReport(db, body, signed));
       return send(res, 200, inboxAck(db, body, signed));
     }
     // Data for the app: only for devices with a running trial or licence.
@@ -250,6 +253,10 @@ export function createApp(options = {}) {
       if (sub === 'settings' && m === 'GET') return send(res, 200, admin.readSettings(db, signer.publicKeyRaw));
       if (sub === 'settings' && m === 'PUT') { admin.writeSettings(db, await readJson(req)); return send(res, 200, { ok: true }); }
       if (sub === 'orders' && m === 'GET') return send(res, 200, shop.listOrders(db, Object.fromEntries(url.searchParams)));
+      if (sub === 'reports' && m === 'GET') return send(res, 200, listReports(db, Object.fromEntries(url.searchParams)));
+      if (sub === 'reports' && m === 'DELETE') return send(res, 200, deleteReports(db));
+      match = sub.match(/^reports\/(\d+)$/);
+      if (match && m === 'DELETE') return send(res, 200, deleteReports(db, Number(match[1])));
       if (sub === 'events' && m === 'GET') return send(res, 200, admin.events(db, Number(url.searchParams.get('limit'))));
       if (sub === 'meta' && m === 'GET') return send(res, 200, { ...meta.status(), geo: geo.status() });
       if (sub === 'sports' && m === 'GET') return send(res, 200, { ...meta.sports({ all: true }), status: meta.status() });

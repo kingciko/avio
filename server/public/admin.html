@@ -9,7 +9,7 @@
 <link rel="icon" href="/assets/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/assets/icon-192.png">
 <script src="/assets/theme.js?v=7"></script>
-<link rel="stylesheet" href="/assets/style.css?v=8">
+<link rel="stylesheet" href="/assets/style.css?v=9">
 </head>
 <body>
 
@@ -34,6 +34,7 @@
       <button data-tab="overview" class="on">Übersicht</button>
       <button data-tab="licenses">Lizenzen</button>
       <button data-tab="devices">Geräte</button>
+      <button data-tab="reports">Fehlerberichte</button>
       <button data-tab="orders">Bestellungen</button>
       <button data-tab="sports">Sportdaten</button>
       <button data-tab="settings">Einstellungen</button>
@@ -48,6 +49,18 @@
     <section data-view="overview">
       <h2>Übersicht</h2>
       <div class="grid" id="kpis"></div>
+      <div class="settings-grid mt">
+        <div class="card">
+          <h3 class="h-sm mb">App-Versionen</h3>
+          <p class="muted small">Geräte, die in den letzten 30 Tagen online waren.</p>
+          <div class="bars" id="statVersions"></div>
+        </div>
+        <div class="card">
+          <h3 class="h-sm mb">Android-Versionen</h3>
+          <p class="muted small">Geräte, die in den letzten 30 Tagen online waren.</p>
+          <div class="bars" id="statAndroid"></div>
+        </div>
+      </div>
       <div class="card mt">
         <h3 class="h-sm mb">Letzte Ereignisse</h3>
         <div class="table-wrap"><table><tbody id="recent"></tbody></table></div>
@@ -105,8 +118,27 @@
         </select>
       </div>
       <div class="table-wrap"><table>
-        <thead><tr><th>Geräte-ID</th><th>Status</th><th>Bis</th><th>Lizenz</th><th>Modell</th><th>Version</th><th>Zuletzt online</th><th>IP / Anbieter</th><th>Notiz</th><th></th></tr></thead>
+        <thead><tr><th>Geräte-ID</th><th>Status</th><th>Bis</th><th>Lizenz</th><th>Modell</th><th>Version / Android</th><th>Zuletzt online</th><th>IP / Anbieter</th><th>Notiz</th><th></th></tr></thead>
         <tbody id="deviceRows"></tbody>
+      </table></div>
+    </section>
+
+    <!-- Crash and playback error reports from the apps -->
+    <section data-view="reports" hidden>
+      <div class="head-row">
+        <h2>Fehlerberichte</h2>
+        <button class="btn" type="button" id="reportsClear">Alle löschen</button>
+      </div>
+      <p class="muted">Abstürze und Wiedergabefehler, die die Apps automatisch melden. Gleiche Fehler eines Geräts werden pro Tag zusammengezählt. Stream-Adressen und Zugangsdaten werden vor dem Senden entfernt.</p>
+      <div class="toolbar">
+        <input id="rq" placeholder="Suchen: Fehler, Geräte-ID, Modell, Version">
+        <select id="rkind">
+          <option value="">Alle Arten</option><option value="crash">Absturz</option><option value="playback">Wiedergabe</option><option value="error">Sonstiger Fehler</option>
+        </select>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Zuletzt</th><th>Art</th><th>Fehler</th><th>Anzahl</th><th>Gerät</th><th>Modell</th><th>App</th><th>Android</th><th></th></tr></thead>
+        <tbody id="reportRows"></tbody>
       </table></div>
     </section>
 
@@ -240,6 +272,14 @@
   <div class="row end mt"><button class="btn" id="ipsClose" type="button">Schließen</button></div>
 </dialog>
 
+<!-- Full text of one error report -->
+<dialog id="report" class="wide-dialog">
+  <h3 class="h-sm mb" id="reportTitle"></h3>
+  <p class="muted small" id="reportMeta"></p>
+  <pre class="report-detail mono" id="reportDetail"></pre>
+  <div class="row end mt"><button class="btn" id="reportClose" type="button">Schließen</button></div>
+</dialog>
+
 <!-- Action menu for one row -->
 <dialog id="menu">
   <h3 class="h-sm mb mono" id="menuTitle"></h3>
@@ -247,6 +287,6 @@
   <div class="row end mt"><button class="btn" id="menuClose" type="button">Schließen</button></div>
 </dialog>
 
-<script src="/assets/admin.js?v=7"></script>
+<script src="/assets/admin.js?v=8"></script>
 </body>
 </html>

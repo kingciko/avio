@@ -72,7 +72,14 @@ export function stats(db) {
   const lic = { total: 0, unused: 0, active: 0, expired: 0, revoked: 0 };
   for (const l of db.prepare('SELECT * FROM licenses').all()) { lic.total++; lic[licenseState(l, now)]++; }
   const recent = db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT 12').all();
-  return { devices: count, licenses: lic, recent };
+  // Which app and Android versions the devices of the last 30 days run.
+  const since = now - 30 * DAY;
+  const versions = db.prepare(`SELECT IFNULL(app_version, '?') AS name, COUNT(*) AS n FROM devices
+      WHERE last_seen > ? GROUP BY 1 ORDER BY n DESC LIMIT 15`).all(since);
+  const android = db.prepare(`SELECT IFNULL(android, '?') AS name, COUNT(*) AS n FROM devices
+      WHERE last_seen > ? GROUP BY 1 ORDER BY n DESC LIMIT 15`).all(since);
+  const reports = db.prepare('SELECT COUNT(*) AS n FROM reports WHERE at > ?').get(now - 7 * DAY).n;
+  return { devices: count, licenses: lic, recent, versions, android, reports };
 }
 
 // ---------- licences
@@ -214,6 +221,10 @@ export function updateDevice(db, id, body) {
     }
     case 'note':
       db.prepare('UPDATE devices SET note = ? WHERE id = ?').run(String(body.note || '').trim().slice(0, 500) || null, id);
+      break;
+    case 'message':
+      // Shown as a banner in this app only (empty = the message for all apps again).
+      db.prepare('UPDATE devices SET message = ? WHERE id = ?').run(String(body.message || '').trim().slice(0, 500) || null, id);
       break;
     case 'grant': {
       // A licence made by the admin and put straight on this device.

@@ -288,3 +288,14 @@ textarea { resize: vertical; }
 /* Device IP column and history */
 .ip-cell { min-width: 150px; white-space: normal; line-height: 1.35; }
 dialog.wide-dialog { width: min(860px, calc(100vw - 32px)); }
+
+/* Overview: version statistics */
+.bars { display: grid; gap: 8px; margin-top: 10px; }
+.bar-row { display: grid; grid-template-columns: minmax(90px, 40%) 1fr 40px; align-items: center; gap: 10px; font-size: 14px; }
+.bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { height: 10px; border-radius: 6px; background: var(--line, rgba(127,127,127,.2)); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: 6px; background: var(--accent, #2196F3); }
+.bar-n { text-align: right; font-variant-numeric: tabular-nums; }
+/* Error report details */
+.report-detail { max-height: 60vh; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 12px;
+  padding: 12px; border-radius: 10px; background: rgba(127,127,127,.12); }

@@ -20,7 +20,7 @@ const EVENT = {
   order_mismatch: 'Zahlung: Betrag passt nicht', order_unknown: 'Zahlung zu unbekannter Bestellung',
   order_activation_failed: 'Bezahlt, aber Aktivierung fehlgeschlagen',
   order_refunded: 'Erstattet – Lizenz gesperrt', order_disputed: 'Rückbuchung – Lizenz gesperrt',
-  device_grant: 'Lizenz vom Admin vergeben'
+  device_grant: 'Lizenz vom Admin vergeben', device_message: 'Nachricht an Gerät geändert'
 };
 const ERRORS = {
   login_failed: 'Benutzer oder Passwort falsch.', too_many_requests: 'Zu viele Versuche – bitte kurz warten.',
@@ -162,11 +162,30 @@ loaders.overview = async () => {
       kpi(s.devices.trial, 'In der Testphase'),
       kpi(s.devices.seen24h, 'Online in den letzten 24 Std.'),
       kpi(s.licenses.unused, 'Unbenutzte Codes'),
-      kpi(s.devices.expired, 'Abgelaufen')
+      kpi(s.devices.expired, 'Abgelaufen'),
+      kpi(s.reports, 'Fehlerberichte (7 Tage)')
     );
+    // Width via CSSOM (the page's CSP allows no inline style attributes).
+    const fill = (part) => { const f = el('span', { class: 'bar-fill' }); f.style.width = Math.round(part * 100) + '%'; return f; };
+    const bars = (rows) => {
+      const max = Math.max(1, ...rows.map((r) => r.n));
+      return rows.length ? rows.map((r) => el('div', { class: 'bar-row' },
+        el('span', { class: 'bar-name' }, r.name),
+        el('span', { class: 'bar' }, fill(r.n / max)),
+        el('span', { class: 'bar-n' }, r.n))) : [el('p', { class: 'muted' }, 'Noch keine Daten.')];
+    };
+    $('statVersions').replaceChildren(...bars(s.versions || []));
+    $('statAndroid').replaceChildren(...bars((s.android || []).map((r) => ({ ...r, name: androidName(r.name) }))));
     $('recent').replaceChildren(...s.recent.map(eventRow));
   } catch (e) { fail(e); }
 };
+
+/** "28" -> "Android 9 (API 28)". */
+const ANDROID = { 24: '7.0', 25: '7.1', 26: '8.0', 27: '8.1', 28: '9', 29: '10', 30: '11', 31: '12', 32: '12L', 33: '13', 34: '14', 35: '15', 36: '16', 37: '17' };
+function androidName(sdk) {
+  if (!sdk || sdk === '?') return 'unbekannt (ältere App)';
+  return ANDROID[sdk] ? `Android ${ANDROID[sdk]} (API ${sdk})` : `API ${sdk}`;
+}
 
 function eventRow(ev) {
   return el('tr', {}, el('td', {}, fmtTime(ev.at)), el('td', { class: 'log-kind' }, EVENT[ev.kind] || ev.kind),
@@ -336,6 +355,10 @@ function deviceRow(d) {
       const note = await ask('Notiz', `Notiz zu ${d.device_id}`, d.note || '');
       if (note !== null) act({ action: 'note', note });
     }],
+    ['Nachricht an dieses Gerät …', async () => {
+      const message = await ask('Nachricht an Gerät', `Banner in der App auf ${d.device_id} (leer = wieder die Nachricht an alle)`, d.message || '');
+      if (message !== null) act({ action: 'message', message });
+    }],
     d.license_code ? ['Lizenz vom Gerät lösen', () => act({ action: 'unbind' },
       `Lizenz ${d.license_code} von ${d.device_id} lösen? Der Code wird für ein anderes Gerät frei.`)] : null,
     ['Für Neuinstallation freigeben', () => act({ action: 'reset_secret' },
@@ -354,13 +377,54 @@ function deviceRow(d) {
     el('td', {}, d.state === 'active' && !d.until ? 'unbegrenzt' : fmtDate(d.until)),
     el('td', { class: 'mono' }, d.license_code || '–'),
     el('td', {}, d.model || '–'),
-    el('td', {}, d.app_version || '–'),
+    el('td', { title: d.android ? androidName(d.android) : '' }, d.app_version || '–',
+      d.android ? el('div', { class: 'muted small' }, androidName(d.android)) : null),
     el('td', { title: fmtTime(d.last_seen) }, ago(d.last_seen)),
     el('td', {}, ipCell(d.last_ip, d.geo, () => showIps(d))),
     el('td', { class: 'wrap-text' }, d.note || ''),
     el('td', { class: 'actions' }, menuButton(d.device_id, items))
   );
 }
+
+// ---------- error reports
+
+const KIND = { crash: 'Absturz', playback: 'Wiedergabe', error: 'Fehler' };
+loaders.reports = async () => {
+  try {
+    const rows = await api('reports?' + new URLSearchParams({ q: $('rq').value, kind: $('rkind').value }));
+    $('reportRows').replaceChildren(...(rows.length ? rows.map(reportRow)
+      : [el('tr', {}, el('td', { colspan: 9, class: 'muted' }, 'Keine Fehlerberichte.'))]));
+  } catch (e) { fail(e); }
+};
+function reportRow(r) {
+  return el('tr', {},
+    el('td', { title: 'Zuerst: ' + fmtTime(r.first_at) }, ago(r.at)),
+    el('td', {}, el('span', { class: 'badge ' + (r.kind === 'crash' ? 'blocked' : 'expired') }, KIND[r.kind] || r.kind)),
+    el('td', { class: 'wrap-text' }, el('a', { href: '#', onclick: (e) => { e.preventDefault(); showReport(r); } }, r.title)),
+    el('td', {}, r.count),
+    el('td', { class: 'mono' }, r.device),
+    el('td', {}, r.model || '–'),
+    el('td', {}, r.app_version || '–'),
+    el('td', {}, r.android ? androidName(r.android) : '–'),
+    el('td', { class: 'actions' }, el('button', { class: 'btn small', type: 'button', onclick: async () => {
+      try { await api('reports/' + r.id, { method: 'DELETE' }); loaders.reports(); } catch (e) { fail(e); }
+    } }, 'Löschen'))
+  );
+}
+function showReport(r) {
+  $('reportTitle').textContent = (KIND[r.kind] || r.kind) + ': ' + r.title;
+  $('reportMeta').textContent = `${r.device} · ${r.model || '?'} · App ${r.app_version || '?'} · ${androidName(r.android)} · ${r.count}× · zuletzt ${fmtTime(r.at)}`;
+  $('reportDetail').textContent = r.detail || '(keine Details)';
+  $('report').showModal();
+}
+$('reportClose').addEventListener('click', () => $('report').close());
+$('reportsClear').addEventListener('click', async () => {
+  if (!confirmAction('Alle Fehlerberichte löschen?')) return;
+  try { await api('reports', { method: 'DELETE' }); loaders.reports(); } catch (e) { fail(e); }
+});
+let reportTimer;
+$('rq').addEventListener('input', () => { clearTimeout(reportTimer); reportTimer = setTimeout(loaders.reports, 250); });
+$('rkind').addEventListener('change', () => loaders.reports());
 
 // ---------- orders
 

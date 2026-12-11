@@ -171,6 +171,38 @@ test('admin sees the last IP with provider and the IP history of a device', asyn
   assert.equal(ips.body[0].geo.city, 'Teststadt');
 });
 
+test('error reports: stored without URLs, counted up, listed and deleted; stats and device message', async () => {
+  const id = 'R3PT-9XFA-3MDP';
+  await call('POST', '/api/v1/device/hello', { device_id: id, device_secret: SECRET, model: 'Old Box', app_version: '0.0.110', android: '24' });
+  const report = { device_id: id, device_secret: SECRET, kind: 'playback', app_version: '0.0.110', android: '24',
+    title: 'Source error 2004 at http://iptv.example:8080/live/user/pass/1.ts', detail: 'stack… https://x.y/z?password=geheim' };
+  assert.equal((await call('POST', '/api/v1/device/report', report)).status, 200);
+  assert.equal((await call('POST', '/api/v1/device/report', report)).status, 200);
+  assert.equal((await call('POST', '/api/v1/device/report', { ...report, kind: 'nope' })).status, 400);
+  assert.equal((await call('POST', '/api/v1/device/report', { ...report, device_secret: 'z'.repeat(40) })).status, 403);
+  const list = await adminCall('GET', 'reports?q=R3PT');
+  assert.equal(list.status, 200);
+  assert.equal(list.body.length, 1);
+  assert.equal(list.body[0].count, 2);
+  assert.equal(list.body[0].title, 'Source error 2004 at <url>');
+  assert.doesNotMatch(list.body[0].detail, /geheim|x\.y/);
+  assert.equal(list.body[0].android, '24');
+
+  const stats = await adminCall('GET', 'stats');
+  assert.ok(stats.body.versions.some((v) => v.name === '0.0.110'));
+  assert.ok(stats.body.android.some((v) => v.name === '24'));
+  assert.ok(stats.body.reports >= 1);
+
+  const dev = (await adminCall('GET', 'devices?q=R3PT')).body[0];
+  assert.equal(dev.android, '24');
+  assert.equal((await adminCall('PATCH', 'devices/' + dev.id, { action: 'message', message: 'Nur für dich' })).status, 200);
+  const hello = await call('POST', '/api/v1/device/hello', { device_id: id, device_secret: SECRET });
+  assert.equal(JSON.parse(hello.body.payload).message, 'Nur für dich');
+
+  assert.equal((await adminCall('DELETE', 'reports/' + list.body[0].id)).status, 200);
+  assert.equal((await adminCall('GET', 'reports?q=R3PT')).body.length, 0);
+});
+
 test('activation is rate limited', async () => {
   let last;
   for (let i = 0; i < 14; i++) last = await call('POST', '/api/v1/activate', { device_id: 'K7Q2-9XFA-3MDP', code: 'AVIO-AAAA-BBBB-CCCC' });
