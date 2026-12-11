@@ -19,7 +19,15 @@ class MediaPlayback(context:Context) {
     var playbackStatus by mutableStateOf(com.avio.player.ui.tr("Bereit"))
         private set
 
-    val player:ExoPlayer = ExoPlayer.Builder(context).build().apply {
+    val player:ExoPlayer = ExoPlayer.Builder(context)
+        .setAudioAttributes(
+            androidx.media3.common.AudioAttributes.Builder()
+                .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build(),
+            true
+        )
+        .build().apply {
         setSeekBackIncrementMs(10_000)
         setSeekForwardIncrementMs(10_000)
     }

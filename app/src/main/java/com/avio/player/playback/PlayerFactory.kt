@@ -266,6 +266,15 @@ object PlayerFactory {
             }
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
+            // Takes the audio focus: music/videos of other apps stop when AVIO plays.
+            .setAudioAttributes(
+                androidx.media3.common.AudioAttributes.Builder()
+                    .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                    .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .build(),
+                /* handleAudioFocus = */ true
+            )
+            .setHandleAudioBecomingNoisy(true)
         if (!live) {
             // Movies/series: ASS/SSA subtitles (MKV or external) drawn by libass, with styling.
             val withAss = runCatching {
