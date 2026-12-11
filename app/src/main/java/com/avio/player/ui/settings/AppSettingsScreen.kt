@@ -90,7 +90,7 @@ fun AppSettingsScreen(
                     Text(tr(page?.title ?: category.label), color = Az.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 10.dp))
                     message?.let {
-                        Text(it, color = Az.Accent, fontSize = 14.sp,
+                        Text(it, color = Az.AccentText, fontSize = 14.sp,
                             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                                 .background(Az.Surface, RoundedCornerShape(com.avio.player.ui.AzRadii.sm)).padding(horizontal = 12.dp, vertical = 8.dp))
                     }

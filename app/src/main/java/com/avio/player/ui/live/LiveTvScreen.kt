@@ -503,8 +503,8 @@ fun LiveTvScreen(
                     FocusRow(onClick = {
                         if (open) state.expanded.remove(row.playlist.id) else state.expanded.add(row.playlist.id)
                     }) {
-                        Text(if (open) "▾" else "▸", color = Az.Accent, modifier = Modifier.width(18.dp))
-                        Text(row.playlist.name.uppercase(), color = Az.Accent, fontSize = 12.sp, letterSpacing = 1.sp,
+                        Text(if (open) "▾" else "▸", color = Az.AccentText, modifier = Modifier.width(18.dp))
+                        Text(row.playlist.name.uppercase(), color = Az.AccentText, fontSize = 12.sp, letterSpacing = 1.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     return@itemsIndexed
@@ -560,7 +560,7 @@ fun LiveTvScreen(
                         )
                     }
                 }, modifier = Modifier.width(150.dp)) {
-                    Text("▦  " + tr("TV-Programm"), color = Az.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text("▦  " + tr("TV-Programm"), color = Az.AccentText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -694,7 +694,7 @@ fun LiveTvScreen(
                                 modifier = Modifier.background(Az.Accent, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp)
                             )
                             Text(formatSpan(now), color = Az.Muted, fontSize = 12.sp)
-                            Text(now.title, color = Az.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            Text(now.title, color = Az.AccentText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             now.description?.takeIf { it.isNotBlank() }?.let { desc ->
                                 Text(desc, color = Az.Muted, fontSize = 12.sp, maxLines = 8, overflow = TextOverflow.Ellipsis)
                             }

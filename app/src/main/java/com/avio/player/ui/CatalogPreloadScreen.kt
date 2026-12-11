@@ -67,11 +67,11 @@ fun CatalogPreloadScreen(playlist: PlaylistConfig, onDone: () -> Unit) {
             LinearProgressIndicator(
                 progress = { step.fraction.coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(8.dp),
-                color = Az.Accent,
+                color = Az.AccentText,
                 trackColor = Az.Secondary,
                 drawStopIndicator = {}
             )
-            Text(tr(step.title), color = Az.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+            Text(tr(step.title), color = Az.AccentText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
             Text(step.detail, color = Az.Text, fontSize = 16.sp, textAlign = TextAlign.Center)
             if (finished && errors.isNotEmpty()) {
                 Text(errors.joinToString("\n"), color = Az.Error, fontSize = 13.sp, textAlign = TextAlign.Center)

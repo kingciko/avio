@@ -68,7 +68,7 @@ private fun AccentPickerPreview() {
                     Spacer(Modifier.width(12.dp))
                     Text(name, color = Az.Text, fontSize = 16.sp, modifier = Modifier.weight(1f))
                     if (color == AccentSetting.presets.first().second) {
-                        Text("✓", color = Az.Accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("✓", color = Az.AccentText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

@@ -437,7 +437,7 @@ fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () ->
             )
             badge?.let {
                 Text(
-                    it, color = Az.Accent, fontSize = 11.sp,
+                    it, color = Az.AccentText, fontSize = 11.sp,
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
                         .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(com.avio.player.ui.AzRadii.xs))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
@@ -686,7 +686,7 @@ private fun SeriesDetail(
                         Text("${episode.number}", color = Az.Cyan, modifier = Modifier.width(36.dp))
                         Text(episode.title, color = Az.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f))
-                        if (at > 0L) Text(clockText(at) + "  ", color = Az.Accent, fontSize = 13.sp)
+                        if (at > 0L) Text(clockText(at) + "  ", color = Az.AccentText, fontSize = 13.sp)
                         Text("▶", color = Az.Muted)
                     }
                     Spacer(Modifier.height(4.dp))

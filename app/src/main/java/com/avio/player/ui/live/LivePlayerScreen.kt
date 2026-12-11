@@ -626,7 +626,7 @@ fun LivePlayerScreen(
 
         // Channel number being typed, with the channel it leads to.
         if (wheelOpen && !listOpen && !com.avio.player.playback.PlaybackLifecycle.inPip) {
-            fun channelEntry(i: Int): WheelEntry? = wheelChannels.getOrNull(i)?.let { WheelEntry("${i + 1}", it.name, it.displayLogo) }
+            fun channelEntry(i: Int): WheelEntry? = wheelChannels.getOrNull(i)?.let { WheelEntry(null, it.name, null) }
             fun groupEntry(i: Int): WheelEntry? =
                 if (i !in allGroups.indices) null else WheelEntry(null, allGroups[i]?.name ?: tr("Alle Sender"), null)
             val n = if (wheelGroups) allGroups.size else wheelChannels.size

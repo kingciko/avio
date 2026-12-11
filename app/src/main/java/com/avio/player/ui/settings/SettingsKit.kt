@@ -83,7 +83,7 @@ internal fun SettingsCard(title: String, description: String? = null, content: @
         Modifier.fillMaxWidth().glass(RoundedCornerShape(com.avio.player.ui.AzRadii.card)).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Text(tr(title), color = Az.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        Text(tr(title), color = Az.AccentText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         description?.let { Text(tr(it), color = Az.Muted, fontSize = 12.sp) }
         content()
     }
@@ -157,7 +157,7 @@ private fun OptionRow(text: String, hint: String?, chosen: Boolean, modifier: Mo
                 fontFamily = font, fontWeight = if (font != null) FontWeight.Medium else FontWeight.Normal)
             hint?.let { Text(tr(it), color = Az.Muted, fontSize = 12.sp, maxLines = 2) }
         }
-        Text(if (chosen) "✓" else "", color = Az.Accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(if (chosen) "✓" else "", color = Az.AccentText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -241,12 +241,12 @@ internal fun <T> ChoiceDialog(
                                 fontWeight = if (optionFont != null) FontWeight.Medium else FontWeight.Normal)
                             hint(option)?.let { Text(tr(it), color = Az.Muted, fontSize = 12.sp, maxLines = 2) }
                         }
-                        Text(if (on) "✓" else "", color = Az.Accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(if (on) "✓" else "", color = Az.AccentText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 if (multi) item {
                     FocusRow(onClick = onDismiss) {
-                        Text(tr("Fertig"), color = Az.Accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(tr("Fertig"), color = Az.AccentText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     }
                 }
             }

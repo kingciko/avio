@@ -85,7 +85,7 @@ fun AzIconButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = tr(contentDescription), tint = if (selected) Az.Accent else Az.Text, modifier = Modifier.size(size * 0.45f))
+        Icon(icon, contentDescription = tr(contentDescription), tint = if (selected) Az.AccentText else Az.Text, modifier = Modifier.size(size * 0.45f))
     }
 }
 
@@ -118,7 +118,7 @@ fun AzPosterCard(
                 LinearProgressIndicator(
                     progress = { p },
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp),
-                    color = Az.Accent,
+                    color = Az.AccentText,
                     trackColor = Color.Transparent
                 )
             }
@@ -167,7 +167,7 @@ fun AzChannelRow(
                 LinearProgressIndicator(
                     progress = { p.coerceIn(0f, 1f) },
                     modifier = Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp),
-                    color = Az.Accent,
+                    color = Az.AccentText,
                     trackColor = Az.Secondary
                 )
             }
@@ -176,7 +176,7 @@ fun AzChannelRow(
         // Touch/OK on star toggles favourite; not a separate D-Pad stop.
         Text(
             if (favorite) "★" else "☆",
-            color = if (favorite) Az.Accent else Az.Muted,
+            color = if (favorite) Az.AccentText else Az.Muted,
             fontSize = 18.sp,
             modifier = Modifier
                 .focusable(false)
@@ -196,7 +196,7 @@ fun AzCategoryItem(
     onFocused: (() -> Unit)? = null
 ) {
     FocusRow(onClick = onClick, selected = selected, modifier = modifier, onFocused = onFocused) {
-        Text(label, color = if (selected) Az.Accent else Az.Text, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        Text(label, color = if (selected) Az.AccentText else Az.Text, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -210,7 +210,7 @@ fun AzSectionTitle(title: String, modifier: Modifier = Modifier, action: String?
             var focused by remember { mutableStateOf(false) }
             Text(
                 tr(action),
-                color = if (focused) Az.Accent else Az.Muted,
+                color = if (focused) Az.AccentText else Az.Muted,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier

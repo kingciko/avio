@@ -5,6 +5,7 @@ import androidx.compose.ui.composed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -49,6 +50,16 @@ import com.avio.player.data.ThemeSetting
  */
 object Az {
     private val dark get() = ThemeSetting.isDark
+    private fun readableOnDark(color: Color): Color {
+        if (!dark) return color
+        var c = color
+        repeat(8) {
+            if (c.luminance() >= 0.32f) return c
+            c = androidx.compose.ui.graphics.lerp(c, Color.White, 0.16f)
+        }
+        return c
+    }
+
 
     val Bg: Color get() = if (dark) Color(0xFF15191F) else Color(0xFFF1F3F6)
     val Surface: Color get() = if (dark) Color(0xFF20262E) else Color(0xFFFFFFFF)
@@ -64,8 +75,13 @@ object Az {
 
     val Accent: Color get() = AccentSetting.color
     val AccentSoft: Color get() = androidx.compose.ui.graphics.lerp(Accent, if (dark) Color(0xFF8A9099) else Color(0xFFB0B6BF), 0.35f)
-    /** Accent used for highlights and progress (legacy name kept). */
-    val Cyan: Color get() = Accent
+    /**
+     * Accent for text on the dark UI: dark accents (olive, burgundy, navy …) are
+     * lightened until they read well; the light theme uses the accent as is.
+     */
+    val AccentText: Color get() = readableOnDark(Accent)
+    /** Accent used for highlights, text and progress (legacy name kept): always readable. */
+    val Cyan: Color get() = AccentText
     /** Filled primary controls (legacy name kept). */
     val Violet: Color get() = Accent
     val Error = Color(0xFFE53935)

@@ -57,7 +57,7 @@ fun ChannelWheel(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        OutlinedText(header, style = shadowed(13.sp, Az.Cyan, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        OutlinedText(header, style = shadowed(13.sp, Color.White, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Chevron(up = true, onClick = onUp)
         WheelRow(prev, center = false, groupsMode = groupsMode, onClick = onUp, onArrow = null)
         WheelRow(current, center = true, groupsMode = groupsMode, onClick = onSelect, onArrow = onToggleGroups)
