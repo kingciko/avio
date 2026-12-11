@@ -543,7 +543,26 @@ fun LiveTvScreen(
         ) {
             SectionSearchField(query = state.query, onQueryChange = { state.query = it }, placeholder = tr("Sender suchen"))
             Spacer(Modifier.height(10.dp))
-            Text(tr("Sender"), color = Az.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Sender"), color = Az.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                // Programme guide as a grid for the channels of this list.
+                if (catalog.hasEpg && channels.isNotEmpty()) FocusRow(onClick = {
+                    val list = channels
+                    val start = list.indexOfFirst { it.key == state.previewChannel?.key }.coerceAtLeast(0)
+                    openFullscreen {
+                        EpgGridScreen(
+                            catalog = catalog,
+                            channels = list,
+                            startIndex = start,
+                            onPlay = { i -> openFullscreen(null); playLive(i) },
+                            onCatchup = { channel, program -> playCatchup(channel, program) },
+                            onClose = { openFullscreen(null) }
+                        )
+                    }
+                }, modifier = Modifier.width(150.dp)) {
+                    Text("▦  " + tr("TV-Programm"), color = Az.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
             Spacer(Modifier.height(6.dp))
             LazyColumn(
                 state = channelListState,
