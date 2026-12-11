@@ -337,11 +337,17 @@ fun HomeScreen(
     fun pickEvent(event: com.avio.player.data.SportEvent) {
         // Channels open only shortly before the start, not hours ahead.
         if (!event.canWatch()) {
+            // Not open yet: OK sets (or removes) a reminder 5 minutes before the start.
             val at = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(event.opensAt))
-            android.widget.Toast.makeText(
-                context, tr("Die Sender sind 5 Minuten vor Beginn verfügbar") + " (" + at + ").",
-                android.widget.Toast.LENGTH_SHORT
-            ).show()
+            val channel = event.channels.firstOrNull()
+            val playlistId = playlist?.id
+            val text = if (channel != null && playlistId != null) {
+                val set = com.avio.player.data.Reminders.toggle(
+                    com.avio.player.data.Reminder(playlistId, channel.key, channel.name, event.title, event.startMs, leadMs = 5 * 60_000L)
+                )
+                if (set) tr("Erinnerung gesetzt: 5 Minuten vor Beginn") + " (" + at + ")." else tr("Erinnerung entfernt.")
+            } else tr("Die Sender sind 5 Minuten vor Beginn verfügbar") + " (" + at + ")."
+            android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
             return
         }
         if (event.channels.size == 1) playLive(event.channels.first(), event.channels) else pickedEvent = event

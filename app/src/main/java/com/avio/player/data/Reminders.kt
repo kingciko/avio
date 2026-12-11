@@ -11,7 +11,9 @@ data class Reminder(
     val channelKey: String,
     val channelName: String,
     val title: String,
-    val startMs: Long
+    val startMs: Long,
+    /** How long before the start the reminder comes (sport: 5 minutes). */
+    val leadMs: Long = 60_000L
 ) {
     val id get() = "$playlistId|$channelKey|$startMs"
 }
@@ -34,7 +36,7 @@ object Reminders {
             val array = JSONArray(raw)
             for (i in 0 until array.length()) {
                 val o = array.getJSONObject(i)
-                val r = Reminder(o.getString("p"), o.getString("c"), o.getString("n"), o.getString("t"), o.getLong("s"))
+                val r = Reminder(o.getString("p"), o.getString("c"), o.getString("n"), o.getString("t"), o.getLong("s"), o.optLong("l", 60_000L))
                 if (r.startMs > now - 5 * 60_000L) items.add(r)
             }
         }
@@ -43,7 +45,7 @@ object Reminders {
     private fun save() {
         val array = JSONArray()
         items.forEach {
-            array.put(JSONObject().put("p", it.playlistId).put("c", it.channelKey).put("n", it.channelName).put("t", it.title).put("s", it.startMs))
+            array.put(JSONObject().put("p", it.playlistId).put("c", it.channelKey).put("n", it.channelName).put("t", it.title).put("s", it.startMs).put("l", it.leadMs))
         }
         appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putString("list", array.toString())?.apply()
     }
@@ -60,7 +62,7 @@ object Reminders {
 
     /** The next reminder that is due (starts within a minute), removed from the list. */
     fun takeDue(now: Long = System.currentTimeMillis()): Reminder? {
-        val due = items.filter { it.startMs - now <= 60_000L }.minByOrNull { it.startMs } ?: return null
+        val due = items.filter { it.startMs - now <= it.leadMs }.minByOrNull { it.startMs } ?: return null
         items.remove(due)
         save()
         return if (now - due.startMs < 10 * 60_000L) due else takeDue(now)

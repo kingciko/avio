@@ -147,7 +147,8 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
             )
             // Bottom left: the lock until shortly before the start.
             if (!open) Text(
-                "🔒 " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(event.opensAt)),
+                (if (event.channels.firstOrNull()?.let { c -> com.avio.player.data.Reminders.items.any { it.channelKey == c.key && it.startMs == event.startMs } } == true) "🔔 " else "🔒 ") +
+                    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(event.opensAt)),
                 color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
                     .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(com.avio.player.ui.AzRadii.xs))
