@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,7 +70,7 @@ private fun shadowed(size: androidx.compose.ui.unit.TextUnit, color: Color, weig
         color = color, fontSize = size, fontWeight = weight,
     )
 
-/** Text with a light 50 % dark outline, readable on bright pictures without any background. */
+/** Text with a strong dark shadow (wide glow + tight drop), readable on bright pictures without any background. */
 @Composable
 private fun OutlinedText(
     text: String,
@@ -80,14 +81,15 @@ private fun OutlinedText(
 ) {
     Box(modifier) {
         Text(text, maxLines = maxLines, overflow = overflow, style = style.copy(
-            color = Color.Black.copy(alpha = 0.5f),
-            drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+            shadow = androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset.Zero, 22f)
         ))
-        Text(text, maxLines = maxLines, overflow = overflow, style = style)
+        Text(text, maxLines = maxLines, overflow = overflow, style = style.copy(
+            shadow = androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset(0f, 3f), 8f)
+        ))
     }
 }
 
-/** Thick chevron (up/down/left/right) with a dark outline so it shows on bright pictures. */
+/** Thick chevron (up/down/left/right) with a strong shadow so it shows on bright pictures. */
 @Composable
 private fun ChevronShape(direction: Int, modifier: Modifier, color: Color = Color.White) {
     androidx.compose.foundation.Canvas(modifier) {
@@ -105,7 +107,12 @@ private fun ChevronShape(direction: Int, modifier: Modifier, color: Color = Colo
         }
         val cap = androidx.compose.ui.graphics.StrokeCap.Round
         val join = androidx.compose.ui.graphics.StrokeJoin.Round
-        drawPath(path, Color.Black.copy(alpha = 0.5f), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke + 4f, cap = cap, join = join))
+        // Soft, strong shadow: a few wider, faint strokes below the arrow.
+        for ((extra, a) in listOf(22f to 0.10f, 14f to 0.16f, 8f to 0.24f, 3f to 0.35f)) {
+            translate(top = 3f) {
+                drawPath(path, Color.Black.copy(alpha = a), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke + extra, cap = cap, join = join))
+            }
+        }
         drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = cap, join = join))
     }
 }
@@ -157,7 +164,7 @@ private fun WheelRow(entry: WheelEntry?, center: Boolean, groupsMode: Boolean, o
             ) { NetImage(entry.logo, Modifier.size(if (center) 42.dp else 24.dp)) }
             Spacer(Modifier.width(10.dp))
         }
-        OutlinedText(entry.title, style = shadowed(if (center) 18.sp else 12.sp, Color.White.copy(alpha = alpha),
+        OutlinedText(entry.title, style = shadowed(if (center) 18.sp else 12.sp, Color.White.copy(alpha = if (center) 1f else 0.85f),
             if (center) FontWeight.Bold else FontWeight.Normal),
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (center && onArrow != null) {

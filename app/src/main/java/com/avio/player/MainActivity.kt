@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -1240,7 +1241,7 @@ private fun FavoritesScreen(repository: FavoritesRepository) {
             )
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(filtered, key = { it.key }) { item ->
+            itemsIndexed(filtered, key = { i, x -> "${x.key}#$i" }) { _, item ->
                 var focused by remember { mutableStateOf(false) }
                 Row(
                     Modifier

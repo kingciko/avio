@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -181,7 +182,7 @@ fun SearchScreen(
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (live.isNotEmpty()) {
                     item { Header("Live TV") }
-                    items(live, key = { "l" + it.key }) { channel ->
+                    itemsIndexed(live, key = { i, x -> "l" + x.key + "#" + i }) { _, channel ->
                         ResultRow(channel.name, channel.displayLogo) {
                             val catalog = liveCatalog ?: return@ResultRow
                             openFullscreen {
@@ -199,11 +200,11 @@ fun SearchScreen(
                 }
                 if (movies.isNotEmpty()) {
                     item { Header("Filme") }
-                    items(movies, key = { "m" + it.key }) { movie -> ResultRow(movie.name, movie.posterUrl) { onOpenMovie(movie) } }
+                    itemsIndexed(movies, key = { i, x -> "m" + x.key + "#" + i }) { _, movie -> ResultRow(movie.name, movie.posterUrl) { onOpenMovie(movie) } }
                 }
                 if (series.isNotEmpty()) {
                     item { Header("Serien") }
-                    items(series, key = { "s" + it.key }) { show -> ResultRow(show.name, show.posterUrl) { onOpenSeries(show) } }
+                    itemsIndexed(series, key = { i, x -> "s" + x.key + "#" + i }) { _, show -> ResultRow(show.name, show.posterUrl) { onOpenSeries(show) } }
                 }
             }
         }

@@ -116,7 +116,7 @@ fun EpgGridScreen(
             }
         }
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            itemsIndexed(channels, key = { _, c -> c.key }) { index, channel ->
+            itemsIndexed(channels, key = { i, c -> "${c.key}#$i" }) { index, channel ->
                 val programs by produceState<List<EpgProgram>?>(null, channel.key) {
                     val list = ArrayList<EpgProgram>()
                     if (channel.archiveDays > 0) list += runCatching { catalog.archive(channel) }.getOrDefault(emptyList())

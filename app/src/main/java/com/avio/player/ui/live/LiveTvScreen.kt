@@ -577,7 +577,7 @@ fun LiveTvScreen(
                         )
                     }
                 }
-                itemsIndexed(channels, key = { _, c -> c.key }) { index, channel ->
+                itemsIndexed(channels, key = { i, c -> "${c.key}#$i" }) { index, channel ->
                     val favKey = FavoritesRepository.key(source.id, channel.key)
                     val selected = channel.key == state.focusedChannel?.key || channel.key == state.previewChannel?.key
                     val restoreKey = state.previewChannel?.key ?: state.focusedChannel?.key
