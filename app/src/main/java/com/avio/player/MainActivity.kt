@@ -98,6 +98,13 @@ class MainActivity : ComponentActivity() {
     }
 
     /** The system runs short of memory: free image and programme caches first. */
+    /** Started again from the TV home screen while running (singleTop). */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        com.avio.player.data.TvHome.handle(intent)
+    }
+
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
@@ -136,6 +143,7 @@ class MainActivity : ComponentActivity() {
             android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         )
         com.avio.player.data.ErrorReports.install(this)
+        com.avio.player.data.TvHome.handle(intent)
         com.avio.player.data.UiSizeSetting.load(this)
         com.avio.player.data.ThemeSetting.load(this)
         com.avio.player.data.AccentSetting.load(this)
@@ -231,6 +239,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AzeynApp() {
     var selected by remember { mutableStateOf("Home") }
+    // Opened from the Android TV home screen: the home tab plays the entry.
+    LaunchedEffect(com.avio.player.data.TvHome.pending) {
+        if (com.avio.player.data.TvHome.pending != null) selected = "Home"
+    }
     var showAdd by remember { mutableStateOf(false) }
     var editingPlaylist by remember { mutableStateOf<PlaylistConfig?>(null) }
     var refreshPlaylists by remember { mutableIntStateOf(0) }

@@ -244,6 +244,22 @@ fun HomeScreen(
                 posters[normalize(fav.title)], 0L, DurationStore.get(context, fav.streamUrl)
             )
         }
+        // Android TV / Google TV home screen: "Weiterschauen" and the starred live channels.
+        if (com.avio.player.data.TvHome.supported(context)) {
+            val shelf = continueShelf
+            scope.launch {
+                com.avio.player.data.TvHome.syncContinue(context, shelf.map {
+                    com.avio.player.data.TvHome.Entry(com.avio.player.data.TvHome.code(it.url), it.title, it.subtitle, it.posterUrl, it.positionMs, it.durationMs)
+                })
+                val liveFavs = favorites.filter { it.subtitle == "Live TV" }
+                val channels = if (liveFavs.isEmpty()) emptyList() else
+                    runCatching { com.avio.player.data.Catalogs.live(context, source).channels(null) }.getOrDefault(emptyList())
+                com.avio.player.data.TvHome.syncFavorites(context, liveFavs.map { fav ->
+                    val channel = channels.firstOrNull { FavoritesRepository.key(fav.playlistId, it.key) == fav.key }
+                    com.avio.player.data.TvHome.Entry(com.avio.player.data.TvHome.code(fav.key), fav.title, null, channel?.displayLogo, 0L, 0L)
+                })
+            }
+        }
         if (!firstVisit) return@LaunchedEffect
         // Hero details: first slide immediately; remaining slides stagger in (slower on low-end).
         val picks = newMovies.orEmpty().take(HERO_COUNT)
@@ -331,6 +347,32 @@ fun HomeScreen(
                     onClose = { openFullscreen(null) }
                 )
             }
+        }
+    }
+
+    // Opened from the TV home screen (Play Next row or the AVIO favourites row).
+    val tvLink = com.avio.player.data.TvHome.pending
+    LaunchedEffect(tvLink, continueShelf, source?.id) {
+        val link = tvLink ?: return@LaunchedEffect
+        val code = link.lastPathSegment ?: run { com.avio.player.data.TvHome.pending = null; return@LaunchedEffect }
+        when (link.host) {
+            "continue" -> {
+                val entry = continueShelf.firstOrNull { com.avio.player.data.TvHome.code(it.url) == code } ?: return@LaunchedEffect
+                com.avio.player.data.TvHome.pending = null
+                playShelf(entry)
+            }
+            "live" -> {
+                val src = source ?: return@LaunchedEffect
+                com.avio.player.data.TvHome.pending = null
+                val fav = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { FavoritesRepository(context.applicationContext).all() }.getOrDefault(emptyList())
+                }.firstOrNull { com.avio.player.data.TvHome.code(it.key) == code } ?: return@LaunchedEffect
+                val favPlaylist = repository.all().firstOrNull { it.id == fav.playlistId } ?: src
+                val channel = runCatching { com.avio.player.data.Catalogs.live(context, favPlaylist).channels(null) }.getOrDefault(emptyList())
+                    .firstOrNull { FavoritesRepository.key(fav.playlistId, it.key) == fav.key } ?: return@LaunchedEffect
+                onOpenLive?.invoke(favPlaylist.id, channel) ?: playLive(channel, emptyList())
+            }
+            else -> com.avio.player.data.TvHome.pending = null
         }
     }
 

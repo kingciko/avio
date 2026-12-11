@@ -14,12 +14,18 @@
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="sensorLandscape"
             android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
             android:banner="@drawable/tv_banner" android:label="AVIO"
-            android:supportsPictureInPicture="true"
+            android:supportsPictureInPicture="true" android:launchMode="singleTop"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- Entries on the Android TV home screen (Play Next, AVIO Favoriten). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="avio" />
             </intent-filter>
         </activity>
         <receiver android:name=".data.InstallResultReceiver" android:exported="false" />
