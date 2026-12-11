@@ -178,6 +178,29 @@ fun LivePlayerScreen(
     }
     if (sleepOpen) com.avio.player.ui.player.SleepTimerDialog { sleepOpen = false; showInfo() }
 
+    // Number keys of the remote: type the channel number (position in the list), jumps after a short pause.
+    var numberInput by remember { mutableStateOf("") }
+    var numberMissing by remember { mutableStateOf<String?>(null) }
+    fun jumpToNumber() {
+        val n = numberInput.toIntOrNull()
+        numberInput = ""
+        if (n == null) return
+        if (n in 1..channels.size) {
+            index = n - 1
+            showInfo()
+        } else numberMissing = n.toString()
+    }
+    LaunchedEffect(numberInput) {
+        if (numberInput.isEmpty()) return@LaunchedEffect
+        delay(if (numberInput.length >= 4) 0 else 1600)
+        jumpToNumber()
+    }
+    LaunchedEffect(numberMissing) {
+        if (numberMissing == null) return@LaunchedEffect
+        delay(1800)
+        numberMissing = null
+    }
+
     fun zap(delta: Int) {
         val n = channels.size
         if (n >= 2) index = ((index + delta) % n + n) % n
@@ -229,6 +252,21 @@ fun LivePlayerScreen(
                 return true
             }
             return false
+        }
+        val digit = when (event.key) {
+            Key.Zero, Key.NumPad0 -> '0'; Key.One, Key.NumPad1 -> '1'; Key.Two, Key.NumPad2 -> '2'
+            Key.Three, Key.NumPad3 -> '3'; Key.Four, Key.NumPad4 -> '4'; Key.Five, Key.NumPad5 -> '5'
+            Key.Six, Key.NumPad6 -> '6'; Key.Seven, Key.NumPad7 -> '7'; Key.Eight, Key.NumPad8 -> '8'
+            Key.Nine, Key.NumPad9 -> '9'; else -> null
+        }
+        if (digit != null) {
+            if (numberInput.length < 4 && !(numberInput.isEmpty() && digit == '0')) numberInput += digit
+            numberMissing = null
+            return true
+        }
+        if (numberInput.isNotEmpty() && (event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter)) {
+            jumpToNumber()
+            return true
         }
         when (event.key) {
             Key.DirectionUp, Key.ChannelDown -> {
@@ -458,6 +496,27 @@ fun LivePlayerScreen(
             ) {
                 Text(tr("STREAM-INFO"), color = Az.Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
                 lines.forEach { Text(it, color = Color.White, fontSize = 12.sp) }
+            }
+        }
+
+        // Channel number being typed, with the channel it leads to.
+        if (numberInput.isNotEmpty() || numberMissing != null) {
+            val typed = numberInput.toIntOrNull()
+            val target = typed?.let { channels.getOrNull(it - 1) }
+            Column(
+                Modifier.align(Alignment.TopEnd).padding(28.dp)
+                    .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 22.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.End
+            ) {
+                Text(numberMissing ?: numberInput, color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold)
+                val sub = when {
+                    numberMissing != null -> tr("Kein Sender mit dieser Nummer")
+                    target != null -> target.name
+                    else -> null
+                }
+                if (sub != null) Text(sub, color = Az.Cyan, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(260.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
         }
 
