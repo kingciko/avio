@@ -395,28 +395,8 @@ dialog.wide-dialog { width: min(860px, calc(100vw - 32px)); }
   .landing .foot { margin-top: 48px; }
 }
 
-/* ---------- Light: airy, serif headlines, white cards with soft shadows */
-:root[data-theme="light"] .landing { --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif; }
-:root[data-theme="light"] .landing .hero h1,
-:root[data-theme="light"] .landing .feature h3,
-:root[data-theme="light"] .landing .section-title { font-family: var(--serif); color: #12213f; background: none; -webkit-background-clip: border-box; background-clip: border-box; }
-:root[data-theme="light"] .landing .hero h1 { font-weight: 700; letter-spacing: -0.01em; }
-:root[data-theme="light"] .landing .brand b { background: none; color: #12213f; letter-spacing: .02em; }
-:root[data-theme="light"] .landing .top { border-bottom: 1px solid var(--line); }
+/* ---------- Light: same layout as dark, only lighter colours */
 :root[data-theme="light"] .landing .card.feature { background: #fff; border-color: #e6ebf2; box-shadow: 0 14px 40px -24px rgba(30, 80, 160, .35); }
-:root[data-theme="light"] .feat-icon { background: #e8f1fd; border-color: transparent; border-radius: 50%; }
-:root[data-theme="light"] .feat-bar { display: block; width: 70px; height: 3px; border-radius: 2px; background: var(--accent); margin-top: 22px; }
-:root[data-theme="light"] .landing .hero p.claim-line { color: #5c6675; }
-@media (min-width: 761px) {
-  :root[data-theme="light"] .landing .hero { display: grid; grid-template-columns: auto 1fr; gap: 56px; align-items: center;
-    text-align: left; max-width: 900px; margin: 0 auto; padding: 56px 0 64px; }
-  :root[data-theme="light"] .landing .hero-logo { width: 200px; height: 200px; border-radius: 44px; box-shadow: 0 30px 60px -25px rgba(30, 100, 220, .45); }
-  :root[data-theme="light"] .landing .hero h1 { margin-top: 0; }
-  :root[data-theme="light"] .landing .hero .actions { justify-content: flex-start; }
-}
-@media (max-width: 760px) {
-  :root[data-theme="light"] .landing .hero h1 { font-size: 42px; }
-  :root[data-theme="light"] .feat-icon { color: var(--accent); background: #e8f1fd; box-shadow: none; }
-  :root[data-theme="light"] .feat-bar { display: none; }
-}
+:root[data-theme="light"] .landing .hero-logo { box-shadow: 0 24px 50px -22px rgba(30, 100, 220, .45); }
+@media (min-width: 761px) { :root[data-theme="light"] .feat-icon { background: #e8f1fd; border-color: transparent; } }
 [dir="rtl"] .feat-chev svg, [dir="rtl"] .cta-arrow svg { transform: scaleX(-1); }
