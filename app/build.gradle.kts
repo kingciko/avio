@@ -2,7 +2,6 @@ import java.security.SecureRandom
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -10,7 +9,9 @@ plugins {
 val VERSION_BASE_RUN = 82
 android {
     namespace = "com.avio.player"
-    compileSdk = 36
+    // Material 3 Expressive (material3 1.5) needs SDK 37 to compile against; the app
+    // still runs from Android 7 (minSdk 24) and keeps targetSdk 36 behaviour.
+    compileSdk = 37
     defaultConfig {
         applicationId = "com.avio.player"
         minSdk = 24
@@ -86,11 +87,13 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+}
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 dependencies {
-    // Keep Compose on the Android 36 / AGP 8.13 compatible line.
-    val composeBom = platform("androidx.compose:compose-bom:2025.12.00")
+    // Compose 1.13 / material3 1.5 (Material 3 Expressive); needs AGP 9.1 and compileSdk 37.
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.core:core-ktx:1.16.0")

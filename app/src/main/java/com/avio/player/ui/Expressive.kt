@@ -170,11 +170,19 @@ fun ExpressiveCard(
 
 /**
  * Loading indicator: a soft shape that turns and morphs between a circle and
- * a rounded star, like the Material 3 Expressive loader. Light mode: it only turns.
+ * a rounded star. Full effects use the original Material 3 Expressive
+ * LoadingIndicator; light mode draws the cheaper own shape.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveLoading(modifier: Modifier = Modifier, color: Color = Az.Accent, size: Dp = 48.dp) {
     val motion = Expressive.motion()
+    if (motion) {
+        // The original Material 3 Expressive indicator (shape morphing).
+        androidx.compose.material3.LoadingIndicator(modifier.size(size), color = color)
+        return
+    }
+    // Light mode: own, cheaper turning shape.
     val t = rememberInfiniteTransition(label = "loading")
     val turn by t.animateFloat(0f, 360f, infiniteRepeatable(tween(if (motion) 2200 else 1400, easing = LinearEasing)), label = "turn")
     val morph by t.animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "morph")
