@@ -12,7 +12,11 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** A newer version announced in latest.json. */
-data class UpdateInfo(val versionCode: Long, val versionName: String, val apkUrl: String, val notes: String?)
+data class UpdateInfo(
+    val versionCode: Long, val versionName: String, val apkUrl: String, val notes: String?,
+    /** Universal APK, used when the one for this processor type cannot be downloaded. */
+    val fallbackApkUrl: String? = null
+)
 
 /**
  * In-app update: reads a small latest.json from the update address, e.g.
@@ -120,7 +124,12 @@ object UpdateChecker {
                         direct(address).substringBeforeLast('/') + "/AVIO-" + (values["versionname"] ?: "") + ".apk"
                     } else builtIn(BuildConfig.UPDATE_APK_LINK),
                     notes = values["notes"]?.takeIf { it.isNotBlank() }
-                )
+                ).let { base ->
+                    // Smaller APK for this processor type ("apk_arm64-v8a", "apk_armeabi-v7a"), the universal one as fallback.
+                    val split = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { abi -> values["apk_" + abi.lowercase()]?.takeIf { it.isNotBlank() } }
+                        ?.let { apk -> if (apk.startsWith("http")) apk else direct(address).substringBeforeLast('/') + "/" + apk.trimStart('/') }
+                    if (split != null && split != base.apkUrl) base.copy(apkUrl = split, fallbackApkUrl = base.apkUrl) else base
+                }
                 val installed = installedCode(context)
                 AppLog.i("Update", "Prüfung: verfügbar ${info.versionName} (${info.versionCode}), installiert $installed")
                 info.takeIf { it.versionCode > installed }
@@ -161,7 +170,20 @@ object UpdateChecker {
     suspend fun download(context: Context, info: UpdateInfo, progress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val file = File(context.cacheDir, "update.apk")
         if (info.apkUrl.isBlank()) throw IllegalStateException("Kein Download-Link für das Update hinterlegt.")
-        http.newCall(Request.Builder().url(direct(info.apkUrl)).get().build()).execute().use { response ->
+        try {
+            fetch(info.apkUrl, file, progress)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val fallback = info.fallbackApkUrl ?: throw e
+            AppLog.w("Update", "Passendes APK nicht ladbar, nehme das universelle", e)
+            fetch(fallback, file, progress)
+        }
+        file
+    }
+
+    private fun fetch(url: String, file: File, progress: (Float) -> Unit) {
+        http.newCall(Request.Builder().url(direct(url)).get().build()).execute().use { response ->
             if (!response.isSuccessful) throw IllegalStateException("Download fehlgeschlagen (HTTP ${response.code}).")
             if (response.body.contentType()?.subtype == "html") {
                 throw IllegalStateException("Google Drive hat statt der Datei eine Webseite geliefert – ist die Datei für „Jeder mit dem Link“ freigegeben?")
@@ -181,6 +203,5 @@ object UpdateChecker {
                 }
             }
         }
-        file
     }
 }

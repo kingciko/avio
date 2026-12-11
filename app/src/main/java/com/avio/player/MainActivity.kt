@@ -129,6 +129,8 @@ class MainActivity : ComponentActivity() {
         com.avio.player.data.ThemeSetting.load(this)
         com.avio.player.data.AccentSetting.load(this)
         com.avio.player.ui.FontSetting.load(this)
+        // Performance mode first: background, images and player read it.
+        com.avio.player.ui.DevicePerf.load(this)
         com.avio.player.ui.BackgroundVideoSetting.load(this)
         com.avio.player.data.MediaServers.load(this)
         com.avio.player.data.Profiles.load(this)
@@ -152,7 +154,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             // Intro once per app start (not again after rotation), if enabled.
             var showIntro by androidx.compose.runtime.saveable.rememberSaveable {
-                mutableStateOf(com.avio.player.data.CatalogSettings.introEnabled(this))
+                // Light mode skips the intro film (one decoder less at start on old boxes).
+                mutableStateOf(com.avio.player.data.CatalogSettings.introEnabled(this) &&
+                    com.avio.player.ui.DevicePerf.mode != com.avio.player.ui.PerfMode.LITE)
             }
             // Text, tiles and spacing follow the size chosen in the settings.
             val base = androidx.compose.ui.platform.LocalDensity.current

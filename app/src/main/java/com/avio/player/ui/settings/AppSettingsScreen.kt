@@ -549,8 +549,29 @@ private fun LookTab() {
                     description = "Breite von Gruppen- und Senderliste beim Live-TV-Schauen.") { fit.setListWidth(context, it) }
             }
         },
-        { SettingsCard("Hintergrund") { BackgroundSettings() } }
+        { SettingsCard("Hintergrund") { BackgroundSettings() } },
+        { PerformanceCard() }
     ))
+}
+
+/** Automatic / full / light effects; a change restarts the screen so every part picks it up. */
+@Composable
+private fun PerformanceCard() {
+    val context = LocalContext.current
+    val perf = com.avio.player.ui.DevicePerf
+    val detected = remember(context) { perf.detectedLow(context) }
+    SettingsCard(
+        "Leistung",
+        tr("Sparsam schaltet Glas, Leuchten, Animationen, Intro und Hintergrundvideo ab und hält Bilder und Puffer klein.") + " " +
+            tr(if (detected) "Dieses Gerät wurde als schwächer erkannt." else "Dieses Gerät wurde als leistungsstark erkannt.")
+    ) {
+        SelectSetting("Leistungsmodus", com.avio.player.ui.PerfMode.entries, perf.mode, { tr(it.label) }, hint = { it.hint }) { mode ->
+            if (mode != perf.mode) {
+                perf.setMode(context, mode)
+                (context as? android.app.Activity)?.recreate()
+            }
+        }
+    }
 }
 
 @Composable

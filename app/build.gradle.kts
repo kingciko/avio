@@ -67,6 +67,16 @@ android {
             signingConfig = if (ciKeystore != null) signingConfigs.getByName("azeyn") else signingConfigs.getByName("debug")
         }
     }
+    // One smaller APK per processor type (old boxes are mostly 32-bit ARM) plus the
+    // universal one for everything else. The in-app update picks the matching file.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = true
+        }
+    }
     buildFeatures {
         compose = true
         buildConfig = true

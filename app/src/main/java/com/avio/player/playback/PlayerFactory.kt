@@ -13,10 +13,17 @@ import io.github.peerless2012.ass.media.kt.buildWithAssSupport
 object PlaybackSettings {
     private const val PREFS = "azeyn_settings"
 
-    /** Hardware A/V sync (tunneling). Default: on for TV devices. */
+    /**
+     * Hardware A/V sync (tunneling). Default: on for TV devices from Android 9 on that are
+     * not in the light mode; older boxes often show picture or sound errors with it.
+     */
     fun tunneling(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean("tunneling", com.avio.player.ui.isTvDevice(context))
+            .getBoolean(
+                "tunneling",
+                com.avio.player.ui.isTvDevice(context) && android.os.Build.VERSION.SDK_INT >= 28 &&
+                    !DevicePerf.constrained(context)
+            )
 
     fun setTunneling(context: Context, on: Boolean) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("tunneling", on).apply()
@@ -230,7 +237,10 @@ object PlayerFactory {
                 },
                 if (preview) buffer.rebufferMs.coerceAtMost(1_500) else buffer.rebufferMs
             )
-            .setPrioritizeTimeOverSizeThresholds(true)
+            // Weak boxes (often 1 GB RAM): a size cap wins over the buffer time, so a long
+            // buffer of a 4K stream cannot push the app out of memory.
+            .setPrioritizeTimeOverSizeThresholds(!lowEnd)
+            .apply { if (lowEnd) setTargetBufferBytes(if (preview) 8 * 1024 * 1024 else 32 * 1024 * 1024) }
             .build()
 
         AppLog.i(

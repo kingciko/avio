@@ -87,17 +87,24 @@ jobs:
       - name: Show signing certificate
         run: |
           SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
-          "$SIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -E "SHA-256|DN"
+          "$SIGNER" verify --print-certs app/build/outputs/apk/release/app-universal-release.apk | grep -E "SHA-256|DN"
 
       - name: Name APK by version
         run: |
           VERSION="0.0.$(( GITHUB_RUN_NUMBER - 82 ))"
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
-          cp app/build/outputs/apk/release/app-release.apk "AVIO-$VERSION.apk"
+          OUT=app/build/outputs/apk/release
+          # Universal APK (every device) plus smaller ones per processor type.
+          cp "$OUT/app-universal-release.apk" "AVIO-$VERSION.apk"
+          cp "$OUT/app-armeabi-v7a-release.apk" "AVIO-$VERSION-armeabi-v7a.apk"
+          cp "$OUT/app-arm64-v8a-release.apk" "AVIO-$VERSION-arm64-v8a.apk"
           # For Google Drive: upload both as new versions of the two fixed files.
-          cp app/build/outputs/apk/release/app-release.apk AVIO.apk
-          jq -n --argjson code "$GITHUB_RUN_NUMBER" --arg name "$VERSION" --arg apk "https://avio.cko.pp.ua/AVIO-$VERSION.apk" --arg notes "$(git log -1 --pretty=%s)" \
-            '{versionCode: $code, versionName: $name, apk: $apk, notes: $notes}' > latest.json
+          cp "$OUT/app-universal-release.apk" AVIO.apk
+          ls -la AVIO-*.apk
+          BASE="https://avio.cko.pp.ua"
+          jq -n --argjson code "$GITHUB_RUN_NUMBER" --arg name "$VERSION" --arg apk "$BASE/AVIO-$VERSION.apk" \
+            --arg v7 "$BASE/AVIO-$VERSION-armeabi-v7a.apk" --arg v8 "$BASE/AVIO-$VERSION-arm64-v8a.apk" --arg notes "$(git log -1 --pretty=%s)" \
+            '{versionCode: $code, versionName: $name, apk: $apk, "apk_armeabi-v7a": $v7, "apk_arm64-v8a": $v8, notes: $notes}' > latest.json
           cat latest.json
 
       - name: Upload debug APK
@@ -106,6 +113,8 @@ jobs:
           name: AVIO-${{ env.APP_VERSION }}
           path: |
             AVIO-${{ env.APP_VERSION }}.apk
+            AVIO-${{ env.APP_VERSION }}-armeabi-v7a.apk
+            AVIO-${{ env.APP_VERSION }}-arm64-v8a.apk
             AVIO.apk
             latest.json
           if-no-files-found: error

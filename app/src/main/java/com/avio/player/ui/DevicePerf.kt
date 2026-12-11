@@ -8,12 +8,46 @@ import android.content.Context
  * lifetime so every screen can skip video wallpaper, blur, heavy shadows and
  * extra network work without re-probing ActivityManager.
  */
+/** Settings > Darstellung > Leistung: let the device decide, or force full / light. */
+enum class PerfMode(val label: String, val hint: String) {
+    AUTO("Automatisch", "Nach Arbeitsspeicher des Geräts"),
+    FULL("Volle Effekte", "Glas, Animationen, Hintergrundvideo"),
+    LITE("Sparsam", "Für ältere oder langsame Geräte")
+}
+
 object DevicePerf {
+    private const val PREFS = "azeyn_settings"
+
     @Volatile
     private var constrained: Boolean? = null
 
-    /** True on low-RAM / ~3 GB and below devices where UI jank shows first. */
-    fun constrained(context: Context): Boolean {
+    /** Chosen mode; read once at start (changing it restarts the screen). */
+    @Volatile
+    var mode: PerfMode = PerfMode.AUTO
+        private set
+
+    fun load(context: Context) {
+        mode = runCatching {
+            PerfMode.valueOf(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("perf_mode", null) ?: "AUTO")
+        }.getOrDefault(PerfMode.AUTO)
+    }
+
+    fun setMode(context: Context, value: PerfMode) {
+        mode = value
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("perf_mode", value.name).apply()
+    }
+
+    /** What the device itself is: low RAM / about 3 GB and less. */
+    fun detectedLow(context: Context): Boolean = detect(context)
+
+    /** True when the light mode applies: chosen, or detected on low-RAM / ~3 GB and below devices. */
+    fun constrained(context: Context): Boolean = when (mode) {
+        PerfMode.LITE -> true
+        PerfMode.FULL -> false
+        PerfMode.AUTO -> detect(context)
+    }
+
+    private fun detect(context: Context): Boolean {
         constrained?.let { return it }
         val app = context.applicationContext
         val am = app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
