@@ -212,6 +212,7 @@ object SportsGuide {
     private const val CACHE_MS = 10 * 60_000L
     /** At most this many guide requests to the provider per refresh. */
     private const val MAX_REQUESTS = 120
+    private const val GUIDE_BUDGET_MS = 25_000L
 
     /** Events from now until the end of tomorrow, live first, then by start time. */
     suspend fun events(catalog: LiveCatalog, playlistId: String, force: Boolean = false): List<SportEvent> = withContext(Dispatchers.Default) {
@@ -228,13 +229,21 @@ object SportsGuide {
         val sportsChannels = channels.filter { sportsChannel.containsMatchIn(it.name + " " + groups[it.groupId].orEmpty()) }
         val families = sportsChannels.groupBy { baseName(it.name) }
         val representatives = families.values.map { it.first() }.take(MAX_REQUESTS)
-        val providerGuide = HashMap<String, NowNext?>()
-        val gate = Semaphore(4)
-        coroutineScope {
-            representatives.map { channel ->
-                async(Dispatchers.IO) { gate.withPermit { channel.key to runCatching { catalog.nowNext(channel) }.getOrNull() } }
-            }.awaitAll().forEach { (key, value) -> providerGuide[key] = value }
+        val started = System.currentTimeMillis()
+        // The server's schedule in parallel, not after the provider's guide.
+        val fixturesJob = async(Dispatchers.IO) { runCatching { SportsFixtures.load(force) }.getOrDefault(emptyList()) }
+        // Provider guide of the sports channels: whatever arrived within [GUIDE_BUDGET_MS]
+        // (a slow or unreachable provider must not hold up the sport row for minutes).
+        val providerGuide = java.util.concurrent.ConcurrentHashMap<String, NowNext>()
+        val gate = Semaphore(6)
+        // Started outside this coroutine: a blocking request cannot delay the timeout,
+        // late answers still warm the EPG cache for the next round.
+        val requests = representatives.map { channel ->
+            Catalogs.scope.async {
+                gate.withPermit { runCatching { catalog.nowNext(channel) }.getOrNull()?.let { providerGuide[channel.key] = it } }
+            }
         }
+        kotlinx.coroutines.withTimeoutOrNull(GUIDE_BUDGET_MS) { requests.awaitAll() } ?: AppLog.w("Sport", "Anbieter-EPG zu langsam: ${providerGuide.size} von ${representatives.size} Sendern nach ${GUIDE_BUDGET_MS / 1000} s")
 
         val index = EventIndex()
         for (channel in channels) {
@@ -251,8 +260,9 @@ object SportsGuide {
                 index.add(sport, p, channel, competition("${p.title} ${p.description.orEmpty()}"))
             }
         }
-        val fixtures = runCatching { SportsFixtures.load(force) }.getOrDefault(emptyList())
+        val fixtures = fixturesJob.await()
         val events = withFixtures(index.events(), fixtures, now, channels, end).filter(SportLeagues::wanted).sortedWith(compareByDescending<SportEvent> { it.isLive(now) }.thenBy { it.startMs }.thenBy { it.title })
+        AppLog.i("Sport", "${events.size} Events (${fixtures.size} Spiele, ${providerGuide.size} Sport-Sender mit EPG) in ${System.currentTimeMillis() - started} ms")
         cache = playlistId to (now to events)
         events
     }
