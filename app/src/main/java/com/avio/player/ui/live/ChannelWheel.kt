@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,7 +55,7 @@ fun ChannelWheel(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(header, style = shadowed(13.sp, Az.Cyan, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        OutlinedText(header, style = shadowed(13.sp, Az.Cyan, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Chevron(up = true, onClick = onUp)
         WheelRow(prev, center = false, groupsMode = groupsMode, onClick = onUp, onArrow = null)
         WheelRow(current, center = true, groupsMode = groupsMode, onClick = onSelect, onArrow = onToggleGroups)
@@ -68,8 +67,25 @@ fun ChannelWheel(
 private fun shadowed(size: androidx.compose.ui.unit.TextUnit, color: Color, weight: FontWeight = FontWeight.Normal) =
     androidx.compose.ui.text.TextStyle(
         color = color, fontSize = size, fontWeight = weight,
-        shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.85f), androidx.compose.ui.geometry.Offset(0f, 2f), 6f)
     )
+
+/** Text with a light 50 % dark outline, readable on bright pictures without any background. */
+@Composable
+private fun OutlinedText(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1,
+    overflow: TextOverflow = TextOverflow.Ellipsis
+) {
+    Box(modifier) {
+        Text(text, maxLines = maxLines, overflow = overflow, style = style.copy(
+            color = Color.Black.copy(alpha = 0.5f),
+            drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        ))
+        Text(text, maxLines = maxLines, overflow = overflow, style = style)
+    }
+}
 
 /** Thick chevron (up/down/left/right) with a dark outline so it shows on bright pictures. */
 @Composable
@@ -77,7 +93,7 @@ private fun ChevronShape(direction: Int, modifier: Modifier, color: Color = Colo
     androidx.compose.foundation.Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val stroke = minOf(w, h) * 0.26f
+        val stroke = minOf(w, h) * 0.2f
         val m = stroke / 2f
         val path = androidx.compose.ui.graphics.Path().apply {
             when (direction) {
@@ -89,7 +105,7 @@ private fun ChevronShape(direction: Int, modifier: Modifier, color: Color = Colo
         }
         val cap = androidx.compose.ui.graphics.StrokeCap.Round
         val join = androidx.compose.ui.graphics.StrokeJoin.Round
-        drawPath(path, Color.Black.copy(alpha = 0.55f), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke + 6f, cap = cap, join = join))
+        drawPath(path, Color.Black.copy(alpha = 0.5f), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke + 4f, cap = cap, join = join))
         drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = cap, join = join))
     }
 }
@@ -100,7 +116,7 @@ private fun Chevron(up: Boolean, onClick: () -> Unit) {
         Modifier.width(120.dp).height(40.dp).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        ChevronShape(if (up) 0 else 1, Modifier.width(64.dp).height(30.dp))
+        ChevronShape(if (up) 0 else 1, Modifier.width(52.dp).height(24.dp))
     }
 }
 
@@ -113,12 +129,9 @@ private fun WheelRow(entry: WheelEntry?, center: Boolean, groupsMode: Boolean, o
             .fillMaxWidth(if (center) 1f else 0.86f)
             .height(if (center) 72.dp else 50.dp)
             .then(
-                if (center) Modifier
-                    .shadow(10.dp, shape, clip = false)
-                    .background(Color(0xFF0B1220).copy(alpha = 0.72f), shape)
-                    .background(Az.Accent.copy(alpha = 0.18f), shape)
-                    .border(3.dp, Az.Accent, shape)
-                else Modifier.background(Color(0xFF0B1220).copy(alpha = 0.50f), shape)
+                // No background at all; only a thin frame marks the middle.
+                if (center) Modifier.border(2.dp, Az.Accent.copy(alpha = 0.8f), shape)
+                else Modifier
             )
             .clickable(enabled = entry != null, onClick = onClick)
             .padding(start = 12.dp, end = if (center) 6.dp else 12.dp),
@@ -133,18 +146,18 @@ private fun WheelRow(entry: WheelEntry?, center: Boolean, groupsMode: Boolean, o
             }
         }
         entry.number?.let {
-            Text(it, style = shadowed(if (center) 17.sp else 12.sp, Az.Cyan.copy(alpha = alpha), FontWeight.SemiBold),
+            OutlinedText(it, style = shadowed(if (center) 17.sp else 12.sp, Az.Cyan.copy(alpha = alpha), FontWeight.SemiBold),
                 modifier = Modifier.width(if (center) 40.dp else 32.dp))
         }
         if (entry.logo != null) {
             Box(
                 Modifier.size(if (center) 50.dp else 32.dp)
-                    .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(if (center) 14.dp else 10.dp)).padding(4.dp),
+                    .padding(4.dp),
                 contentAlignment = Alignment.Center
             ) { NetImage(entry.logo, Modifier.size(if (center) 42.dp else 24.dp)) }
             Spacer(Modifier.width(10.dp))
         }
-        Text(entry.title, style = shadowed(if (center) 18.sp else 12.sp, Color.White.copy(alpha = alpha),
+        OutlinedText(entry.title, style = shadowed(if (center) 18.sp else 12.sp, Color.White.copy(alpha = alpha),
             if (center) FontWeight.Bold else FontWeight.Normal),
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (center && onArrow != null) {
