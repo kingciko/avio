@@ -1,5 +1,6 @@
 package com.avio.player.ui
 
+import android.app.ActivityManager
 import android.content.Context
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -18,9 +19,15 @@ object ImageSetup {
         SingletonImageLoader.setSafe { ctx ->
             ImageLoader.Builder(ctx)
                 .memoryCache {
-                    MemoryCache.Builder()
-                        .maxSizePercent(ctx, if (low) 0.12 else 0.22)
-                        .build()
+                    val builder = MemoryCache.Builder()
+                    if (low) {
+                        // Weak boxes: 12 % of the app's memory, at most 32 MB of decoded images.
+                        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                        builder.maxSizeBytes(minOf(am.memoryClass * 1024L * 1024L * 12 / 100, 32L * 1024 * 1024))
+                    } else {
+                        builder.maxSizePercent(ctx, 0.22)
+                    }
+                    builder.build()
                 }
                 .diskCache {
                     DiskCache.Builder()

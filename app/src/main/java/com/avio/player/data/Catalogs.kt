@@ -65,6 +65,13 @@ object Catalogs {
         scope.launch { runCatching { vod(app, playlist, VodKind.SERIES).groups() } }
     }
 
+    /** Low memory: drop what can be loaded again (programme info, extra guide history). */
+    fun trimMemory() {
+        val catalogs = synchronized(this) { live.values.toList() }
+        catalogs.forEach { it.trimMemory() }
+        ExtraEpg.trim()
+    }
+
     @Synchronized
     fun clear() {
         live.clear()

@@ -97,6 +97,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The system runs short of memory: free image and programme caches first. */
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            runCatching { coil3.SingletonImageLoader.get(this).memoryCache?.clear() }
+            com.avio.player.data.Catalogs.trimMemory()
+        }
+    }
+
     override fun onStop() {
         if (com.avio.player.ui.isTvDevice(this) && !com.avio.player.playback.PlaybackLifecycle.inPip) {
             com.avio.player.playback.PlaybackLifecycle.silenceAll()

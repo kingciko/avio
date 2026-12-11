@@ -88,6 +88,12 @@ object ExtraEpg {
     /** Logo from the extra guide for [channel], or null. */
     fun logo(channel: LiveChannel): String? = synchronized(programmes) { matches[channel.key]?.let { logos[it] } }
     private val handledKeys = HashSet<String>()
+    /** After this time the kept programmes run out; see [stale]. */
+    @Volatile
+    private var staleAt = Long.MAX_VALUE
+
+    /** The guide in memory ends in under two hours: call [ensure] again. */
+    fun stale(): Boolean = System.currentTimeMillis() > staleAt && !mutex.isLocked
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -128,9 +134,14 @@ object ExtraEpg {
     suspend fun ensure(context: Context, channels: List<LiveChannel>, groupNames: Map<String, String> = emptyMap(), force: Boolean = false) = mutex.withLock {
         val app = context.applicationContext
         if (!enabled(app)) return@withLock
-        if (force) synchronized(programmes) { programmes.clear(); matches.clear(); logos.clear(); handledKeys.clear() }
+        // Force, or the kept time window runs out soon: read the guides again
+        // (the files on the device are reused while they are fresh).
+        if (force || System.currentTimeMillis() > staleAt) synchronized(programmes) { programmes.clear(); matches.clear(); logos.clear(); handledKeys.clear() }
+        trim()
         val wanted = channels.filter { it.key !in handledKeys }
         if (wanted.isEmpty()) return@withLock
+        val window = Window.of(com.avio.player.ui.DevicePerf.constrained(app))
+        staleAt = window.until - 2 * 60 * 60 * 1000L
         val countryOf = wanted.associate { it.key to countryOf(it.name, groupNames[it.groupId]) }
         // Countries with at least a few channels, most channels first.
         val codes = countryOf.values.filterNotNull().groupingBy { it }.eachCount()
@@ -146,9 +157,9 @@ object ExtraEpg {
             if (open.isEmpty()) continue
             // Prepared by the AVIO server (small JSON), else the full XMLTV file directly.
             val cloud = fromServer(app, code, force)
-            if (cloud != null && runCatching { withContext(Dispatchers.IO) { parseCompact(cloud, open) } }.isSuccess) continue
+            if (cloud != null && runCatching { withContext(Dispatchers.IO) { parseCompact(cloud, open, window) } }.isSuccess) continue
             val file = download(app, code, force) ?: continue
-            runCatching { withContext(Dispatchers.IO) { parse(file, open) } }
+            runCatching { withContext(Dispatchers.IO) { parse(file, open, window) } }
                 .onFailure { AppLog.w("ExtraEpg", "${countryName(code)}: nicht lesbar", it) }
         }
         handledKeys += wanted.map { it.key }
@@ -196,8 +207,41 @@ object ExtraEpg {
         return file
     }
 
+    /**
+     * Which programmes are kept in memory: from 3 hours ago to a day and a half
+     * ahead (12 hours on weak devices), descriptions shortened, repeated titles
+     * shared. Keeps the guide small with big playlists on 1 GB boxes.
+     */
+    private class Window(val from: Long, val until: Long, val descMax: Int) {
+        private val texts = HashMap<String, String>()
+        fun keep(start: Long, stop: Long) = stop > from && start < until
+        fun text(value: String): String = texts.getOrPut(value) { value }
+        fun desc(value: String?): String? = value?.trim()?.take(descMax)?.ifBlank { null }
+        companion object {
+            fun of(low: Boolean): Window {
+                val now = System.currentTimeMillis()
+                return Window(now - 3 * 60 * 60 * 1000L, now + (if (low) 12 else 36) * 60 * 60 * 1000L, if (low) 200 else 400)
+            }
+        }
+    }
+
+    /** Drops programmes that ended more than an hour ago (also on low memory). */
+    fun trim() {
+        val limit = System.currentTimeMillis() - 60 * 60 * 1000L
+        synchronized(programmes) {
+            val it = programmes.entries.iterator()
+            while (it.hasNext()) {
+                val e = it.next()
+                if (e.value.firstOrNull()?.let { p -> p.endMs < limit } == true) {
+                    val rest = e.value.filter { p -> p.endMs >= limit }
+                    if (rest.isEmpty()) it.remove() else e.setValue(rest)
+                }
+            }
+        }
+    }
+
     /** {channels: [{id, names, icon}], programmes: {id: [[startSec, stopSec, title, desc]]}} */
-    private fun parseCompact(file: File, open: List<LiveChannel>) {
+    private fun parseCompact(file: File, open: List<LiveChannel>, window: Window) {
         val byId = HashMap<String, LiveChannel>()
         open.forEach { c -> c.epgId?.lowercase(Locale.ROOT)?.let { byId[it] = c } }
         val byName = HashMap<String, MutableList<LiveChannel>>()
@@ -245,7 +289,7 @@ object ExtraEpg {
                             val desc = if (r.peek() == android.util.JsonToken.NULL) { r.nextNull(); null } else r.nextString()
                             while (r.hasNext()) r.skipValue()
                             r.endArray()
-                            list += EpgProgram(title, start, stop, desc)
+                            if (window.keep(start, stop)) list += EpgProgram(window.text(title), start, stop, window.desc(desc))
                         }
                         r.endArray()
                     }
@@ -265,15 +309,12 @@ object ExtraEpg {
     }
 
     /** Reads channels first, matches them to [open], then keeps only their programmes. */
-    private fun parse(file: File, open: List<LiveChannel>) {
+    private fun parse(file: File, open: List<LiveChannel>, window: Window) {
         val byId = HashMap<String, LiveChannel>()
         open.forEach { c -> c.epgId?.lowercase(Locale.ROOT)?.let { byId[it] = c } }
         val byName = HashMap<String, MutableList<LiveChannel>>()
         open.forEach { c -> keys(c.name).forEach { byName.getOrPut(it) { ArrayList() }.add(c) } }
 
-        val now = System.currentTimeMillis()
-        val from = now - 3 * 60 * 60 * 1000L
-        val until = now + 36 * 60 * 60 * 1000L
         val wantedIds = HashMap<String, MutableList<LiveChannel>>()
         val channelIcons = HashMap<String, String>()
         val found = HashMap<String, MutableList<EpgProgram>>()
@@ -316,12 +357,12 @@ object ExtraEpg {
                             while (!(e == XmlPullParser.END_TAG && parser.depth == depth) && e != XmlPullParser.END_DOCUMENT) {
                                 if (e == XmlPullParser.START_TAG) when (parser.name) {
                                     "title" -> if (title.isEmpty()) title = parser.nextText().trim()
-                                    "desc" -> if (desc == null) desc = parser.nextText().trim().take(400).ifBlank { null }
+                                    "desc" -> if (desc == null) desc = window.desc(parser.nextText())
                                 }
                                 e = parser.next()
                             }
-                            if (start != null && stop != null && stop > from && start < until && title.isNotEmpty()) {
-                                found.getOrPut(channel) { ArrayList() }.add(EpgProgram(title, start, stop, desc))
+                            if (start != null && stop != null && window.keep(start, stop) && title.isNotEmpty()) {
+                                found.getOrPut(channel) { ArrayList() }.add(EpgProgram(window.text(title), start, stop, desc))
                             }
                         }
                     }

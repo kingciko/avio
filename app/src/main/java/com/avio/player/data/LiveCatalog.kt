@@ -56,7 +56,13 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     private var groups: List<LiveGroup> = emptyList()
     private var channels: List<LiveChannel>? = null
     private var byGroup: Map<String?, List<LiveChannel>> = emptyMap()
-    private val epgCache = HashMap<String, Pair<Long, NowNext>>()
+    /** Short EPG per channel, the most recently used [EPG_CACHE_MAX] only. */
+    private val epgCache = object : LinkedHashMap<String, Pair<Long, NowNext>>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, NowNext>>?) = size > EPG_CACHE_MAX
+    }
+
+    /** Low memory: forget the cached programme info (it is fetched again when needed). */
+    fun trimMemory() = synchronized(epgCache) { epgCache.clear() }
 
     val hasEpg: Boolean get() = isXtream || ExtraEpg.anyEnabled(appContext)
 
@@ -342,6 +348,11 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     // ---- programme info (Xtream short EPG) ----
 
     suspend fun nowNext(channel: LiveChannel): NowNext? {
+        // The app ran for a long time: load the next part of the extra guide.
+        if (ExtraEpg.stale()) channels?.let { list ->
+            val names = groups.associate { it.id to it.name }
+            Catalogs.scope.launch { runCatching { ExtraEpg.ensure(appContext, list, names) } }
+        }
         val provider = providerNowNext(channel)
         // Nothing from the provider: the extra guide (Germany/Turkey) fills in.
         return if (provider == null || (provider.now == null && provider.next == null)) ExtraEpg.nowNext(channel) ?: provider else provider
@@ -351,7 +362,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
         val streamId = channel.xtreamStreamId ?: return null
         if (!isXtream) return null
         val nowMs = System.currentTimeMillis()
-        epgCache[channel.key]?.let { (savedAt, value) ->
+        synchronized(epgCache) { epgCache[channel.key] }?.let { (savedAt, value) ->
             if (nowMs - savedAt < EPG_TTL_MS) return value
         }
         val programs = try {
@@ -365,7 +376,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
             next = upcoming.firstOrNull(),
             later = upcoming.drop(1).take(12)
         )
-        epgCache[channel.key] = nowMs to result
+        synchronized(epgCache) { epgCache[channel.key] = nowMs to result }
         return result
     }
 
@@ -409,6 +420,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
         const val FAVORITES_GROUP = "__favorites__"
         const val MAX_AGE_MS = 24L * 60L * 60L * 1000L
         private const val EPG_TTL_MS = 5L * 60L * 1000L
+        private const val EPG_CACHE_MAX = 400
         private val VIDEO_FILE = Regex("\\.(mp4|mkv|avi|mov|wmv|flv|webm|m4v)$")
     }
 }
