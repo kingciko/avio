@@ -893,17 +893,16 @@ private fun InfoBar(
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit = {}
 ) {
-    // Expressive: the info bar floats as a rounded card above the picture.
-    Column(modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
+    Column(modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF0B1220).copy(alpha = 0.78f), RoundedCornerShape(com.avio.player.ui.Expressive.Card))
-                .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 14.dp),
+                .background(Color.Black.copy(alpha = 0.5f))
+                .padding(start = 24.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(58.dp).background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp)).padding(6.dp),
+                Modifier.size(58.dp).background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp)).padding(6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 NetImage(channel.displayLogo, Modifier.fillMaxSize())
@@ -918,8 +917,8 @@ private fun InfoBar(
                     if (quality != null) {
                         Spacer(Modifier.width(8.dp))
                         Text(quality, color = Az.Cyan, fontSize = 9.sp,
-                            modifier = Modifier.background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(50))
-                                .padding(horizontal = 7.dp, vertical = 1.dp))
+                            modifier = Modifier.background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(5.dp))
+                                .padding(horizontal = 5.dp, vertical = 1.dp))
                     }
                 }
                 val now = nowNext?.now
@@ -958,10 +957,7 @@ private fun InfoBar(
             Spacer(Modifier.width(16.dp))
             Column(horizontalAlignment = Alignment.End) {
                 Text(clock(System.currentTimeMillis()), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
-                Row(
-                    Modifier.background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(50)).padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) { actions() }
+                actions()
             }
         }
     }

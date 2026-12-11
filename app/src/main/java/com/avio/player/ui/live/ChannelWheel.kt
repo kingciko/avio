@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -129,48 +130,42 @@ private fun Chevron(up: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun WheelRow(entry: WheelEntry?, center: Boolean, groupsMode: Boolean, onClick: () -> Unit, onArrow: (() -> Unit)?) {
-    val shape = RoundedCornerShape(if (center) 26.dp else 20.dp)
     Row(
         Modifier
-            // Neighbours narrower and lower: looks like they turn away (no 3D layer, TV-safe).
-            .fillMaxWidth(if (center) 1f else 0.86f)
+            // Neighbours further right, smaller and lower: they sit on the curve of a wheel
+            // (no 3D layer, TV-safe). No background and no frame.
+            .padding(start = if (center) 0.dp else 56.dp)
+            .fillMaxWidth()
             .height(if (center) 72.dp else 50.dp)
-            .then(
-                // No background at all; only a thin frame marks the middle.
-                if (center) Modifier.border(2.dp, Az.Accent.copy(alpha = 0.8f), shape)
-                else Modifier
-            )
             .clickable(enabled = entry != null, onClick = onClick)
             .padding(start = 12.dp, end = if (center) 6.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (entry == null) return@Row
-        val alpha = if (center) 1f else 0.7f
+        // Opacity: middle 85 %, neighbours 60 %.
+        val alpha = if (center) 0.85f else 0.6f
         if (center && groupsMode && onArrow != null) {
             // Back to the channels.
             Box(Modifier.size(40.dp).clickable(onClick = onArrow), contentAlignment = Alignment.Center) {
-                ChevronShape(3, Modifier.width(16.dp).height(28.dp))
+                ChevronShape(3, Modifier.width(16.dp).height(28.dp), Color.White.copy(alpha = alpha))
             }
-        }
-        entry.number?.let {
-            OutlinedText(it, style = shadowed(if (center) 17.sp else 12.sp, Az.Cyan.copy(alpha = alpha), FontWeight.SemiBold),
-                modifier = Modifier.width(if (center) 40.dp else 32.dp))
         }
         if (entry.logo != null) {
             Box(
                 Modifier.size(if (center) 50.dp else 32.dp)
+                    .alpha(alpha)
                     .padding(4.dp),
                 contentAlignment = Alignment.Center
             ) { NetImage(entry.logo, Modifier.size(if (center) 42.dp else 24.dp)) }
             Spacer(Modifier.width(10.dp))
         }
-        OutlinedText(entry.title, style = shadowed(if (center) 18.sp else 12.sp, Color.White.copy(alpha = if (center) 1f else 0.85f),
+        OutlinedText(entry.title, style = shadowed(if (center) 18.sp else 12.sp, Color.White.copy(alpha = alpha),
             if (center) FontWeight.Bold else FontWeight.Normal),
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (center && onArrow != null) {
             // Right arrow: open the groups (in the groups: open this group).
             Box(Modifier.size(48.dp).clickable(onClick = if (groupsMode) onClick else onArrow), contentAlignment = Alignment.Center) {
-                ChevronShape(2, Modifier.width(20.dp).height(34.dp))
+                ChevronShape(2, Modifier.width(20.dp).height(34.dp), Color.White.copy(alpha = alpha))
             }
         }
     }
