@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Playlists and streams are often plain http, so cleartext stays allowed (as before
+  with usesCleartextTraffic). The Let's Encrypt roots are added on top of the system
+  ones: Android 7.0 and older Fire OS do not know ISRG Root X1/X2, so https servers
+  with a Let's Encrypt certificate (licence server, many providers) would fail there.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+            <certificates src="@raw/isrg_root_x2" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

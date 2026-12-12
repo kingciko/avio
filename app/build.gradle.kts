@@ -2,17 +2,18 @@ import java.security.SecureRandom
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 /** CI run number that corresponds to version 0.0.0. */
 val VERSION_BASE_RUN = 82
 android {
-    namespace = "com.azeyn.player"
-    compileSdk = 36
+    namespace = "com.avio.player"
+    // Material 3 Expressive (material3 1.5) needs SDK 37 to compile against; the app
+    // still runs from Android 7 (minSdk 24) and keeps targetSdk 36 behaviour.
+    compileSdk = 37
     defaultConfig {
-        applicationId = "com.azeyn.player"
+        applicationId = "com.avio.player"
         minSdk = 24
         targetSdk = 36
         // CI numbers builds so a newer APK can always install over an older one.
@@ -67,6 +68,16 @@ android {
             signingConfig = if (ciKeystore != null) signingConfigs.getByName("azeyn") else signingConfigs.getByName("debug")
         }
     }
+    // One smaller APK per processor type (old boxes are mostly 32-bit ARM) plus the
+    // universal one for everything else. The in-app update picks the matching file.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = true
+        }
+    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -76,11 +87,13 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+}
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 dependencies {
-    // Keep Compose on the Android 36 / AGP 8.13 compatible line.
-    val composeBom = platform("androidx.compose:compose-bom:2025.12.00")
+    // Compose 1.13 / material3 1.5 (Material 3 Expressive); needs AGP 9.1 and compileSdk 37.
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.core:core-ktx:1.16.0")
@@ -112,6 +125,8 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
     implementation("androidx.datastore:datastore-preferences:1.2.0")
+    // Android TV home screen: Play Next row and an own favourites row.
+    implementation("androidx.tvprovider:tvprovider:1.0.0")
     // QR code for typing the playlist on a phone.
     implementation("com.google.zxing:core:3.5.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")

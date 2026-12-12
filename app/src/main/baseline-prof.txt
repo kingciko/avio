@@ -1,0 +1,6 @@
+# AVIO start profile: Android compiles the app's own code ahead of time when the
+# APK is installed (via profileinstaller, also for sideloaded APKs), so the first
+# start and scrolling run without the slow interpreter on older CPUs.
+# The libraries (Compose, Media3, Coil, OkHttp) bring their own profiles.
+HSPLcom/avio/player/**;->**(**)**
+Lcom/avio/player/**;
