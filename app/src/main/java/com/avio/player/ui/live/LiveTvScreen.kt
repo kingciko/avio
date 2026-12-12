@@ -661,7 +661,7 @@ fun LiveTvScreen(
                     // Idle: Avio logo fills the entire preview pane.
                     Image(
                         painter = painterResource(R.drawable.avio_icon),
-                        contentDescription = tr("Avio"),
+                        contentDescription = tr("rlim"),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )

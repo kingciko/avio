@@ -109,7 +109,7 @@ fun LicensesPanel(onDismiss: () -> Unit) {
             Column(Modifier.width(320.dp).fillMaxHeight()) {
                 Text(tr("Open-Source-Lizenzen"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
-                Text(tr("AVIO nutzt diese freien Komponenten. Danke an alle Entwickler!"), color = Az.Muted, fontSize = 13.sp)
+                Text(tr("rlim nutzt diese freien Komponenten. Danke an alle Entwickler!"), color = Az.Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(OssEntries) { i, item ->
@@ -199,10 +199,10 @@ fun PrivacyPanel(onDismiss: () -> Unit) {
             ) { if (qr != null) Image(qr.asImageBitmap(), "QR-Code", Modifier.size(180.dp)) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("Datenschutz"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(tr("AVIO hat kein Konto, keine Werbung und kein Tracking. Playlists, Favoriten und Verlauf bleiben auf diesem Gerät, Zugangsdaten werden dort verschlüsselt gespeichert."), color = Az.Muted, fontSize = 14.sp)
+                Text(tr("rlim hat kein Konto, keine Werbung und kein Tracking. Playlists, Favoriten und Verlauf bleiben auf diesem Gerät, Zugangsdaten werden dort verschlüsselt gespeichert."), color = Az.Muted, fontSize = 14.sp)
                 Text(tr("Für Zusatzfunktionen fragt die App diese Dienste direkt an: TMDB (Filminfos, Poster), YouTube (Trailer), epgshare01 (Zusatz-EPG), Open-Meteo (Wetter), OpenSubtitles (Untertitel) und TheIntroDB (Intro überspringen). Dabei sieht der jeweilige Dienst deine IP-Adresse."), color = Az.Muted, fontSize = 14.sp)
-                Text(tr("Für die Lizenzprüfung meldet sich die App mit einer zufälligen Geräte-ID, dem Gerätemodell und der App-Version beim AVIO-Lizenzserver."), color = Az.Muted, fontSize = 14.sp)
-                Text(tr("Filminfos, Spielpläne (API-Sports, TheSportsDB) und das Zusatz-EPG holt die App vorrangig über den AVIO-Server; die Dienste sehen dann deine IP-Adresse nicht. Poster und Logos werden direkt geladen."), color = Az.Muted, fontSize = 14.sp)
+                Text(tr("Für die Lizenzprüfung meldet sich die App mit einer zufälligen Geräte-ID, dem Gerätemodell und der App-Version beim rlim-Lizenzserver."), color = Az.Muted, fontSize = 14.sp)
+                Text(tr("Filminfos, Spielpläne (API-Sports, TheSportsDB) und das Zusatz-EPG holt die App vorrangig über den rlim-Server; die Dienste sehen dann deine IP-Adresse nicht. Poster und Logos werden direkt geladen."), color = Az.Muted, fontSize = 14.sp)
                 Text(tr("Vollständige Datenschutzerklärung:"), color = Az.Muted, fontSize = 12.sp)
                 Text(PRIVACY_URL, color = Az.Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))

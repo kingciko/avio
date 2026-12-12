@@ -23,7 +23,7 @@ import java.security.MessageDigest
 
 /**
  * Android TV / Google TV home screen: "Weiterschauen" in the system's
- * Play Next row and an own row "AVIO Favoriten" with the starred live channels.
+ * Play Next row and an own row "rlim Favoriten" with the starred live channels.
  * Only titles, pictures and a short code go to the system – never stream
  * addresses or log-ins. Opening an entry starts AVIO with avio://continue/… or
  * avio://live/…, which [MainActivity] hands to the home screen via [pending].
@@ -109,7 +109,7 @@ object TvHome {
                         val logo = ContextCompat.getDrawable(app, com.avio.player.R.mipmap.ic_launcher)?.toBitmap(160, 160) ?: return@runCatching
                         channelId = helper.publishDefaultChannel(
                             PreviewChannel.Builder()
-                                .setDisplayName("AVIO Favoriten")
+                                .setDisplayName("rlim Favoriten")
                                 .setAppLinkIntentUri(Uri.parse("avio://home"))
                                 .setInternalProviderId("avio_favorites")
                                 .setLogo(logo)

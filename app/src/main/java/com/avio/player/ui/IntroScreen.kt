@@ -38,10 +38,10 @@ import com.avio.player.R
 import kotlinx.coroutines.delay
 
 /** Edge colour of the intro film, so bars on non-16:9 screens are invisible. */
-private val IntroBackground = Color(0xFF060B0F)
+private val IntroBackground = Color(0xFF071A1C)
 
 /**
- * AVIO splash at app start: short static logo film (res/raw/intro.mp4,
+ * rlim splash at app start: short static logo film (res/raw/intro.mp4,
  * ~2s, 16:9). Centred and fitted on every screen shape. Any key, tap or
  * Back skips it; if playback fails, the intro ends at once.
  */

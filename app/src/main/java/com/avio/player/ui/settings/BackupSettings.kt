@@ -51,7 +51,7 @@ internal fun BackupSettings(onMessage: (String) -> Unit) {
         busy = true
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { BackupManager.restore(context, bytes, password) } }
-                .onSuccess { onMessage(tr("Sicherung wiederhergestellt – AVIO startet neu.")); restartApp() }
+                .onSuccess { onMessage(tr("Sicherung wiederhergestellt – rlim startet neu.")); restartApp() }
                 .onFailure { onMessage(it.message ?: tr("Wiederherstellen fehlgeschlagen.")) }
             busy = false
         }
@@ -117,7 +117,7 @@ internal fun BackupSettings(onMessage: (String) -> Unit) {
             }
             found
         }
-        if (uri == null) { onMessage(tr("Keine AVIO-Sicherung im Ordner „Download“ gefunden.")); return }
+        if (uri == null) { onMessage(tr("Keine rlim-Sicherung im Ordner „Download“ gefunden.")); return }
         val bytes = runCatching { resolver.openInputStream(uri)!!.use { it.readBytes() } }.getOrNull()
         if (bytes == null) onMessage(tr("Datei nicht lesbar.")) else restoreBytes(bytes)
     }

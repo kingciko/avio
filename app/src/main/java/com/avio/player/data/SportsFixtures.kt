@@ -43,12 +43,12 @@ object SportsFixtures {
         val now = System.currentTimeMillis()
         cached?.let { (at, list) -> if (!force && now - at < CACHE_MS) return list }
         val text = AvioCloud.call("sports") ?: run {
-            AppLog.w("Sport", "Kein Spielplan vom AVIO-Server" + if (!AvioCloud.available) " (Lizenz/Server nicht bereit)" else "")
+            AppLog.w("Sport", "Kein Spielplan vom rlim-Server" + if (!AvioCloud.available) " (Lizenz/Server nicht bereit)" else "")
             return cached?.second.orEmpty()
         }
         val list = runCatching { parse(text) }.onFailure { AppLog.w("Sport", "Spielplan nicht lesbar", it) }.getOrDefault(emptyList())
         cached = now to list
-        AppLog.i("Sport", "${list.size} Spiele vom AVIO-Server")
+        AppLog.i("Sport", "${list.size} Spiele vom rlim-Server")
         return list
     }
 

@@ -203,7 +203,7 @@ object ExtraEpg {
             tmp.writeText(text)
             tmp.renameTo(file)
         }
-        AppLog.i("ExtraEpg", "${countryName(code)} vom AVIO-Server (${file.length() / 1024} KB)")
+        AppLog.i("ExtraEpg", "${countryName(code)} vom rlim-Server (${file.length() / 1024} KB)")
         return file
     }
 

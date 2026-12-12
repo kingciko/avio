@@ -95,7 +95,7 @@ fun AvioSymbol(modifier: Modifier = Modifier, size: Dp = 40.dp, accent: Color = 
 @Composable
 fun AvioWordmark(modifier: Modifier = Modifier, size: TextUnit = 26.sp) {
     Text(
-        tr("Avio"), modifier,
+        tr("rlim"), modifier,
         style = TextStyle(brush = AvioWordBrush, fontFamily = Manrope, fontWeight = FontWeight.SemiBold,
             fontSize = size, letterSpacing = 0.04.em)
     )
@@ -118,7 +118,7 @@ fun AvioLogo(modifier: Modifier = Modifier, size: TextUnit = 26.sp, showClaim: B
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Image(
             painter = painterResource(R.drawable.avio_icon),
-            contentDescription = tr("Avio"),
+            contentDescription = tr("rlim"),
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(icon).clip(RoundedCornerShape((icon.value * 0.22f).dp))
         )

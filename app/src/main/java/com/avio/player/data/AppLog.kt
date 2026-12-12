@@ -58,7 +58,7 @@ object AppLog {
         val folder = dir ?: File(context.filesDir, "logs")
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         val header = buildString {
-            appendLine("AVIO – Fehlerprotokoll")
+            appendLine("rlim – Fehlerprotokoll")
             appendLine("Erstellt: ${synchronized(time) { time.format(Date()) }}")
             appendLine("Version: ${info.versionName} (${@Suppress("DEPRECATION") info.versionCode})")
             appendLine("Gerät: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")

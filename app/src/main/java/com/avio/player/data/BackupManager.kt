@@ -97,7 +97,7 @@ object BackupManager {
     suspend fun restore(context: Context, bytes: ByteArray, password: String) {
         val app = context.applicationContext
         val outer = runCatching { JSONObject(String(bytes, Charsets.UTF_8)) }.getOrNull()
-        if (outer == null || outer.optString("format") != FORMAT) throw IllegalArgumentException("Das ist keine AVIO-Sicherung.")
+        if (outer == null || outer.optString("format") != FORMAT) throw IllegalArgumentException("Das ist keine rlim-Sicherung.")
         val data = try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
                 init(Cipher.DECRYPT_MODE, key(password, unb64(outer.getString("salt"))), GCMParameterSpec(128, unb64(outer.getString("iv"))))

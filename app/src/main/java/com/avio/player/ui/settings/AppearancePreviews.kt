@@ -41,7 +41,7 @@ private fun FontPickerPreview() {
                 }
             }
             Text(
-                "Avio Player — Live-TV, Filme und Serien",
+                "rlim Player — Live-TV, Filme und Serien",
                 color = Az.Text,
                 fontFamily = FontSetting.current.family,
                 fontWeight = FontWeight.Medium,

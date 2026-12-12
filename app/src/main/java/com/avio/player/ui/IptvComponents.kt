@@ -278,7 +278,7 @@ fun IptvBrand(modifier: Modifier = Modifier, compact: Boolean = false) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Image(
             painter = painterResource(R.drawable.avio_icon),
-            contentDescription = tr("Avio"),
+            contentDescription = tr("rlim"),
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(if (compact) 28.dp else 34.dp)
@@ -287,7 +287,7 @@ fun IptvBrand(modifier: Modifier = Modifier, compact: Boolean = false) {
         if (!compact) {
             Spacer(Modifier.width(10.dp))
             Text(
-                tr("Avio Player"),
+                tr("rlim Player"),
                 color = Az.Text,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp,

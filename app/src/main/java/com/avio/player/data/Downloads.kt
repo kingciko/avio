@@ -75,7 +75,7 @@ object Downloads {
         val dir = app.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: app.filesDir
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(title)
-            .setDescription(subtitle ?: "AVIO")
+            .setDescription(subtitle ?: "rlim")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(app, Environment.DIRECTORY_MOVIES, name)
             .setAllowedOverMetered(true)

@@ -419,7 +419,7 @@ private fun AzeynApp() {
                 onDismissRequest = { confirmExit = false },
                 containerColor = com.avio.player.ui.Az.ElevatedSolid,
                 title = { Text(tr("App beenden?"), color = com.avio.player.ui.Az.Text) },
-                text = { Text(tr("Möchtest du Avio Player wirklich verlassen?"), color = Muted) },
+                text = { Text(tr("Möchtest du rlim Player wirklich verlassen?"), color = Muted) },
                 confirmButton = {
                     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
                     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -1303,7 +1303,7 @@ private fun EpgScreen(repository: PlaylistRepository) {
     val chosen = playlists.firstOrNull { it.id == selectedId }
     LaunchedEffect(Unit) { runCatching { repository.all() }.onSuccess { playlists = it; selectedId = it.firstOrNull()?.id } }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(tr("AVIO GUIDE"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
+        Text(tr("rlim GUIDE"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
         Text(tr("Programmübersicht"), color = com.avio.player.ui.Az.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         if (playlists.isEmpty()) Text(tr("Bitte zuerst eine Playlist hinzufügen."), color = Muted) else {
             Box(Modifier.fillMaxWidth()) {
@@ -1487,7 +1487,7 @@ private fun PlaybackHistoryScreen() {
         Text(tr("EINSTELLUNGEN"),color=Cyan,fontSize=12.sp,letterSpacing=2.sp)
         Text(tr("App-Informationen"),color=com.avio.player.ui.Az.Text,fontSize=22.sp,fontWeight=FontWeight.Bold)
         Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(4.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(tr("Avio Player"),color=com.avio.player.ui.Az.Text,fontWeight=FontWeight.SemiBold);Text("v$version",color=Muted)}
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(tr("rlim Player"),color=com.avio.player.ui.Az.Text,fontWeight=FontWeight.SemiBold);Text("v$version",color=Muted)}
             Text(tr("Android TV · Google TV · Android"),color=Muted,fontSize=13.sp)
             Text(tr("Inhalte und Playlists werden vom Nutzer bereitgestellt."),color=Muted,fontSize=13.sp)
         }
@@ -1505,7 +1505,7 @@ private fun PlaybackHistoryScreen() {
             Button(onClick={scope.launch { runCatching { cache.clearAll(); cacheCount=0; cacheBytes=0L; message=tr("Inhaltscache gelöscht.") }.onFailure { message=it.message ?: tr("Cache konnte nicht gelöscht werden.") } }},enabled=cacheCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(tr("Inhaltscache löschen"))}
         }
         Text(tr("DATENSCHUTZ"),color=Muted,fontSize=11.sp,letterSpacing=2.sp)
-        Text(tr("AVIO stellt keine TV-Sender, Filme oder Serien bereit. Verbindungsdaten deiner eigenen Playlists werden lokal auf diesem Gerät gespeichert."),color=Muted,fontSize=13.sp)
+        Text(tr("rlim stellt keine TV-Sender, Filme oder Serien bereit. Verbindungsdaten deiner eigenen Playlists werden lokal auf diesem Gerät gespeichert."),color=Muted,fontSize=13.sp)
         message?.let { Text(it,color=Cyan) }
     }
 }

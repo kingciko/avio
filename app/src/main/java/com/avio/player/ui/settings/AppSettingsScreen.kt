@@ -227,7 +227,7 @@ private fun GeneralTab(say: (String) -> Unit) {
             SettingsCard("Lizenz") {
                 if (com.avio.player.data.License.enabled) com.avio.player.ui.LicenseCard()
                 else Text(tr("In dieser Testversion ist die Lizenzprüfung ausgeschaltet."), color = Az.Muted, fontSize = 13.sp)
-                Text(tr("Lizenzen werden ausschließlich auf der AVIO-Website gekauft. Es gibt keine In-App-Käufe."), color = Az.Muted, fontSize = 12.sp)
+                Text(tr("Lizenzen werden ausschließlich auf der rlim-Website gekauft. Es gibt keine In-App-Käufe."), color = Az.Muted, fontSize = 12.sp)
             }
         },
         {
@@ -240,7 +240,7 @@ private fun GeneralTab(say: (String) -> Unit) {
                     scope.launch {
                         val found = com.avio.player.data.UpdateChecker.check(context)
                         checking = false
-                        if (found != null) available = found else say(tr("Avio Player ist auf dem neuesten Stand."))
+                        if (found != null) available = found else say(tr("rlim Player ist auf dem neuesten Stand."))
                     }
                 }
                 available?.let { com.avio.player.ui.UpdateDialog(it, onDismiss = { available = null }) }
@@ -275,7 +275,7 @@ private fun GeneralTab(say: (String) -> Unit) {
             }
         },
         {
-            SettingsCard("Über Avio Player") {
+            SettingsCard("Über rlim Player") {
                 com.avio.player.ui.IptvBrand()
                 Text(tr("Version ") + com.avio.player.BuildConfig.VERSION_NAME + " (" + com.avio.player.BuildConfig.VERSION_CODE + ")" +
                     " · Signatur " + com.avio.player.data.AppLog.signature(context), color = Az.Muted, fontSize = 12.sp)
@@ -396,7 +396,7 @@ private fun PlaylistsTab(
             }
         },
         {
-            SettingsCard("Aktualisierung", "Wann die Sender- und Filmlisten neu vom Anbieter geladen werden. Fehlendes Programm ergänzt AVIO automatisch aus freien EPG-Quellen.") {
+            SettingsCard("Aktualisierung", "Wann die Sender- und Filmlisten neu vom Anbieter geladen werden. Fehlendes Programm ergänzt rlim automatisch aus freien EPG-Quellen.") {
                 SelectSetting("Automatisch", RefreshMode.entries, mode, { tr(it.label) }) {
                     mode = it; CatalogSettings.setRefreshMode(context, it)
                 }
@@ -455,7 +455,7 @@ private fun PlaybackTab(say: (String) -> Unit) {
                 var agent by remember { mutableStateOf(PlaybackSettings.userAgent(context)) }
                 var customAgent by remember { mutableStateOf(PlaybackSettings.customUserAgent(context)) }
                 SelectSetting("User-Agent", com.avio.player.playback.UserAgent.entries, agent, { tr(it.label) },
-                    description = "Mit welcher Kennung AVIO Streams abruft. Manche Anbieter liefern nur an bestimmte Player.") {
+                    description = "Mit welcher Kennung rlim Streams abruft. Manche Anbieter liefern nur an bestimmte Player.") {
                     agent = it; PlaybackSettings.setUserAgent(context, it)
                 }
                 if (agent == com.avio.player.playback.UserAgent.CUSTOM) {
@@ -532,7 +532,7 @@ private fun LookTab() {
                     }
                 ) { fonts.set(context, it) }
                 Text(
-                    tr("Avio Player — Live-TV, Filme und Serien"),
+                    tr("rlim Player — Live-TV, Filme und Serien"),
                     color = Az.Text,
                     fontFamily = fonts.current.family,
                     fontWeight = FontWeight.Medium,

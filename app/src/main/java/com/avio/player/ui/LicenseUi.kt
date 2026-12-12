@@ -144,9 +144,9 @@ fun LicenseLock(onExit: () -> Unit) {
         else -> if (License.plan == null) tr("Die Testphase ist abgelaufen") else tr("Die Lizenz ist abgelaufen")
     }
     val text = when (License.state) {
-        License.State.BLOCKED -> tr("Bitte wende dich an den AVIO-Support.")
-        License.State.UNKNOWN -> tr("AVIO muss sich einmal mit dem Lizenzserver verbinden. Bitte Internetverbindung prüfen.")
-        else -> tr("Aktiviere AVIO mit einem Lizenzcode, um weiterzuschauen. Deine Playlists und Einstellungen bleiben erhalten.")
+        License.State.BLOCKED -> tr("Bitte wende dich an den rlim-Support.")
+        License.State.UNKNOWN -> tr("rlim muss sich einmal mit dem Lizenzserver verbinden. Bitte Internetverbindung prüfen.")
+        else -> tr("Aktiviere rlim mit einem Lizenzcode, um weiterzuschauen. Deine Playlists und Einstellungen bleiben erhalten.")
     }
     Box(
         Modifier.fillMaxSize().background(Color(0xF20B1014)).focusable(),

@@ -61,7 +61,7 @@ object UpdateInstaller {
         val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES else PackageManager.GET_SIGNATURES
         val archive = pm.getPackageArchiveInfo(file.path, flags)
             ?: throw IllegalArgumentException("Die Datei ist kein gültiges APK.")
-        if (archive.packageName != context.packageName) throw IllegalArgumentException("Das APK ist nicht AVIO (${archive.packageName}).")
+        if (archive.packageName != context.packageName) throw IllegalArgumentException("Das APK ist nicht rlim (${archive.packageName}).")
         val installed = pm.getPackageInfo(context.packageName, flags)
         return ApkCheck(
             file = file,

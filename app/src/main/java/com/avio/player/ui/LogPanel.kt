@@ -96,7 +96,7 @@ fun shareLog(context: Context) {
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
         .putExtra(Intent.EXTRA_STREAM, uri)
-        .putExtra(Intent.EXTRA_SUBJECT, "AVIO – Fehlerprotokoll")
+        .putExtra(Intent.EXTRA_SUBJECT, "rlim – Fehlerprotokoll")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, "Protokoll teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

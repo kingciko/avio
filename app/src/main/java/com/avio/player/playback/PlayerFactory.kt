@@ -79,7 +79,7 @@ enum class BufferSize(val label: String, val hint: String, val minMs: Int, val m
 
 /** User agents for streams. */
 enum class UserAgent(val label: String, val value: String) {
-    AVIO("AVIO", "AVIO/" + com.avio.player.BuildConfig.VERSION_NAME + " (Linux; Android)"),
+    AVIO("rlim", "AVIO/" + com.avio.player.BuildConfig.VERSION_NAME + " (Linux; Android)"),
     VLC("VLC", "VLC/3.0.21 LibVLC/3.0.21"),
     EXO("ExoPlayer", "ExoPlayerLib/2.19.1"),
     BROWSER("Browser", "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"),
