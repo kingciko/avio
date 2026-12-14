@@ -443,6 +443,11 @@ private fun PlaybackTab(say: (String) -> Unit) {
                 val afrText = "Stellt den Fernseher auf die Bildrate des Senders/Films um (z. B. 50 Hz). Beim Start ist der Bildschirm kurz schwarz."
                 SwitchSetting("Bildrate anpassen: Live TV", afrLive, afrText) { afrLive = it; PlaybackSettings.setAutoFrameRate(context, true, it) }
                 SwitchSetting("Bildrate anpassen: Filme & Serien", afrVod, afrText) { afrVod = it; PlaybackSettings.setAutoFrameRate(context, false, it) }
+                var timeshift by remember { mutableStateOf(com.avio.player.playback.Timeshift.enabled(context)) }
+                SwitchSetting("Timeshift", timeshift,
+                    description = "Live TV pausieren und zurückspulen: Der Sender wird beim Schauen auf dem Gerät zwischengespeichert (bis ca. 30 Minuten, je nach freiem Speicher). Weiter zurück geht es bei Sendern mit Archiv.") {
+                    timeshift = it; com.avio.player.playback.Timeshift.setEnabled(context, it)
+                }
             }
         },
         {

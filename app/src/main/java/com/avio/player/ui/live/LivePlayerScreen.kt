@@ -75,6 +75,7 @@ import com.avio.player.data.FavoriteItem
 import com.avio.player.data.FavoritesRepository
 import com.avio.player.data.LiveCatalog
 import com.avio.player.data.LiveChannel
+import com.avio.player.data.EpgProgram
 import com.avio.player.data.LiveGroup
 import com.avio.player.data.NowNext
 import com.avio.player.data.RecentChannels
@@ -207,6 +208,120 @@ fun LivePlayerScreen(
         showInfo()
     }
 
+    // ---- Timeshift: pause and rewind live TV ----
+    // Mode 0 = live from the provider, 1 = from the local ring buffer, 2 = provider archive (catch-up).
+    var tsMode by remember { mutableIntStateOf(0) }
+    var tsBuffer by remember { mutableStateOf<com.avio.player.playback.TimeshiftBuffer?>(null) }
+    var tsBaseWall by remember { mutableStateOf(0L) }
+    var behindMs by remember { mutableStateOf(0L) }
+    var pendingSeekMs by remember { mutableStateOf(0L) }
+    var seekTick by remember { mutableIntStateOf(0) }
+    var isPaused by remember { mutableStateOf(false) }
+    val timeshiftOn = remember { com.avio.player.playback.Timeshift.enabled(context) }
+
+    fun stopTimeshift() {
+        tsBuffer?.stop()
+        tsBuffer = null
+        tsMode = 0
+        behindMs = 0L
+        pendingSeekMs = 0L
+    }
+    /** Starts recording [channel] into the ring buffer and plays from it. */
+    fun startTimeshift(channel: LiveChannel, keepPaused: Boolean = false): Boolean {
+        if (!timeshiftOn || !com.avio.player.playback.Timeshift.supports(channel.streamUrl)) return false
+        val capacity = com.avio.player.playback.Timeshift.capacity(context)
+        if (capacity <= 0L) return false
+        stopTimeshift()
+        val buffer = com.avio.player.playback.TimeshiftBuffer(
+            context, channel.streamUrl, com.avio.player.playback.PlaybackSettings.userAgentString(context), capacity
+        )
+        tsBuffer = buffer
+        tsMode = 1
+        tsBaseWall = System.currentTimeMillis()
+        player.setMediaSource(buffer.mediaSource(0L))
+        player.prepare()
+        player.playWhenReady = !keepPaused
+        return true
+    }
+    fun playingWall(): Long = tsBaseWall + player.currentPosition.coerceAtLeast(0L)
+    fun playFromBuffer(buffer: com.avio.player.playback.TimeshiftBuffer, target: Long) {
+        val pos = buffer.positionAt(target)
+        tsMode = 1
+        tsBaseWall = buffer.timeAt(pos)
+        val keep = player.playWhenReady
+        player.setMediaSource(buffer.mediaSource(pos))
+        player.prepare()
+        player.playWhenReady = keep
+    }
+    fun goLive() {
+        val channel = current ?: return
+        pendingSeekMs = 0L
+        val buffer = tsBuffer
+        if (tsMode == 2 || buffer == null) {
+            // Back from the archive: record afresh (one connection at a time).
+            if (!startTimeshift(channel)) {
+                stopTimeshift()
+                player.setMediaItem(com.avio.player.playback.PlayerFactory.liveItem(channel.streamUrl))
+                player.prepare()
+                player.playWhenReady = true
+            }
+        } else {
+            playFromBuffer(buffer, System.currentTimeMillis() - 1500)
+            player.playWhenReady = true
+        }
+        showInfo()
+    }
+    /** Jumps to the moment [target] (wall time): ring buffer, else the provider archive. */
+    fun seekTo(target: Long) {
+        val channel = current ?: return
+        val now = System.currentTimeMillis()
+        if (target >= now - 2500) { goLive(); return }
+        val buffer = tsBuffer
+        val earliest = buffer?.earliestTime() ?: now
+        if (target < earliest - 1000 && channel.archiveDays > 0) {
+            val start = target - target % 60_000L
+            scope.launch {
+                val url = runCatching { catalog.catchupUrl(channel, EpgProgram("", start, now + 60_000L)) }.getOrNull()
+                if (url == null) {
+                    buffer?.let { playFromBuffer(it, earliest) }
+                    return@launch
+                }
+                val keep = player.playWhenReady
+                tsBuffer?.stop()
+                tsBuffer = null
+                tsMode = 2
+                tsBaseWall = start
+                player.setMediaItem(androidx.media3.common.MediaItem.fromUri(url))
+                player.prepare()
+                player.playWhenReady = keep
+            }
+            return
+        }
+        if (buffer != null && tsMode == 1) playFromBuffer(buffer, maxOf(target, earliest))
+    }
+    /** ±10 s presses are collected and applied together. */
+    fun nudge(deltaMs: Long) {
+        val channel = current ?: return
+        if (tsMode == 0) {
+            if (deltaMs > 0) return
+            // Not buffering yet (e.g. opened from the preview): archive if there is one.
+            if (channel.archiveDays <= 0) { startTimeshift(channel); showInfo(); return }
+            tsBaseWall = System.currentTimeMillis() - player.currentPosition.coerceAtLeast(0L)
+        }
+        pendingSeekMs += deltaMs
+        seekTick++
+        showInfo()
+    }
+    fun togglePause() {
+        val channel = current ?: return
+        if (player.playWhenReady) {
+            // Pause needs the buffer; from the preview it starts here (paused).
+            if (tsMode == 0 && startTimeshift(channel, keepPaused = true)) { showInfo(); return }
+            player.pause()
+        } else player.play()
+        showInfo()
+    }
+
     fun openList() {
         listChannels = channels
         listGroupId = playGroupId
@@ -269,6 +384,11 @@ fun LivePlayerScreen(
             return true
         }
         when (event.key) {
+            Key.MediaPlayPause -> { togglePause(); return true }
+            Key.MediaPlay -> { if (!player.playWhenReady) togglePause(); return true }
+            Key.MediaPause -> { if (player.playWhenReady) togglePause(); return true }
+            Key.MediaRewind -> { nudge(-10_000L); return true }
+            Key.MediaFastForward -> { nudge(10_000L); return true }
             Key.DirectionUp, Key.ChannelDown -> {
                 zap(-1)
                 return true
@@ -318,6 +438,17 @@ fun LivePlayerScreen(
             override fun onPlayerError(error: PlaybackException) {
                 com.avio.player.data.AppLog.e("LivePlayer", "${error.errorCodeName} · ${channels.getOrNull(index)?.name} · ${channels.getOrNull(index)?.streamUrl} · Versuch ${retries + 1}", error)
                 if (com.avio.player.playback.PlayerFactory.recoverFromAudioError(context, player, error)) return
+                // Timeshift / archive did not work: plain live from the provider.
+                if (tsMode != 0) {
+                    com.avio.player.data.AppLog.w("Timeshift", "Zurück auf direktes Live · ${channels.getOrNull(index)?.name}")
+                    stopTimeshift()
+                    channels.getOrNull(index)?.let { ch ->
+                        player.setMediaItem(com.avio.player.playback.PlayerFactory.liveItem(ch.streamUrl))
+                        player.prepare()
+                        player.playWhenReady = true
+                    }
+                    return
+                }
                 // .ts not readable: try the HLS variant of the same channel once instead of repeating.
                 val playing = player.currentMediaItem?.localConfiguration?.uri?.toString()
                 val alt = playing?.let { com.avio.player.playback.PlayerFactory.alternativeLiveUrl(it) }
@@ -363,6 +494,7 @@ fun LivePlayerScreen(
         val playingUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
         val alreadyPlaying = playingUri == channel.streamUrl ||
             (playingUri != null && playingUri == com.avio.player.playback.PlayerFactory.alternativeLiveUrl(channel.streamUrl))
+        if (tsMode != 0) stopTimeshift()
         if (alreadyPlaying) {
             // Coming from the preview: same channel keeps running; lift the
             // preview resolution cap, then only reattach when tunneling needs it.
@@ -375,9 +507,12 @@ fun LivePlayerScreen(
             }
         } else {
             videoSize = null
-            player.setMediaItem(com.avio.player.playback.PlayerFactory.liveItem(channel.streamUrl))
-            player.prepare()
-            player.playWhenReady = true
+            // Live through the timeshift buffer where possible, else straight from the provider.
+            if (!startTimeshift(channel)) {
+                player.setMediaItem(com.avio.player.playback.PlayerFactory.liveItem(channel.streamUrl))
+                player.prepare()
+                player.playWhenReady = true
+            }
         }
         runCatching { RecentChannels.add(context.applicationContext, catalog.playlist.id, channel) }
         nowNext = catalog.nowNext(channel)
@@ -389,8 +524,8 @@ fun LivePlayerScreen(
     }
 
     // Info bar hides itself after a few seconds.
-    LaunchedEffect(infoTick, infoVisible, audioOpen) {
-        if (infoVisible && !audioOpen) {
+    LaunchedEffect(infoTick, infoVisible, audioOpen, isPaused) {
+        if (infoVisible && !audioOpen && !isPaused) {
             delay(6000)
             infoVisible = false
         }
@@ -424,6 +559,42 @@ fun LivePlayerScreen(
         if (audioOpen) {
             withFrameNanos { }
             runCatching { audioTargetFocus.requestFocus() }
+        }
+    }
+
+    LaunchedEffect(seekTick) {
+        if (seekTick == 0) return@LaunchedEffect
+        delay(650)
+        val delta = pendingSeekMs
+        pendingSeekMs = 0L
+        if (delta != 0L) seekTo(playingWall() + delta)
+    }
+    LaunchedEffect(tsMode) {
+        while (tsMode != 0) {
+            behindMs = (System.currentTimeMillis() - playingWall()).coerceAtLeast(0L)
+            delay(1000)
+        }
+        behindMs = 0L
+    }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { isPaused = !playWhenReady }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    val latestChannel by androidx.compose.runtime.rememberUpdatedState(current)
+    DisposableEffect(Unit) {
+        com.avio.player.playback.Timeshift.cleanUp(context)
+        onDispose {
+            val buffered = tsMode != 0
+            tsBuffer?.stop()
+            tsBuffer = null
+            // The Live TV preview keeps this player: give it the plain live stream back.
+            if (buffered && sharedPlayer != null) latestChannel?.let { ch ->
+                player.setMediaItem(com.avio.player.playback.PlayerFactory.liveItem(ch.streamUrl))
+                player.prepare()
+            }
         }
     }
 
@@ -540,6 +711,12 @@ fun LivePlayerScreen(
                 nowNext = nowNext,
                 hasEpg = catalog.hasEpg,
                 quality = videoSize?.let(::qualityLabel),
+                timeshift = when {
+                    pendingSeekMs != 0L -> "⏱ " + timeshiftText(behindMs - pendingSeekMs)
+                    tsMode != 0 && behindMs > 3000L -> (if (tsMode == 2) "⏪ " else "⏱ ") + timeshiftText(behindMs)
+                    tsMode != 0 -> "● LIVE"
+                    else -> null
+                },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(com.avio.player.ui.ScreenFit.insets())
             ) {
                 // Same icons as the movie player; left/right reaches them.
@@ -550,6 +727,15 @@ fun LivePlayerScreen(
                 ) {
                     Box(Modifier.focusRequester(firstButtonFocus)) {
                         com.avio.player.ui.player.CircleIcon(com.avio.player.ui.player.PlayerIcons.Episodes) { openList() }
+                    }
+                    // Timeshift: back 10 s, pause/play, forward 10 s, back to live.
+                    com.avio.player.ui.player.CircleIcon(com.avio.player.ui.player.PlayerIcons.Rewind) { nudge(-10_000L) }
+                    com.avio.player.ui.player.CircleIcon(
+                        if (isPaused) com.avio.player.ui.player.PlayerIcons.Play else com.avio.player.ui.player.PlayerIcons.Pause
+                    ) { togglePause() }
+                    if (tsMode != 0 && behindMs > 3000L) {
+                        com.avio.player.ui.player.CircleIcon(com.avio.player.ui.player.PlayerIcons.FastForward) { nudge(10_000L) }
+                        com.avio.player.ui.player.CircleIcon(com.avio.player.ui.player.PlayerIcons.Next, tint = Color(0xFFFF5252)) { goLive() }
                     }
                     com.avio.player.ui.player.CircleIcon(com.avio.player.ui.player.PlayerIcons.Audio) { audioOpen = true }
                     com.avio.player.ui.player.CircleIcon(com.avio.player.ui.player.PlayerIcons.Info) { statsOpen = !statsOpen; showInfo() }
@@ -742,6 +928,7 @@ private fun InfoBar(
     hasEpg: Boolean,
     quality: String?,
     modifier: Modifier = Modifier,
+    timeshift: String? = null,
     actions: @Composable () -> Unit = {}
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -807,9 +994,25 @@ private fun InfoBar(
             }
             Spacer(Modifier.width(16.dp))
             Column(horizontalAlignment = Alignment.End) {
-                Text(clock(System.currentTimeMillis()), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (timeshift != null) {
+                        val live = timeshift.startsWith("●")
+                        Text(timeshift, color = if (live) Color(0xFFFF5252) else Az.Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    Text(clock(System.currentTimeMillis()), color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
+                }
                 actions()
             }
         }
     }
+}
+
+/** "−02:15" for how far playback is behind live. */
+private fun timeshiftText(ms: Long): String {
+    val total = (ms.coerceAtLeast(0L) / 1000L)
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val sec = total % 60
+    return if (h > 0) String.format(Locale.ROOT, "−%d:%02d:%02d", h, m, sec) else String.format(Locale.ROOT, "−%02d:%02d", m, sec)
 }
