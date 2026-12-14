@@ -131,12 +131,12 @@ fun Modifier.accentGlass(shape: Shape, color: Color = Az.Accent, elevation: Dp =
     val base = glassShadow(shape, elevation).clip(shape)
     val body = if (state != null && state.blurEnabled) base.hazeEffect(state, HazeStyle(
         backgroundColor = Az.Bg,
-        tint = HazeTint(color.copy(alpha = 0.62f)),
+        tint = HazeTint(color.copy(alpha = 0.5f)),
         blurRadius = 24.dp,
         noiseFactor = 0f,
         fallbackTint = HazeTint(color.copy(alpha = 0.82f))
     )) { canDrawArea = { it.zIndex < 0.5f } }
-    else if (BackdropCopy.bitmap != null) base.backdropCopy().background(color.copy(alpha = 0.62f), shape)
+    else if (BackdropCopy.bitmap != null) base.backdropCopy().background(color.copy(alpha = 0.5f), shape)
     else base.background(color.copy(alpha = 0.82f), shape)
     return body
         .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.22f), 0.5f to Color.Transparent), shape)
@@ -170,12 +170,12 @@ fun GlassButton(
  * Frosted veil for the home banner: the picture behind blurs on the left (behind the
  * title) and turns clear towards the right, with a theme tint for legibility.
  */
-fun Modifier.heroFrost(phone: Boolean): Modifier {
+fun Modifier.heroFrost(phone: Boolean, solidAt: Float? = null, clearAt: Float? = null, endTint: Float = 0.08f): Modifier {
     val state = GlassRoot.state
     val dark = ThemeSetting.isDark
     val tint = glassTint(dark)
-    val solid = if (phone) 0.62f else 0.42f
-    val clear = if (phone) 0.95f else 0.72f
+    val solid = solidAt ?: if (phone) 0.62f else 0.42f
+    val clear = clearAt ?: if (phone) 0.95f else 0.72f
     val frosted = if (state != null && state.blurEnabled) hazeEffect(state, HazeStyle(
         backgroundColor = Az.Bg,
         tint = HazeTint(Color.Transparent),
@@ -189,7 +189,7 @@ fun Modifier.heroFrost(phone: Boolean): Modifier {
     return frosted.background(Brush.horizontalGradient(
         0f to tint.copy(alpha = if (dark) 0.66f else 0.7f),
         solid to tint.copy(alpha = if (dark) 0.5f else 0.55f),
-        clear to tint.copy(alpha = 0.08f),
+        clear to tint.copy(alpha = endTint),
         1f to Color.Transparent
     ))
 }

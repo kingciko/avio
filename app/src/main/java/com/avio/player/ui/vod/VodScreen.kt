@@ -77,6 +77,8 @@ import com.avio.player.ui.stopAtBottom
 import com.avio.player.ui.LocalContentEntry
 import com.avio.player.ui.NetImage
 import com.avio.player.ui.glassBackdrop
+import com.avio.player.ui.glassSurface
+import com.avio.player.ui.heroFrost
 import com.avio.player.ui.player.VodPlayerScreen
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -725,14 +727,21 @@ private fun DetailFrame(
     below: @Composable () -> Unit = {},
     actions: @Composable () -> Unit
 ) {
-    Box(Modifier.fillMaxSize()) {
+    val phoneFrame = com.avio.player.ui.isPhone(LocalContext.current)
+    // The whole detail page sits in a floating glass card with rounded corners.
+    Box(Modifier.fillMaxSize()
+        .padding(start = if (phoneFrame) 8.dp else 12.dp, end = if (phoneFrame) 8.dp else 16.dp, top = 10.dp, bottom = 10.dp)
+        .glassSurface(RoundedCornerShape(28.dp), 18.dp)) {
         val backdrop = meta?.backdropUrl ?: item.posterUrl
-        if (backdrop != null) Box(Modifier.fillMaxSize().glassBackdrop(backdrop)) {
-            NetImage(
-                backdrop, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-                decodeWidth = 1280, decodeHeight = 720
-            )
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Az.Bg, Az.Bg.copy(alpha = 0.85f), Az.Bg.copy(alpha = 0.55f)))))
+        if (backdrop != null) {
+            Box(Modifier.fillMaxSize().glassBackdrop(backdrop)) {
+                NetImage(
+                    backdrop, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                    decodeWidth = 1280, decodeHeight = 720
+                )
+            }
+            // Frosted glass over the picture: blurred behind poster and text, clearer on the right.
+            Box(Modifier.fillMaxSize().heroFrost(phoneFrame, solidAt = 0.55f, clearAt = 1f, endTint = 0.3f))
         }
         val phone = com.avio.player.ui.isPhone(LocalContext.current)
         Row(Modifier.fillMaxSize().padding(if (phone) 14.dp else 24.dp)) {

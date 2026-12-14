@@ -84,7 +84,7 @@ fun Modifier.expressiveFocus(
     focused: Boolean,
     selected: Boolean = false,
     rest: Dp = 14.dp,
-    focus: Dp = 26.dp
+    focus: Dp = 14.dp
 ): Modifier {
     val corner = expressiveCorner(focused, rest, focus)
     val shape = RoundedCornerShape(corner)
@@ -97,7 +97,7 @@ fun Modifier.expressiveFocus(
     }
 }
 
-/** Pill button; focused it gets a squarer shape and a ring (expressive shape change). */
+/** Button with rounded corners; focused it gets a ring and a soft shadow. */
 @Composable
 fun PillButton(
     label: String,
@@ -107,7 +107,8 @@ fun PillButton(
     enabled: Boolean = true
 ) {
     var focused by remember { mutableStateOf(false) }
-    val corner = expressiveCorner(focused, 24.dp, 14.dp)
+    // Always rounded corners (no pill), focused or not.
+    val corner = 14.dp
     val shape = RoundedCornerShape(corner)
     val container = when {
         !enabled -> Az.Secondary

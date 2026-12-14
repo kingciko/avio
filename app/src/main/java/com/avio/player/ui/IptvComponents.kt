@@ -321,7 +321,7 @@ fun AzNavTab(
 ) {
     var focused by remember { mutableStateOf(false) }
     // Expressive: the active section is a filled pill; focus makes the shape squarer.
-    val shape = RoundedCornerShape(if (pill) 16.dp else expressiveCorner(focused, 24.dp, 14.dp))
+    val shape = RoundedCornerShape(if (pill) 16.dp else 14.dp)
     Row(
         modifier
             .heightIn(min = 46.dp)
