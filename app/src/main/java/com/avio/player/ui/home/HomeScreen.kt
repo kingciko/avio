@@ -81,6 +81,8 @@ import com.avio.player.ui.AzIcons
 import com.avio.player.ui.DevicePerf
 import com.avio.player.ui.NetImage
 import com.avio.player.ui.glassBackdrop
+import com.avio.player.ui.glassSurface
+import com.avio.player.ui.heroFrost
 import com.avio.player.ui.glass
 import com.avio.player.ui.neonGlow
 import com.avio.player.ui.neonFocus
@@ -554,8 +556,13 @@ private fun Hero(
     // Phone in portrait: picture over the full width, text with a smaller margin.
     val phone = remember(context) { com.avio.player.ui.isPhone(context) }
     val heroFrac = if (phone) 1f else 0.68f
+    val heroShape = RoundedCornerShape(28.dp)
     Box(
-        Modifier.fillMaxWidth().height(if (phone) 270.dp else 330.dp)
+        Modifier.fillMaxWidth()
+            .padding(start = if (phone) 10.dp else 14.dp, end = if (phone) 10.dp else 18.dp, top = 10.dp, bottom = 4.dp)
+            .height(if (phone) 270.dp else 330.dp)
+            // Floating glass card: rounded, soft shadow, fine rim.
+            .glassSurface(heroShape, 18.dp)
             .onFocusChanged { focusedInside = it.hasFocus }
     ) {
         Box(Modifier.matchParentSize().glassBackdrop(current.item.name)) {
@@ -593,25 +600,9 @@ private fun Hero(
                 )
             }
         }
-        // Theme-coloured wash: solid behind the title, fading into the backdrop.
-        val wash = if (dark) Az.Bg else Color(0xFFF4F7FB)
-        Box(
-            Modifier.fillMaxSize().background(
-                if (dark) Brush.horizontalGradient(
-                    0f to wash.copy(alpha = 0.98f),
-                    0.36f to wash.copy(alpha = 0.94f),
-                    0.58f to wash.copy(alpha = 0.62f),
-                    0.78f to wash.copy(alpha = 0.16f),
-                    1f to Color.Transparent
-                ) else Brush.horizontalGradient(
-                    0f to Color(0xF2F4F7FB),
-                    0.42f to Color(0xCCF4F7FB),
-                    0.72f to Color(0x55F4F7FB),
-                    1f to Color.Transparent
-                )
-            )
-        )
         }
+        // Frosted glass behind the title: the picture blurs softly, clear towards the right.
+        Box(Modifier.matchParentSize().heroFrost(phone))
         Column(
             Modifier.align(Alignment.CenterStart).padding(start = if (phone) 16.dp else 40.dp, top = 30.dp, end = if (phone) 16.dp else 0.dp).widthIn(max = 560.dp)
         ) {

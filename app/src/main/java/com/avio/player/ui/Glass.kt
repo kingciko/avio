@@ -144,6 +144,34 @@ fun GlassButton(
 }
 
 /**
+ * Frosted veil for the home banner: the picture behind blurs on the left (behind the
+ * title) and turns clear towards the right, with a theme tint for legibility.
+ */
+fun Modifier.heroFrost(phone: Boolean): Modifier {
+    val state = GlassRoot.state
+    val dark = ThemeSetting.isDark
+    val tint = glassTint(dark)
+    val solid = if (phone) 0.62f else 0.42f
+    val clear = if (phone) 0.95f else 0.72f
+    val frosted = if (state != null && state.blurEnabled) hazeEffect(state, HazeStyle(
+        backgroundColor = Az.Bg,
+        tint = HazeTint(Color.Transparent),
+        blurRadius = 36.dp,
+        noiseFactor = 0f,
+        fallbackTint = HazeTint(Color.Transparent)
+    )) {
+        canDrawArea = { it.zIndex < 0.5f }
+        mask = Brush.horizontalGradient(0f to Color.Black, solid to Color.Black, clear to Color.Transparent)
+    } else if (BackdropCopy.bitmap != null) fadingBackdropCopy(solid, clear) else this
+    return frosted.background(Brush.horizontalGradient(
+        0f to tint.copy(alpha = if (dark) 0.66f else 0.7f),
+        solid to tint.copy(alpha = if (dark) 0.5f else 0.55f),
+        clear to tint.copy(alpha = 0.08f),
+        1f to Color.Transparent
+    ))
+}
+
+/**
  * Ambient backdrop behind the glass: soft colour light (accent and two calm hues) on the
  * app background, so the frosted panels have something to blur. Static, drawn once.
  */

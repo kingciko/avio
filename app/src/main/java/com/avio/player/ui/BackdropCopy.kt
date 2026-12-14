@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
@@ -184,15 +185,18 @@ object BackdropCopy {
 }
 
 /** Draws the panel's cut-out of the blurred backdrop copy behind its content. */
-internal fun Modifier.backdropCopy(): Modifier = this.then(BackdropCopyElement)
+internal fun Modifier.backdropCopy(): Modifier = this.then(BackdropCopyElement(1f, 1f))
 
-private data object BackdropCopyElement : ModifierNodeElement<BackdropCopyNode>() {
-    override fun create() = BackdropCopyNode()
-    override fun update(node: BackdropCopyNode) {}
+/** Like [backdropCopy], but fading out left to right between [solid] and [clear] (fractions of the width). */
+internal fun Modifier.fadingBackdropCopy(solid: Float, clear: Float): Modifier = this.then(BackdropCopyElement(solid, clear))
+
+private data class BackdropCopyElement(val solid: Float, val clear: Float) : ModifierNodeElement<BackdropCopyNode>() {
+    override fun create() = BackdropCopyNode(solid, clear)
+    override fun update(node: BackdropCopyNode) { node.solid = solid; node.clear = clear; node.invalidateDraw() }
     override fun InspectorInfo.inspectableProperties() { name = "backdropCopy" }
 }
 
-private class BackdropCopyNode : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
+private class BackdropCopyNode(var solid: Float, var clear: Float) : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
     private var pos = Offset.Zero
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
@@ -201,13 +205,28 @@ private class BackdropCopyNode : Modifier.Node(), DrawModifierNode, GlobalPositi
     }
 
     override fun ContentDrawScope.draw() {
-        BackdropCopy.bitmap?.let { drawCut(it, BackdropCopy.origin, BackdropCopy.size) }
-        for (layer in BackdropCopy.layers) layer.bitmap?.let { drawCut(it, layer.origin, layer.size) }
+        if (solid >= 1f) drawCopies(0f, size.width, 1f)
+        else {
+            // Fade without an offscreen layer: solid part, then strips of falling opacity.
+            drawCopies(0f, size.width * solid, 1f)
+            val steps = 10
+            val from = size.width * solid
+            val step = (size.width * clear - from) / steps
+            for (i in 0 until steps) drawCopies(from + i * step, from + (i + 1) * step, 1f - (i + 0.5f) / steps)
+        }
         drawContent()
     }
 
+    private fun ContentDrawScope.drawCopies(x0: Float, x1: Float, alpha: Float) {
+        if (x1 - x0 < 0.5f) return
+        clipRect(left = x0, top = 0f, right = x1, bottom = size.height) {
+            BackdropCopy.bitmap?.let { drawCut(it, BackdropCopy.origin, BackdropCopy.size, alpha) }
+            for (layer in BackdropCopy.layers) layer.bitmap?.let { drawCut(it, layer.origin, layer.size, alpha) }
+        }
+    }
+
     /** Draws the part of [bmp] (covering [origin]/[area] on screen) that lies under this panel. */
-    private fun ContentDrawScope.drawCut(bmp: ImageBitmap, origin: Offset, area: IntSize) {
+    private fun DrawScope.drawCut(bmp: ImageBitmap, origin: Offset, area: IntSize, alpha: Float = 1f) {
         if (area.width <= 0 || area.height <= 0 || size.width < 1f || size.height < 1f) return
         val left = maxOf(pos.x, origin.x); val top = maxOf(pos.y, origin.y)
         val right = minOf(pos.x + size.width, origin.x + area.width)
@@ -221,7 +240,7 @@ private class BackdropCopyNode : Modifier.Node(), DrawModifierNode, GlobalPositi
         drawImage(bmp, srcOffset = IntOffset(sx, sy), srcSize = IntSize(sw, sh),
             dstOffset = IntOffset((left - pos.x).roundToInt(), (top - pos.y).roundToInt()),
             dstSize = IntSize((right - left).roundToInt(), (bottom - top).roundToInt()),
-            filterQuality = FilterQuality.Low)
+            alpha = alpha, filterQuality = FilterQuality.Low)
     }
 }
 

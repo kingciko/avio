@@ -63,26 +63,18 @@ fun ClockWeather(modifier: Modifier = Modifier, sample: WeatherNow? = null) {
     }
     val calm = remember(context) { DevicePerf.lightEffects(context) }
     Box(modifier.focusProperties { canFocus = false }, contentAlignment = Alignment.CenterStart) {
-        // The weather symbol floats large and see-through behind temperature, clock and date,
-        // without making the bar taller.
-        weather?.let { reading ->
-            Box(Modifier.matchParentSize().wrapContentSize(Alignment.Center, unbounded = true)) {
-                AnimatedWeatherIcon(
-                    reading.code, reading.isDay,
-                    Modifier.requiredSize(72.dp).alpha(if (ThemeSetting.isDark) 0.42f else 0.5f),
-                    animate = !calm
-                )
-            }
-        }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp)) {
             weather?.let { reading ->
+                // Weather symbol small next to the temperature, never over clock and date.
+                AnimatedWeatherIcon(reading.code, reading.isDay, Modifier.requiredSize(30.dp), animate = !calm)
+                Spacer(Modifier.width(4.dp))
                 Text(
                     "${kotlin.math.round(reading.temperature).toInt()}°",
                     color = Az.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(12.dp))
             }
-            Column(horizontalAlignment = Alignment.End) {
+            Column(horizontalAlignment = Alignment.Start) {
                 Text(timeText, color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text(dateText, color = Az.Muted, fontSize = 11.sp, maxLines = 1)
             }
