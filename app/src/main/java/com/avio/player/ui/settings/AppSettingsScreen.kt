@@ -1,5 +1,6 @@
 package com.avio.player.ui.settings
 
+import com.avio.player.ui.glassOutline
 import com.avio.player.ui.frostedPanel
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusGroup
@@ -98,7 +99,7 @@ fun AppSettingsScreen(
                     message?.let {
                         Text(it, color = Az.AccentText, fontSize = 14.sp,
                             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                                .background(Az.Glass, RoundedCornerShape(com.avio.player.ui.AzRadii.sm)).padding(horizontal = 12.dp, vertical = 8.dp))
+                                .glassOutline(RoundedCornerShape(com.avio.player.ui.AzRadii.sm)).padding(horizontal = 12.dp, vertical = 8.dp))
                     }
                     Column(
                         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 10.dp),

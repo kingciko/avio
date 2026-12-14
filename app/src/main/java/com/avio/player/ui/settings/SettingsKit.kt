@@ -1,5 +1,6 @@
 package com.avio.player.ui.settings
 
+import com.avio.player.ui.glassOutline
 import com.avio.player.ui.frostedGlass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -127,7 +128,7 @@ internal fun SettingField(
             .focusRequester(origin)
             .fillMaxWidth()
             .heightIn(min = 38.dp)
-            .then(if (focused) Modifier.neonFocus(true) else Modifier.background(Az.Secondary, shape))
+            .then(if (focused) Modifier.neonFocus(true) else Modifier.glassOutline(shape))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -151,9 +152,9 @@ internal fun ActionField(title: String, value: String = "", onClick: () -> Unit)
 /** One option on a settings sub-page: check mark when chosen. */
 @Composable
 private fun OptionRow(text: String, hint: String?, chosen: Boolean, modifier: Modifier, leading: (@Composable () -> Unit)?, font: FontFamily? = null, onClick: () -> Unit) {
-    // UHF style: each option on its own faint pill.
+    // Each option with a fine contour; the inside stays the panel's glass.
     FocusRow(onClick = onClick, selected = chosen, modifier = modifier.heightIn(min = 48.dp)
-        .background(Az.Text.copy(alpha = 0.06f), RoundedCornerShape(16.dp))) {
+        .glassOutline(RoundedCornerShape(16.dp))) {
         if (leading != null) { leading(); Spacer(Modifier.width(10.dp)) }
         Column(Modifier.weight(1f)) {
             Text(text, color = Az.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,

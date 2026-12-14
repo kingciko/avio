@@ -74,11 +74,34 @@ private fun Modifier.glassRim(shape: Shape): Modifier =
  * behind it. Without blur it is nearly opaque, so text behind never shows through.
  */
 fun Modifier.frostedPanel(state: HazeState?, shape: Shape, shadow: Boolean = true): Modifier {
+    val dark = ThemeSetting.isDark
     val base = glassShadow(shape, if (shadow) 22.dp else 0.dp).clip(shape)
-    val body = if (state != null) base.hazeEffect(state, glassStyle(0.97f))
-        else base.background(glassTint(ThemeSetting.isDark).copy(alpha = 0.97f), shape)
-    return body.glassRim(shape)
+    val body = when {
+        state != null && state.blurEnabled -> base.hazeEffect(state, glassStyle(0.97f))
+        // No live blur: the blurred backdrop copy covers what lies behind, so it still looks like
+        // frosted glass (and text behind never shows through).
+        BackdropCopy.bitmap != null -> base.backdropCopy().background(glassTint(dark).copy(alpha = if (dark) 0.5f else 0.55f), shape)
+        else -> base.background(glassTint(dark).copy(alpha = 0.97f), shape)
+    }
+    return body.glassSheen(shape).glassRim3d(shape)
 }
+
+/** Light falling on the glass from above: a soft sheen on the upper part. */
+private fun Modifier.glassSheen(shape: Shape): Modifier = background(
+    Brush.verticalGradient(0f to Color.White.copy(alpha = if (ThemeSetting.isDark) 0.09f else 0.35f), 0.35f to Color.Transparent), shape)
+
+/** Rim that is brighter on top than below, so the panel reads as a raised pane. */
+private fun Modifier.glassRim3d(shape: Shape): Modifier {
+    val dark = ThemeSetting.isDark
+    return border(1.dp, Brush.verticalGradient(listOf(
+        Color.White.copy(alpha = if (dark) 0.30f else 0.9f),
+        Color.White.copy(alpha = if (dark) 0.08f else 0.4f),
+        Color.Black.copy(alpha = if (dark) 0.25f else 0.08f)
+    )), shape)
+}
+
+/** Control inside a glass panel: only a fine contour, the inside stays the panel's glass. */
+fun Modifier.glassOutline(shape: Shape): Modifier = border(1.dp, Az.Outline, shape)
 
 /**
  * Glass for every other layer (lists, cards, dialogs, sheets): frosted and see-through,
@@ -95,8 +118,8 @@ fun Modifier.glassSurface(shape: Shape, elevation: Dp = 12.dp): Modifier {
     } else if (copy) base.backdropCopy().background(glassTint(dark).copy(alpha = if (dark) 0.50f else 0.55f), shape)
     else base.background(glassTint(dark).copy(alpha = if (dark) 0.78f else 0.82f), shape)
     return body
-        .background(Brush.verticalGradient(0f to Color.White.copy(alpha = if (dark) 0.05f else 0.3f), 0.45f to Color.Transparent), shape)
-        .glassRim(shape)
+        .glassSheen(shape)
+        .glassRim3d(shape)
 }
 
 /**

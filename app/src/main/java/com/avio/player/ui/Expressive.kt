@@ -113,14 +113,14 @@ fun PillButton(
         !enabled -> Az.Secondary
         primary -> Az.Accent
         focused -> Az.FocusFill
-        else -> Az.Secondary
+        else -> Color.Transparent
     }
     val content = if (primary && enabled) Color.White else Az.Text
     Row(
         modifier
             .heightIn(min = 48.dp)
             .then(if (focused) Modifier.shadow(12.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f)) else Modifier)
-            .then(if (primary && enabled) Modifier.accentGlass(shape) else Modifier.clip(shape).background(container, shape))
+            .then(if (primary && enabled) Modifier.accentGlass(shape) else Modifier.clip(shape).background(container, shape).then(if (focused) Modifier else Modifier.glassOutline(shape)))
             .then(if (focused) Modifier.border(FocusRingWidth, if (primary) Color.White.copy(alpha = 0.8f) else Az.FocusEdge, shape) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .clickable(enabled = enabled, onClick = onClick)

@@ -140,13 +140,13 @@ fun SearchScreen(
             keyboardActions = KeyboardActions(onSearch = { editing = false; focusManager.moveFocus(FocusDirection.Down) }),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Az.Accent,
-                unfocusedBorderColor = Az.Secondary,
+                unfocusedBorderColor = Az.Outline,
                 focusedTextColor = Az.Text,
                 unfocusedTextColor = Az.Text,
                 focusedLabelColor = Az.Accent,
                 unfocusedLabelColor = Az.Muted,
-                focusedContainerColor = Az.Surface,
-                unfocusedContainerColor = Az.Surface,
+                focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
                 cursorColor = Az.Accent
             ),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(com.avio.player.ui.AzRadii.sm),

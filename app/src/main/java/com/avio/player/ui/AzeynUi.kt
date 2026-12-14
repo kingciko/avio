@@ -88,6 +88,8 @@ object Az {
     val Glass: Color get() = if (dark) Color(0x14FFFFFF) else Color(0x14000000)
     val GlassEdge: Color get() = if (dark) Color(0x22FFFFFF) else Color(0x22000000)
     /** Focused element: lighter neutral fill (UHF / tvOS style), no coloured block. */
+    /** Fine contour of controls inside glass panels (the inside stays see-through). */
+    val Outline: Color get() = if (dark) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.14f)
     val FocusFill: Color get() = if (dark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.06f)
     /** Fine rim around the focused element. */
     val FocusEdge: Color get() = if (dark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.25f)
@@ -213,7 +215,7 @@ fun SectionSearchField(
         androidx.compose.foundation.layout.Row(
             modifier
                 .clip(RoundedCornerShape(AzRadii.sm))
-                .then(if (focused) Modifier.neonFocus(true) else Modifier.background(Az.Surface, RoundedCornerShape(AzRadii.sm)))
+                .then(if (focused) Modifier.neonFocus(true) else Modifier.glassOutline(RoundedCornerShape(AzRadii.sm)))
                 .onFocusChanged {
                     focused = it.isFocused
                     // Highlight only. The keyboard opens after OK, when editing starts.
@@ -248,11 +250,11 @@ fun SectionSearchField(
         ),
         colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Az.Accent,
-            unfocusedBorderColor = Az.Secondary,
+            unfocusedBorderColor = Az.Outline,
             focusedTextColor = Az.Text,
             unfocusedTextColor = Az.Text,
-            focusedContainerColor = Az.Surface,
-            unfocusedContainerColor = Az.Surface,
+            focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+            unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
             cursorColor = Az.Accent
         ),
         modifier = modifier.fillMaxWidth().focusRequester(field)
@@ -338,7 +340,7 @@ fun ChoiceTile(
                 when {
                     focused -> Modifier.neonFocus(true)
                     selected -> Modifier.clip(shape).background(Az.SelectedFill)
-                    else -> Modifier.clip(shape).background(Az.Glass)
+                    else -> Modifier.glassOutline(shape)
                 }
             )
             .onFocusChanged { focused = it.isFocused }

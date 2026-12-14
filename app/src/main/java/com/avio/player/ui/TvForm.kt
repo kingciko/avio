@@ -89,11 +89,11 @@ fun TvTextField(
             focusedTextColor = Az.Text,
             unfocusedTextColor = Az.Text,
             focusedBorderColor = Az.Accent,
-            unfocusedBorderColor = Az.Secondary,
+            unfocusedBorderColor = Az.Outline,
             focusedLabelColor = Az.Accent,
             unfocusedLabelColor = Az.Muted,
-            focusedContainerColor = Az.Surface,
-            unfocusedContainerColor = Az.Surface,
+            focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+            unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
             cursorColor = Az.Accent
         ),
         modifier = modifier
@@ -135,7 +135,7 @@ fun TvPill(label: String, selected: Boolean = false, modifier: Modifier = Modifi
                 when {
                     focused -> Modifier.neonFocus(true)
                     selected -> Modifier.clip(shape).background(Az.SelectedFill)
-                    else -> Modifier.clip(shape).background(Az.Secondary)
+                    else -> Modifier.glassOutline(shape)
                 }
             )
             .onFocusChanged { focused = it.isFocused }
