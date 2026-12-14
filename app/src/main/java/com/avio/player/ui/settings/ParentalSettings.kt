@@ -88,18 +88,37 @@ internal fun ParentalSettings(onMessage: (String) -> Unit) {
 @Composable
 internal fun GroupManager() {
     val context = LocalContext.current
-    var playlists by remember { mutableStateOf<List<PlaylistConfig>>(emptyList()) }
-    var playlist by remember { mutableStateOf<PlaylistConfig?>(null) }
-    var section by remember { mutableStateOf(ContentFilter.LIVE) }
-    var groups by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
-    var unlocked by remember { mutableStateOf(!ParentalControl.hasPin) }
+    val nav = LocalSettingsNav.current
+    var playlists by remember { mutableStateOf<List<PlaylistConfig>?>(null) }
     LaunchedEffect(Unit) {
         playlists = runCatching { PlaylistRepository(context.applicationContext).all() }.getOrDefault(emptyList())
             .filter { it.kind != "JELLYFIN" && it.kind != "EMBY" && it.kind != "PLEX" }
-        playlist = playlists.firstOrNull()
     }
+    SettingsCard(
+        "Gruppenverwaltung",
+        "Welche Gruppen sichtbar, mit PIN geschützt oder ausgeblendet sind. Ausgeblendete Gruppen verschwinden überall (auch aus Suche und Home), z. B. 18+ Kanäle."
+    ) {
+        val list = playlists ?: return@SettingsCard
+        if (list.isEmpty()) {
+            Text(tr("Füge zuerst eine Playlist hinzu."), color = Az.Muted, fontSize = 13.sp)
+            return@SettingsCard
+        }
+        ActionField("Gruppenverwaltung öffnen") {
+            val open = { nav?.push(tr("Gruppenverwaltung"), "Gruppenverwaltung öffnen") { GroupManagerPage(list) } }
+            if (ParentalControl.hasPin) pinGuard { open() } else open()
+        }
+    }
+}
+
+/** Own page: playlist and section on top, then every group with its state (OK switches it). */
+@Composable
+private fun GroupManagerPage(playlists: List<PlaylistConfig>) {
+    val context = LocalContext.current
+    var playlist by remember { mutableStateOf(playlists.first()) }
+    var section by remember { mutableStateOf(ContentFilter.LIVE) }
+    var groups by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     LaunchedEffect(playlist, section) {
-        val p = playlist ?: return@LaunchedEffect
+        val p = playlist
         groups = null
         groups = runCatching {
             when (section) {
@@ -109,55 +128,40 @@ internal fun GroupManager() {
             }
         }.getOrDefault(emptyList())
     }
-
-    SettingsCard(
-        "Gruppen",
-        "Ausgeblendete Gruppen verschwinden überall (auch aus Suche und Home), z. B. 18+ Kanäle. Gruppen „Mit PIN“ bleiben sichtbar, starten aber nur mit der Eltern-PIN."
-    ) {
-        val p = playlist
-        if (p == null) {
-            Text(tr("Füge zuerst eine Playlist hinzu."), color = Az.Muted, fontSize = 13.sp)
-            return@SettingsCard
-        }
-        if (!unlocked) {
-            ActionField("Gruppen bearbeiten", tr("PIN nötig")) { pinGuard { unlocked = true } }
-            return@SettingsCard
-        }
+    val p = playlist
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            tr("OK auf eine Gruppe wechselt: Sichtbar → Mit PIN → Ausgeblendet. „Mit PIN“ startet nur mit der Eltern-PIN."),
+            color = Az.Muted, fontSize = 13.sp
+        )
         val sections = listOf(ContentFilter.LIVE to "Live TV", ContentFilter.MOVIES to "Filme", ContentFilter.SERIES to "Serien")
         SettingsGrid(minWidth = 260.dp, cards = listOf<@Composable () -> Unit>(
-            { SelectSetting("Playlist", playlists, p, { it.name }) { playlist = it } },
+            { if (playlists.size > 1) SelectSetting("Playlist", playlists, p, { it.name }) { playlist = it } },
             { SelectSetting("Bereich", sections.map { it.first }, section, { id -> tr(sections.first { it.first == id }.second) }) { section = it } }
         ))
         val list = groups
         if (list == null) {
             com.avio.player.ui.ExpressiveLoading(color = Az.Cyan)
-            return@SettingsCard
+            return@Column
         }
         if (list.isEmpty()) Text(tr("Keine Gruppen."), color = Az.Muted, fontSize = 13.sp)
-        // Two or three columns of groups on wide screens.
-        SettingsGrid(minWidth = 280.dp, cards = list.chunked(((list.size + 2) / 3).coerceAtLeast(1)).map { chunk ->
-            @Composable {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    chunk.forEach { (id, name) ->
-                        val state = ContentFilter.version.let { ContentFilter.state(p.id, section, id) }
-                        FocusRow(onClick = {
-                            val next = GroupState.entries[(state.ordinal + 1) % GroupState.entries.size]
-                            if (next == GroupState.LOCKED && !ParentalControl.hasPin) {
-                                // Without a PIN "locked" would not protect anything: skip to hidden.
-                                ContentFilter.set(p.id, section, id, GroupState.HIDDEN)
-                            } else ContentFilter.set(p.id, section, id, next)
-                        }) {
-                            Text(name, color = if (state == GroupState.HIDDEN) Az.Muted else Az.Text,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            Text(
-                                tr(state.label),
-                                color = when (state) { GroupState.VISIBLE -> Az.Muted; GroupState.LOCKED -> Az.Cyan; GroupState.HIDDEN -> Az.Error },
-                                fontSize = 13.sp
-                            )
-                        }
-                    }
-                }
+        list.forEach { (id, name) ->
+            val state = ContentFilter.version.let { ContentFilter.state(p.id, section, id) }
+            FocusRow(onClick = {
+                val next = GroupState.entries[(state.ordinal + 1) % GroupState.entries.size]
+                if (next == GroupState.LOCKED && !ParentalControl.hasPin) {
+                    // Without a PIN "locked" would not protect anything: skip to hidden.
+                    ContentFilter.set(p.id, section, id, GroupState.HIDDEN)
+                } else ContentFilter.set(p.id, section, id, next)
+            }) {
+                Text(name, color = if (state == GroupState.HIDDEN) Az.Muted else Az.Text,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(
+                    tr(state.label),
+                    color = when (state) { GroupState.VISIBLE -> Az.Muted; GroupState.LOCKED -> Az.Cyan; GroupState.HIDDEN -> Az.Error },
+                    fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                )
             }
-        })
+        }
     }
 }
