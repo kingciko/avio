@@ -67,6 +67,12 @@ object ContentLayout {
     fun channelOrder(playlistId: String, groupId: String): List<String> = list("$playlistId|ch|$groupId")
     fun setChannelOrder(playlistId: String, groupId: String, keys: List<String>) = putList("$playlistId|ch|$groupId", keys)
 
+    // Smart groups and clean names (both on unless switched off)
+    fun smartGroups(playlistId: String): Boolean = prefs()?.getBoolean("$playlistId#smart", true) ?: true
+    fun setSmartGroups(playlistId: String, on: Boolean) { prefs()?.edit()?.putBoolean("$playlistId#smart", on)?.apply(); ContentFilter.touch() }
+    fun cleanNames(playlistId: String): Boolean = prefs()?.getBoolean("$playlistId#clean", true) ?: true
+    fun setCleanNames(playlistId: String, on: Boolean) { prefs()?.edit()?.putBoolean("$playlistId#clean", on)?.apply(); ContentFilter.touch() }
+
     fun reset(playlistId: String) {
         val p = prefs() ?: return
         val e = p.edit()

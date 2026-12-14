@@ -55,7 +55,6 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     private val mutex = Mutex()
     private var groups: List<LiveGroup> = emptyList()
     private var channels: List<LiveChannel>? = null
-    private var byGroup: Map<String?, List<LiveChannel>> = emptyMap()
     /** Short EPG per channel, the most recently used [EPG_CACHE_MAX] only. */
     private val epgCache = object : LinkedHashMap<String, Pair<Long, NowNext>>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, NowNext>>?) = size > EPG_CACHE_MAX
@@ -66,16 +65,43 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
 
     val hasEpg: Boolean get() = isXtream || ExtraEpg.anyEnabled(appContext)
 
+    /** What the screens see: cleaned names plus smart groups; rebuilt when settings change. */
+    private class View(val stamp: Int, val src: List<LiveChannel>?, val groups: List<LiveGroup>,
+                       val channels: List<LiveChannel>, val byGroup: Map<String?, List<LiveChannel>>)
+    @Volatile private var view: View? = null
+
+    private fun view(): View {
+        val stamp = ContentFilter.version
+        val src = channels
+        view?.let { if (it.stamp == stamp && it.src === src) return it }
+        val raw = src ?: emptyList()
+        val list = if (ContentLayout.cleanNames(playlist.id)) raw.map { c ->
+            val n = SmartGroups.cleanName(c.name)
+            if (n == c.name) c else c.copy(name = n)
+        } else raw
+        val smart = if (ContentLayout.smartGroups(playlist.id)) {
+            runCatching { SmartGroups.build(appContext, raw, groups.associate { it.id to it.name }) }.getOrDefault(emptyList())
+                .map { (g, members) ->
+                    // Members with the cleaned names of [list].
+                    val keys = members.mapTo(HashSet()) { it.key }
+                    g to list.filter { it.key in keys }
+                }
+        } else emptyList()
+        val by = HashMap<String?, List<LiveChannel>>(list.groupBy { it.groupId })
+        smart.forEach { (g, members) -> by[g.id] = members }
+        return View(stamp, src, smart.map { it.first } + groups, list, by).also { view = it }
+    }
+
     /** Starred channels come first as their own group. */
     suspend fun groups(): List<LiveGroup> {
         ensureLoaded()
         val hidden = ContentFilter.hidden(playlist.id, ContentFilter.LIVE)
-        val visible = ContentLayout.sorted(groups.filter { it.id !in hidden }, ContentLayout.groupOrder(playlist.id)) { it.id }
+        val visible = ContentLayout.sorted(view().groups.filter { it.id !in hidden }, ContentLayout.groupOrder(playlist.id)) { it.id }
             .map { g -> ContentLayout.groupName(playlist.id, g.id)?.let { g.copy(name = it) } ?: g }
         return listOf(LiveGroup(FAVORITES_GROUP, "★ Favoriten")) + visible
     }
 
-    /** Every group, including hidden ones (for Settings → Jugendschutz). */
+    /** Every provider group, including hidden ones (for Settings → Jugendschutz). */
     suspend fun allGroups(): List<LiveGroup> {
         ensureLoaded()
         return groups
@@ -84,8 +110,9 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     /** Channels of a group, or all channels when [groupId] is null. */
     suspend fun channels(groupId: String?): List<LiveChannel> {
         ensureLoaded()
+        val v = view()
         val hidden = ContentFilter.hidden(playlist.id, ContentFilter.LIVE)
-        val all = (channels ?: emptyList()).let { list -> if (hidden.isEmpty()) list else list.filter { it.groupId !in hidden } }
+        val all = v.channels.let { list -> if (hidden.isEmpty()) list else list.filter { it.groupId !in hidden } }
         if (groupId != null && groupId in hidden) return emptyList()
         if (groupId == FAVORITES_GROUP) {
             val keys = runCatching { FavoritesRepository(appContext).all() }.getOrDefault(emptyList())
@@ -93,20 +120,20 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
             return all.filter { FavoritesRepository.key(playlist.id, it.key) in keys }
         }
         if (groupId == null) return all
-        val list = byGroup[groupId] ?: return emptyList()
+        val list = (v.byGroup[groupId] ?: return emptyList())
+            .let { l -> if (hidden.isEmpty()) l else l.filter { it.groupId !in hidden } }
         return ContentLayout.sorted(list, ContentLayout.channelOrder(playlist.id, groupId)) { it.key }
     }
 
     /** Groups in the user's order with their real names (for Settings → Sender & Gruppen). */
     suspend fun orderedGroups(): List<LiveGroup> {
         ensureLoaded()
-        return ContentLayout.sorted(groups, ContentLayout.groupOrder(playlist.id)) { it.id }
+        return ContentLayout.sorted(view().groups, ContentLayout.groupOrder(playlist.id)) { it.id }
     }
 
     private fun setData(newGroups: List<LiveGroup>, newChannels: List<LiveChannel>) {
         groups = newGroups
         channels = newChannels
-        byGroup = newChannels.groupBy { it.groupId }
     }
 
     suspend fun refresh() {
