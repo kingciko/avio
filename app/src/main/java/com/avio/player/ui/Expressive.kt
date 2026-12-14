@@ -16,10 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,7 +53,6 @@ import kotlin.math.sin
 object Expressive {
     val Card = 28.dp
     val Panel = 24.dp
-    val Pill = 999.dp
 
     /** Springs only with full effects (Settings → Leistung). */
     @Composable
@@ -104,13 +100,11 @@ fun PillButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: String? = null,
     primary: Boolean = true,
-    enabled: Boolean = true,
-    big: Boolean = false
+    enabled: Boolean = true
 ) {
     var focused by remember { mutableStateOf(false) }
-    val corner = expressiveCorner(focused, if (big) 32.dp else 24.dp, if (big) 18.dp else 14.dp)
+    val corner = expressiveCorner(focused, 24.dp, 14.dp)
     val shape = RoundedCornerShape(corner)
     val container = when {
         !enabled -> Az.Secondary
@@ -121,51 +115,18 @@ fun PillButton(
     val content = if (primary && enabled) Color.White else Az.Text
     Row(
         modifier
-            .heightIn(min = if (big) 60.dp else 48.dp)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(container, shape)
             .then(if (focused) Modifier.border(FocusRingWidth, if (primary) Color.White else Az.Accent, shape) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = if (big) 30.dp else 22.dp, vertical = 10.dp),
+            .padding(horizontal = 22.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
     ) {
-        if (icon != null) Text(icon, color = content, fontSize = if (big) 22.sp else 18.sp)
-        Text(tr(label), color = content, fontSize = if (big) 18.sp else 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(tr(label), color = content, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
-}
-
-/** Floating bar (toolbar / button group) with fully round ends. */
-@Composable
-fun FloatingToolbar(
-    modifier: Modifier = Modifier,
-    container: Color = Az.Surface.copy(alpha = 0.92f),
-    content: @Composable RowScope.() -> Unit
-) {
-    Row(
-        modifier
-            .background(container, RoundedCornerShape(Expressive.Pill))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        content = content
-    )
-}
-
-/** Big rounded card; [container] tints it (e.g. a hint in accent or a live event in red). */
-@Composable
-fun ExpressiveCard(
-    modifier: Modifier = Modifier,
-    container: Color = Az.Surface,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Column(
-        modifier
-            .background(container, RoundedCornerShape(Expressive.Card))
-            .padding(18.dp),
-        content = content
-    )
 }
 
 /**

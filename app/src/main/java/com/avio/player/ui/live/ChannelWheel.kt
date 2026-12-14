@@ -1,24 +1,19 @@
 package com.avio.player.ui.live
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -26,11 +21,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.avio.player.ui.Az
-import com.avio.player.ui.NetImage
 import com.avio.player.ui.tr
 
-/** One row of the channel wheel: a channel (number + logo) or a group. */
-data class WheelEntry(val number: String?, val title: String, val logo: String?)
+/** One row of the channel wheel: a channel or a group (name only). */
+data class WheelEntry(val title: String)
 
 /**
  * Channel wheel in the live player: ▲ previous, the selected entry in the middle,
@@ -57,7 +51,7 @@ fun ChannelWheel(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        OutlinedText(header, style = shadowed(13.sp, Color.White, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ShadowText(header, style = shadowed(13.sp, Color.White, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Chevron(up = true, onClick = onUp)
         WheelRow(prev, center = false, groupsMode = groupsMode, onClick = onUp, onArrow = null)
         WheelRow(current, center = true, groupsMode = groupsMode, onClick = onSelect, onArrow = onToggleGroups)
@@ -73,7 +67,7 @@ private fun shadowed(size: androidx.compose.ui.unit.TextUnit, color: Color, weig
 
 /** Text with a strong dark shadow (wide glow + tight drop), readable on bright pictures without any background. */
 @Composable
-private fun OutlinedText(
+private fun ShadowText(
     text: String,
     style: androidx.compose.ui.text.TextStyle,
     modifier: Modifier = Modifier,
@@ -150,16 +144,7 @@ private fun WheelRow(entry: WheelEntry?, center: Boolean, groupsMode: Boolean, o
                 ChevronShape(3, Modifier.width(16.dp).height(28.dp), Color.White.copy(alpha = alpha))
             }
         }
-        if (entry.logo != null) {
-            Box(
-                Modifier.size(if (center) 50.dp else 32.dp)
-                    .alpha(alpha)
-                    .padding(4.dp),
-                contentAlignment = Alignment.Center
-            ) { NetImage(entry.logo, Modifier.size(if (center) 42.dp else 24.dp)) }
-            Spacer(Modifier.width(10.dp))
-        }
-        OutlinedText(entry.title, style = shadowed(if (center) 18.sp else 12.sp, Color.White.copy(alpha = alpha),
+        ShadowText(entry.title, style = shadowed(if (center) 18.sp else 12.sp, Color.White.copy(alpha = alpha),
             if (center) FontWeight.Bold else FontWeight.Normal),
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (center && onArrow != null) {

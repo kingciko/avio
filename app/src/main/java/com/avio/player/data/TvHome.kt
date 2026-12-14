@@ -29,6 +29,7 @@ import java.security.MessageDigest
  * avio://live/…, which [MainActivity] hands to the home screen via [pending].
  */
 object TvHome {
+    private const val BRAND = "rlim"
     private const val PREFS = "azeyn_tv_home"
     private val lock = Mutex()
 
@@ -100,10 +101,24 @@ object TvHome {
                     val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                     val wanted = channels.take(20)
                     val signature = wanted.joinToString("|") { it.code }
-                    if (prefs.getString("channel_sig", null) == signature) return@runCatching
                     val helper = PreviewChannelHelper(app)
                     var channelId = prefs.getLong("channel_id", -1L)
                     if (channelId > 0 && runCatching { helper.getPreviewChannel(channelId) }.getOrNull() == null) channelId = -1L
+                    // Row made before the rebrand: new name and logo once.
+                    if (channelId > 0 && prefs.getString("channel_brand", null) != BRAND) {
+                        ContextCompat.getDrawable(app, com.avio.player.R.mipmap.ic_launcher)?.toBitmap(160, 160)?.let { logo ->
+                            runCatching {
+                                helper.updatePreviewChannel(channelId, PreviewChannel.Builder()
+                                    .setDisplayName("rlim Favoriten")
+                                    .setAppLinkIntentUri(Uri.parse("avio://home"))
+                                    .setInternalProviderId("avio_favorites")
+                                    .setLogo(logo)
+                                    .build())
+                                prefs.edit().putString("channel_brand", BRAND).apply()
+                            }
+                        }
+                    }
+                    if (prefs.getString("channel_sig", null) == signature) return@runCatching
                     if (channelId < 0) {
                         if (wanted.isEmpty()) return@runCatching
                         val logo = ContextCompat.getDrawable(app, com.avio.player.R.mipmap.ic_launcher)?.toBitmap(160, 160) ?: return@runCatching
@@ -115,7 +130,7 @@ object TvHome {
                                 .setLogo(logo)
                                 .build()
                         )
-                        prefs.edit().putLong("channel_id", channelId).apply()
+                        prefs.edit().putLong("channel_id", channelId).putString("channel_brand", BRAND).apply()
                     }
                     prefs.getString("program_ids", "").orEmpty().split(',').mapNotNull { it.toLongOrNull() }.forEach { id ->
                         runCatching { helper.deletePreviewProgram(id) }

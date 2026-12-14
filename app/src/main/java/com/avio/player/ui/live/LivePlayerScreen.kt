@@ -218,7 +218,7 @@ fun LivePlayerScreen(
     var wheelTick by remember { mutableIntStateOf(0) }
     fun wrap(i: Int, n: Int) = if (n <= 0) 0 else ((i % n) + n) % n
     fun openWheel(delta: Int) {
-        if (channels.isEmpty()) return
+        if (channels.isEmpty()) { showInfo(); return }
         wheelChannels = channels
         wheelGroupId = playGroupId
         wheelGroups = false
@@ -626,9 +626,9 @@ fun LivePlayerScreen(
 
         // Channel number being typed, with the channel it leads to.
         if (wheelOpen && !listOpen && !com.avio.player.playback.PlaybackLifecycle.inPip) {
-            fun channelEntry(i: Int): WheelEntry? = wheelChannels.getOrNull(i)?.let { WheelEntry(null, it.name, null) }
+            fun channelEntry(i: Int): WheelEntry? = wheelChannels.getOrNull(i)?.let { WheelEntry(it.name) }
             fun groupEntry(i: Int): WheelEntry? =
-                if (i !in allGroups.indices) null else WheelEntry(null, allGroups[i]?.name ?: tr("Alle Sender"), null)
+                if (i !in allGroups.indices) null else WheelEntry(allGroups[i]?.name ?: tr("Alle Sender"))
             val n = if (wheelGroups) allGroups.size else wheelChannels.size
             val entry: (Int) -> WheelEntry? = if (wheelGroups) ::groupEntry else ::channelEntry
             val cursor = if (wheelGroups) wheelGroupCursor else wheelCursor
