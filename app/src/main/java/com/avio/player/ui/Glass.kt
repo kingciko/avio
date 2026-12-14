@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.Dp
@@ -100,6 +101,24 @@ private fun Modifier.glassRim3d(shape: Shape): Modifier {
     )), shape)
 }
 
+/**
+ * Poster under 3D glass: a diagonal sheen across the upper left, a faint shade at the bottom
+ * and a rim bright on top, darker below, as if the picture lay behind a pane of glass.
+ */
+fun Modifier.posterGlass(shape: Shape): Modifier = this
+    .glassRim3d(shape)
+    .drawWithContent {
+        drawContent()
+        drawRect(Brush.linearGradient(
+            0f to Color.White.copy(alpha = 0.26f),
+            0.32f to Color.White.copy(alpha = 0.06f),
+            0.33f to Color.White.copy(alpha = 0.0f),
+            1f to Color.Transparent,
+            start = Offset.Zero, end = Offset(size.width, size.height)
+        ))
+        drawRect(Brush.verticalGradient(0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.22f)))
+    }
+
 /** Control inside a glass panel: only a fine contour, the inside stays the panel's glass. */
 fun Modifier.glassOutline(shape: Shape): Modifier = border(1.dp, Az.Outline, shape)
 
@@ -152,7 +171,7 @@ fun GlassButton(
     @Suppress("UNUSED_PARAMETER") colors: androidx.compose.material3.ButtonColors? = null,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
 ) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(50)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
     androidx.compose.material3.Button(
         onClick = onClick,
         modifier = modifier.then(if (enabled) Modifier.accentGlass(shape) else Modifier.glassSurface(shape, 0.dp)),

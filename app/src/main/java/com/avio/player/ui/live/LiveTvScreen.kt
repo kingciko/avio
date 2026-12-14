@@ -719,7 +719,7 @@ fun LiveTvScreen(
                         ) {
                             Text(
                                 tr("Jetzt"), color = androidx.compose.ui.graphics.Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.accentGlass(RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp)
+                                modifier = Modifier.accentGlass(RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 2.dp)
                             )
                             Text(formatSpan(now), color = Az.Muted, fontSize = 12.sp)
                             Text(now.title, color = Az.AccentText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)

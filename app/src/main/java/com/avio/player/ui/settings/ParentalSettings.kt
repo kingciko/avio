@@ -139,6 +139,23 @@ private fun GroupManagerPage(playlists: List<PlaylistConfig>) {
             { if (playlists.size > 1) SelectSetting("Playlist", playlists, p, { it.name }) { playlist = it } },
             { SelectSetting("Bereich", sections.map { it.first }, section, { id -> tr(sections.first { it.first == id }.second) }) { section = it } }
         ))
+        // Order of the groups: as the playlist sends them, A–Z, or own order.
+        val nav = LocalSettingsNav.current
+        val sort = ContentFilter.version.let { com.avio.player.data.ContentLayout.groupSort(p.id, section) }
+        val sorts = listOf(
+            com.avio.player.data.ContentLayout.GroupSort.ORIGINAL to "Wie in der Playlist",
+            com.avio.player.data.ContentLayout.GroupSort.ALPHA to "Alphabetisch",
+            com.avio.player.data.ContentLayout.GroupSort.CUSTOM to "Eigene Reihenfolge"
+        )
+        SelectSetting("Sortierung", sorts.map { it.first }, sort, { s -> tr(sorts.first { it.first == s }.second) }) {
+            com.avio.player.data.ContentLayout.setGroupSort(p.id, section, it)
+        }
+        if (sort == com.avio.player.data.ContentLayout.GroupSort.CUSTOM && section == ContentFilter.LIVE) {
+            ActionField("Gruppen selbst sortieren") {
+                val st = OrderState()
+                nav?.push(tr("Gruppen ordnen"), "Gruppen ordnen & umbenennen") { GroupOrderPage(p, st) }
+            }
+        }
         val list = groups
         if (list == null) {
             com.avio.player.ui.ExpressiveLoading(color = Az.Cyan)

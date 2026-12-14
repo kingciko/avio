@@ -99,7 +99,7 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
     suspend fun groups(): List<VodGroup> {
         ensureLoaded()
         val hidden = hiddenGroups()
-        return groups.filter { it.id !in hidden }
+        return ContentLayout.arrange(playlist.id, section, groups.filter { it.id !in hidden }, { it.id }, { it.name })
     }
 
     /** Every group, including hidden ones (for Settings → Jugendschutz). */

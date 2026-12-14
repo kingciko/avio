@@ -27,7 +27,7 @@ import com.avio.player.ui.TvTextField
 import com.avio.player.ui.tr
 
 /** State of the ordering pages; kept outside composition so sub-pages do not lose it. */
-private class OrderState {
+internal class OrderState {
     var moving by mutableStateOf<String?>(null)
 }
 
@@ -54,9 +54,6 @@ internal fun LayoutManager() {
         }
         if (playlists.size > 1) SelectSetting("Playlist", playlists, p, { it.name }) { playlist = it }
         val v = ContentFilter.version
-        SwitchSetting("Smarte Gruppen", remember(p.id, v) { ContentLayout.smartGroups(p.id) },
-            "Erkennt deutsche, österreichische, Schweizer, türkische, italienische, britische und spanische Sender und ordnet sie zusätzlich in Gruppen wie „Deutschland › Sky Bundesliga“, „Türkei › Ulusal“ oder „Italien › Rai“."
-        ) { ContentLayout.setSmartGroups(p.id, it) }
         SwitchSetting("Länderkürzel entfernen", remember(p.id, v) { ContentLayout.cleanNames(p.id) },
             "„DE: Sat.1“ oder „|DE| Sat.1“ wird zu „Sat.1“."
         ) { ContentLayout.setCleanNames(p.id, it) }
@@ -72,7 +69,7 @@ internal fun LayoutManager() {
 }
 
 @Composable
-private fun GroupOrderPage(p: PlaylistConfig, st: OrderState) {
+internal fun GroupOrderPage(p: PlaylistConfig, st: OrderState) {
     val context = LocalContext.current
     val nav = LocalSettingsNav.current
     var groups by remember { mutableStateOf<List<LiveGroup>?>(null) }

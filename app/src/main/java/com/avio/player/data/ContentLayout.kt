@@ -67,9 +67,25 @@ object ContentLayout {
     fun channelOrder(playlistId: String, groupId: String): List<String> = list("$playlistId|ch|$groupId")
     fun setChannelOrder(playlistId: String, groupId: String, keys: List<String>) = putList("$playlistId|ch|$groupId", keys)
 
-    // Smart groups and clean names (both on unless switched off)
-    fun smartGroups(playlistId: String): Boolean = prefs()?.getBoolean("$playlistId#smart", true) ?: true
-    fun setSmartGroups(playlistId: String, on: Boolean) { prefs()?.edit()?.putBoolean("$playlistId#smart", on)?.apply(); ContentFilter.touch() }
+    /** How groups are listed: as the playlist sends them, A–Z, or in the user's own order. */
+    enum class GroupSort { ORIGINAL, ALPHA, CUSTOM }
+    fun groupSort(playlistId: String, section: String): GroupSort =
+        runCatching { GroupSort.valueOf(prefs()?.getString("$playlistId#sort#$section", null) ?: "CUSTOM") }.getOrDefault(GroupSort.CUSTOM)
+    fun setGroupSort(playlistId: String, section: String, sort: GroupSort) {
+        prefs()?.edit()?.putString("$playlistId#sort#$section", sort.name)?.apply(); ContentFilter.touch()
+    }
+    /** Applies the chosen [groupSort]; CUSTOM uses the own order (Live only), else the playlist order. */
+    fun <T> arrange(playlistId: String, section: String, items: List<T>, id: (T) -> String, name: (T) -> String): List<T> =
+        when (groupSort(playlistId, section)) {
+            GroupSort.ORIGINAL -> items
+            GroupSort.ALPHA -> {
+                val collator = java.text.Collator.getInstance().apply { strength = java.text.Collator.PRIMARY }
+                items.sortedWith { a, b -> collator.compare(name(a).trim(), name(b).trim()) }
+            }
+            GroupSort.CUSTOM -> sorted(items, groupOrder(playlistId), id)
+        }
+
+    // Clean names (on unless switched off)
     fun cleanNames(playlistId: String): Boolean = prefs()?.getBoolean("$playlistId#clean", true) ?: true
     fun setCleanNames(playlistId: String, on: Boolean) { prefs()?.edit()?.putBoolean("$playlistId#clean", on)?.apply(); ContentFilter.touch() }
 

@@ -65,7 +65,7 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
 
     val hasEpg: Boolean get() = isXtream || ExtraEpg.anyEnabled(appContext)
 
-    /** What the screens see: cleaned names plus smart groups; rebuilt when settings change. */
+    /** What the screens see: cleaned names and logos; rebuilt when settings change. */
     private class View(val stamp: Int, val src: List<LiveChannel>?, val groups: List<LiveGroup>,
                        val channels: List<LiveChannel>, val byGroup: Map<String?, List<LiveChannel>>)
     @Volatile private var view: View? = null
@@ -83,25 +83,17 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
             val logo = if (logos) runCatching { TvLogos.find(c.name, c.groupId?.let { groupNames[it] }) }.getOrNull() else null
             if (n == c.name && logo == null) c else c.copy(name = n, logoUrl = logo ?: c.logoUrl)
         } else raw
-        val smart = if (ContentLayout.smartGroups(playlist.id)) {
-            runCatching { SmartGroups.build(appContext, raw, groupNames) }.getOrDefault(emptyList())
-                .map { (g, members) ->
-                    // Members with the cleaned names of [list].
-                    val keys = members.mapTo(HashSet()) { it.key }
-                    g to list.filter { it.key in keys }
-                }
-        } else emptyList()
         val by = HashMap<String?, List<LiveChannel>>(list.groupBy { it.groupId })
-        smart.forEach { (g, members) -> by[g.id] = members }
-        return View(stamp, src, smart.map { it.first } + groups, list, by).also { view = it }
+        return View(stamp, src, groups, list, by).also { view = it }
     }
 
     /** Starred channels come first as their own group. */
     suspend fun groups(): List<LiveGroup> {
         ensureLoaded()
         val hidden = ContentFilter.hidden(playlist.id, ContentFilter.LIVE)
-        val visible = ContentLayout.sorted(view().groups.filter { it.id !in hidden }, ContentLayout.groupOrder(playlist.id)) { it.id }
+        val named = view().groups.filter { it.id !in hidden }
             .map { g -> ContentLayout.groupName(playlist.id, g.id)?.let { g.copy(name = it) } ?: g }
+        val visible = ContentLayout.arrange(playlist.id, ContentFilter.LIVE, named, { it.id }, { it.name })
         return listOf(LiveGroup(FAVORITES_GROUP, "★ Favoriten")) + visible
     }
 

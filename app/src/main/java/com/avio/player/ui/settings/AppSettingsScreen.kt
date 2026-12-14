@@ -118,7 +118,7 @@ fun AppSettingsScreen(
                         tr("Hoch/Runter zum Blättern, OK zum Ändern, Zurück zum Schließen"),
                         color = Az.Muted, fontSize = 12.sp,
                         modifier = Modifier.padding(top = 4.dp)
-                            .border(1.dp, Az.GlassEdge, RoundedCornerShape(50))
+                            .border(1.dp, Az.GlassEdge, RoundedCornerShape(14.dp))
                             .padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }

@@ -83,6 +83,7 @@ import com.avio.player.ui.NetImage
 import com.avio.player.ui.glassBackdrop
 import com.avio.player.ui.glassSurface
 import com.avio.player.ui.heroFrost
+import com.avio.player.ui.posterGlass
 import com.avio.player.ui.glass
 import com.avio.player.ui.neonGlow
 import com.avio.player.ui.neonFocus
@@ -764,8 +765,9 @@ private fun PosterTile(title: String, caption: String?, posterUrl: String?, prog
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .neonGlow(shape, focused, light = light)
                 .clip(shape)
-                .background(Az.Surface)
                 .neonFrame(focused, shape)
+                .posterGlass(shape)
+                .background(Az.Surface)
         ) {
             // Glass placeholder underneath: shows when there is no poster or it fails to load.
             com.avio.player.ui.GlassPlaceholder(Modifier.fillMaxSize(), title)

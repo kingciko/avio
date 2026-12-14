@@ -79,6 +79,7 @@ import com.avio.player.ui.NetImage
 import com.avio.player.ui.glassBackdrop
 import com.avio.player.ui.glassSurface
 import com.avio.player.ui.heroFrost
+import com.avio.player.ui.posterGlass
 import com.avio.player.ui.player.VodPlayerScreen
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -450,7 +451,7 @@ fun PosterCard(title: String, posterUrl: String?, badge: String?, onClick: () ->
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(shape).posterGlass(shape)) {
             // Glass placeholder underneath: shows when there is no poster or it fails to load.
             com.avio.player.ui.GlassPlaceholder(Modifier.fillMaxSize(), title)
             if (!posterUrl.isNullOrBlank()) NetImage(

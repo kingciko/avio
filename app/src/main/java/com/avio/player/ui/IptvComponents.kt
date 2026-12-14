@@ -110,6 +110,7 @@ fun AzPosterCard(
             .neonGlow(shape, focused)
             .clip(shape)
             .then(if (focused) Modifier.border(FocusRingWidth, Az.FocusEdge, shape) else Modifier)
+            .posterGlass(shape)
             .background(Az.Surface)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
