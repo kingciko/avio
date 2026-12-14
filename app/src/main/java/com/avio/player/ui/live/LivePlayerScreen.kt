@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -208,77 +207,7 @@ fun LivePlayerScreen(
         showInfo()
     }
 
-    // Channel wheel: up/down only turn it, OK switches; right shows the groups.
-    var wheelOpen by remember { mutableStateOf(false) }
-    var wheelGroups by remember { mutableStateOf(false) }
-    var wheelChannels by remember { mutableStateOf<List<LiveChannel>>(emptyList()) }
-    var wheelGroupId by remember { mutableStateOf<String?>(null) }
-    var wheelCursor by remember { mutableIntStateOf(0) }
-    var wheelGroupCursor by remember { mutableIntStateOf(0) }
-    var wheelTick by remember { mutableIntStateOf(0) }
-    fun wrap(i: Int, n: Int) = if (n <= 0) 0 else ((i % n) + n) % n
-    fun openWheel(delta: Int) {
-        if (channels.isEmpty()) { showInfo(); return }
-        wheelChannels = channels
-        wheelGroupId = playGroupId
-        wheelGroups = false
-        wheelCursor = wrap(index + delta, channels.size)
-        wheelOpen = true
-        wheelTick++
-        showInfo()
-    }
-    fun wheelMove(delta: Int) {
-        if (wheelGroups) wheelGroupCursor = wrap(wheelGroupCursor + delta, allGroups.size)
-        else wheelCursor = wrap(wheelCursor + delta, wheelChannels.size)
-        wheelTick++
-        showInfo()
-    }
-    fun wheelShowGroups() {
-        wheelGroups = true
-        wheelGroupCursor = allGroups.indexOfFirst { it?.id == wheelGroupId }.coerceAtLeast(0)
-        wheelTick++
-    }
-    fun wheelOpenGroup() {
-        val id = allGroups.getOrNull(wheelGroupCursor)?.id
-        if (id == wheelGroupId) {
-            wheelGroups = false
-            wheelTick++
-            return
-        }
-        scope.launch {
-            val loaded = runCatching { catalog.channels(id) }.getOrDefault(emptyList())
-            if (loaded.isNotEmpty()) {
-                wheelChannels = loaded
-                wheelGroupId = id
-                wheelCursor = 0
-                wheelGroups = false
-            }
-            wheelTick++
-        }
-    }
-    fun wheelSelect() {
-        if (wheelGroups) {
-            wheelOpenGroup()
-            return
-        }
-        if (wheelChannels.getOrNull(wheelCursor) == null) return
-        if (wheelChannels !== channels) {
-            channels = wheelChannels
-            playGroupId = wheelGroupId
-        }
-        index = wheelCursor
-        wheelOpen = false
-        showInfo()
-    }
-    fun wheelToggleGroups() {
-        if (wheelGroups) {
-            wheelGroups = false
-            wheelTick++
-        } else wheelShowGroups()
-    }
-
     fun openList() {
-        wheelOpen = false
         listChannels = channels
         listGroupId = playGroupId
         groupsOpen = false
@@ -324,19 +253,6 @@ fun LivePlayerScreen(
             }
             return false
         }
-        if (wheelOpen) {
-            when (event.key) {
-                Key.DirectionUp -> { wheelMove(-1); return true }
-                Key.DirectionDown -> { wheelMove(1); return true }
-                Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { wheelSelect(); return true }
-                Key.DirectionRight -> { if (wheelGroups) wheelOpenGroup() else wheelShowGroups(); return true }
-                Key.DirectionLeft -> {
-                    if (wheelGroups) { wheelGroups = false; wheelTick++ } else wheelOpen = false
-                    return true
-                }
-                else -> {}
-            }
-        }
         val digit = when (event.key) {
             Key.Zero, Key.NumPad0 -> '0'; Key.One, Key.NumPad1 -> '1'; Key.Two, Key.NumPad2 -> '2'
             Key.Three, Key.NumPad3 -> '3'; Key.Four, Key.NumPad4 -> '4'; Key.Five, Key.NumPad5 -> '5'
@@ -353,21 +269,12 @@ fun LivePlayerScreen(
             return true
         }
         when (event.key) {
-            // P+/P- switch right away; the arrows only turn the channel wheel.
-            Key.ChannelDown -> {
+            Key.DirectionUp, Key.ChannelDown -> {
                 zap(-1)
                 return true
             }
-            Key.ChannelUp -> {
+            Key.DirectionDown, Key.ChannelUp -> {
                 zap(1)
-                return true
-            }
-            Key.DirectionUp -> {
-                openWheel(-1)
-                return true
-            }
-            Key.DirectionDown -> {
-                openWheel(1)
                 return true
             }
             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
@@ -520,18 +427,9 @@ fun LivePlayerScreen(
         }
     }
 
-    LaunchedEffect(wheelTick, wheelOpen) {
-        if (wheelOpen) {
-            delay(8000)
-            wheelOpen = false
-        }
-    }
-
     BackHandler {
         when {
             audioOpen -> audioOpen = false
-            wheelOpen && wheelGroups -> { wheelGroups = false; wheelTick++ }
-            wheelOpen -> wheelOpen = false
             // Opened from the Live TV overview: Back returns there (the channel keeps playing).
             sharedPlayer != null && listOpen -> closeList()
             sharedPlayer != null -> onClose()
@@ -553,12 +451,7 @@ fun LivePlayerScreen(
             .focusable()
             .pointerInput(Unit) {
                 detectTapGestures(onTap = {
-                    when {
-                        listOpen -> closeList()
-                        wheelOpen -> { wheelOpen = false; infoVisible = false }
-                        // One tap shows the info bar and the channel wheel.
-                        else -> openWheel(0)
-                    }
+                    if (listOpen) closeList() else if (infoVisible) infoVisible = false else showInfo()
                 })
             }
             .pointerInput(Unit) {
@@ -567,26 +460,8 @@ fun LivePlayerScreen(
                     onVerticalDrag = { _, amount -> dragTotal += amount },
                     onDragEnd = {
                         if (!listOpen) {
-                            val step = when {
-                                dragTotal < -120f -> 1
-                                dragTotal > 120f -> -1
-                                else -> 0
-                            }
-                            if (step != 0) { if (wheelOpen) wheelMove(step) else openWheel(step) }
-                        }
-                    }
-                )
-            }
-            .pointerInput(Unit) {
-                // Swipe right: groups; swipe left: back to the channels.
-                var dragX = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { dragX = 0f },
-                    onHorizontalDrag = { _, amount -> dragX += amount },
-                    onDragEnd = {
-                        if (wheelOpen && !listOpen) {
-                            if (dragX > 120f) { if (wheelGroups) wheelOpenGroup() else wheelShowGroups() }
-                            if (dragX < -120f && wheelGroups) { wheelGroups = false; wheelTick++ }
+                            if (dragTotal < -120f) zap(1)
+                            if (dragTotal > 120f) zap(-1)
                         }
                     }
                 )
@@ -625,30 +500,6 @@ fun LivePlayerScreen(
         }
 
         // Channel number being typed, with the channel it leads to.
-        if (wheelOpen && !listOpen && !com.avio.player.playback.PlaybackLifecycle.inPip) {
-            fun channelEntry(i: Int): WheelEntry? = wheelChannels.getOrNull(i)?.let { WheelEntry(it.name) }
-            fun groupEntry(i: Int): WheelEntry? =
-                if (i !in allGroups.indices) null else WheelEntry(allGroups[i]?.name ?: tr("Alle Sender"))
-            val n = if (wheelGroups) allGroups.size else wheelChannels.size
-            val entry: (Int) -> WheelEntry? = if (wheelGroups) ::groupEntry else ::channelEntry
-            val cursor = if (wheelGroups) wheelGroupCursor else wheelCursor
-            ChannelWheel(
-                header = if (wheelGroups) tr("Gruppen")
-                    else allGroups.firstOrNull { it?.id == wheelGroupId }?.name ?: tr("Alle Sender"),
-                prev = if (n >= 2) entry(wrap(cursor - 1, n)) else null,
-                current = entry(cursor),
-                next = if (n >= 3) entry(wrap(cursor + 1, n)) else null,
-                groupsMode = wheelGroups,
-                onUp = { wheelMove(-1) },
-                onDown = { wheelMove(1) },
-                onSelect = { wheelSelect() },
-                onToggleGroups = { wheelToggleGroups() },
-                modifier = Modifier.align(Alignment.CenterEnd)
-                    .padding(com.avio.player.ui.ScreenFit.insets())
-                    .padding(end = 24.dp, bottom = 110.dp)
-            )
-        }
-
         if (numberInput.isNotEmpty() || numberMissing != null) {
             val typed = numberInput.toIntOrNull()
             val target = typed?.let { channels.getOrNull(it - 1) }
