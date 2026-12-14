@@ -493,7 +493,12 @@ private fun AzeynApp() {
             val wallpaper = com.avio.player.ui.BackgroundVideoSetting.image
             val bg = com.avio.player.ui.BackgroundVideoSetting
             // Backdrop layer: every glass panel blurs it.
-            Box(Modifier.fillMaxSize().hazeSource(glass, zIndex = com.avio.player.ui.GlassRoot.BACKDROP)) {
+            Box(com.avio.player.ui.BackdropCopy.Source(
+                Modifier.fillMaxSize().hazeSource(glass, zIndex = com.avio.player.ui.GlassRoot.BACKDROP),
+                image = wallpaper,
+                resource = if (wallpaper == null && bg.enabled && liveState.player == null) com.avio.player.R.drawable.bg_azeyn else null,
+                dimmed = true
+            )) {
             if (wallpaper != null) {
                 coil3.compose.AsyncImage(
                     model = java.io.File(wallpaper), contentDescription = null,

@@ -88,10 +88,12 @@ fun Modifier.glassSurface(shape: Shape, elevation: Dp = 12.dp): Modifier {
     val dark = ThemeSetting.isDark
     val state = GlassRoot.state
     val base = glassShadow(shape, elevation).clip(shape)
-    val body = if (state != null) base.hazeEffect(state, glassStyle(if (dark) 0.78f else 0.82f, if (dark) 0.50f else 0.55f)) {
+    val copy = BackdropCopy.bitmap != null
+    val body = if (state != null && state.blurEnabled) base.hazeEffect(state, glassStyle(if (dark) 0.78f else 0.82f, if (dark) 0.50f else 0.55f)) {
         // Only the backdrop, never the content layer this panel itself sits in.
         canDrawArea = { it.zIndex < 0.5f }
-    } else base.background(glassTint(dark).copy(alpha = if (dark) 0.78f else 0.82f), shape)
+    } else if (copy) base.backdropCopy().background(glassTint(dark).copy(alpha = if (dark) 0.50f else 0.55f), shape)
+    else base.background(glassTint(dark).copy(alpha = if (dark) 0.78f else 0.82f), shape)
     return body
         .background(Brush.verticalGradient(0f to Color.White.copy(alpha = if (dark) 0.05f else 0.3f), 0.45f to Color.Transparent), shape)
         .glassRim(shape)
@@ -104,13 +106,15 @@ fun Modifier.glassSurface(shape: Shape, elevation: Dp = 12.dp): Modifier {
 fun Modifier.accentGlass(shape: Shape, color: Color = Az.Accent, elevation: Dp = 0.dp): Modifier {
     val state = GlassRoot.state
     val base = glassShadow(shape, elevation).clip(shape)
-    val body = if (state != null) base.hazeEffect(state, HazeStyle(
+    val body = if (state != null && state.blurEnabled) base.hazeEffect(state, HazeStyle(
         backgroundColor = Az.Bg,
         tint = HazeTint(color.copy(alpha = 0.62f)),
         blurRadius = 24.dp,
         noiseFactor = 0f,
         fallbackTint = HazeTint(color.copy(alpha = 0.82f))
-    )) { canDrawArea = { it.zIndex < 0.5f } } else base.background(color.copy(alpha = 0.82f), shape)
+    )) { canDrawArea = { it.zIndex < 0.5f } }
+    else if (BackdropCopy.bitmap != null) base.backdropCopy().background(color.copy(alpha = 0.62f), shape)
+    else base.background(color.copy(alpha = 0.82f), shape)
     return body
         .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.22f), 0.5f to Color.Transparent), shape)
         .border(0.8.dp, Color.White.copy(alpha = 0.35f), shape)
@@ -147,18 +151,7 @@ fun GlassButton(
 fun AmbientBackdrop(modifier: Modifier = Modifier) {
     val dark = ThemeSetting.isDark
     val accent = Az.Accent
-    val bg = Az.Bg
-    Box(modifier.background(bg).drawBehind {
-        val a = if (dark) 0.42f else 0.28f
-        fun blob(color: Color, cx: Float, cy: Float, r: Float) = drawRect(
-            Brush.radialGradient(listOf(color.copy(alpha = a), color.copy(alpha = 0f)),
-                center = Offset(size.width * cx, size.height * cy), radius = size.maxDimension * r)
-        )
-        blob(accent, 0.12f, 0.08f, 0.55f)
-        blob(Color(0xFF1E6FD0), 0.92f, 0.22f, 0.5f)
-        blob(Color(0xFFA3214A), 0.62f, 1.0f, 0.55f)
-        blob(Color(0xFF12807A), 0.05f, 0.95f, 0.4f)
-    })
+    Box(modifier.background(Az.Bg).drawBehind { with(BackdropCopy) { drawAmbient(dark, accent) } })
 }
 
 /** Inside a Dialog: blur the screen behind the dialog window (Android 12+, if the device allows it). */
