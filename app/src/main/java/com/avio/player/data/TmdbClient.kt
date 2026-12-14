@@ -156,12 +156,12 @@ object TmdbClient {
     private suspend fun findId(title: String, year: String?, series: Boolean): String? {
         val clean = LibraryTitles.clean(title)
         if (clean.isBlank()) return null
-        val root = get(
-            if (series) "search/tv" else "search/movie",
-            "query" to clean,
-            (if (series) "first_air_date_year" else "year") to year?.take(4)
-        ) ?: return null
-        return root.optJSONArray("results")?.optJSONObject(0)?.optLong("id")?.takeIf { it > 0 }?.toString()
+        val yearParam = (if (series) "first_air_date_year" else "year") to year?.take(4)
+        fun first(root: JSONObject?) = root?.optJSONArray("results")?.optJSONObject(0)?.optLong("id")?.takeIf { it > 0 }?.toString()
+        val path = if (series) "search/tv" else "search/movie"
+        return first(get(path, "query" to clean, yearParam))
+            // Provider years are often wrong (upload year, not release year): retry without.
+            ?: if (year.isNullOrBlank()) null else first(get(path, "query" to clean))
     }
 
     private suspend fun get(path: String, vararg params: Pair<String, String?>): JSONObject? {
@@ -207,11 +207,13 @@ object TmdbClient {
 object LibraryTitles {
     private val prefix = Regex("^\\s*(\\[[^]]*]|\\|[^|]*\\||[A-Z0-9]{1,6}(-[A-Z0-9]{1,6})?\\s*[-:|])\\s*")
     private val brackets = Regex("[(\\[][^)\\]]*[)\\]]")
+    /** Language/quality tags anywhere in the name, e.g. "Nocturne |DE|" or "Tulsa King |TR|". */
+    private val tags = Regex("\\|[^|]{0,12}\\|")
 
     fun clean(title: String): String {
         var t = title
         repeat(3) { t = prefix.replace(t, "") }
-        return brackets.replace(t, " ").replace(Regex("\\s+"), " ").trim()
+        return brackets.replace(tags.replace(t, " "), " ").replace(Regex("\\s+"), " ").trim()
     }
 
     fun key(title: String): String =
