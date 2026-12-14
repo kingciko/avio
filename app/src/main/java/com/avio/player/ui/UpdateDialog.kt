@@ -80,7 +80,7 @@ fun UpdateDialog(info: UpdateInfo, onDismiss: () -> Unit) {
 
     Dialog(onDismissRequest = { if (!downloading) onDismiss() }) {
         Column(
-            Modifier.width(460.dp).clip(RoundedCornerShape(20.dp)).background(Az.ElevatedSolid).padding(24.dp),
+            Modifier.width(460.dp).glassSurface(RoundedCornerShape(20.dp), 16.dp).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(tr("Update verfügbar"), color = Az.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)

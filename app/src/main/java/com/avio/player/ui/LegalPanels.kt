@@ -104,8 +104,8 @@ fun LicensesPanel(onDismiss: () -> Unit) {
 
         com.avio.player.ui.DialogBlur()
         Row(
-            Modifier.fillMaxWidth(0.9f).fillMaxHeight(0.88f).clip(RoundedCornerShape(24.dp))
-                .background(Az.ElevatedSolid).padding(24.dp),
+            Modifier.fillMaxWidth(0.9f).fillMaxHeight(0.88f)
+                .glassSurface(RoundedCornerShape(24.dp), 16.dp).padding(24.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             Column(Modifier.width(320.dp).fillMaxHeight()) {
@@ -192,7 +192,7 @@ fun PrivacyPanel(onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         com.avio.player.ui.DialogBlur()
         Row(
-            Modifier.fillMaxWidth(0.8f).clip(RoundedCornerShape(24.dp)).background(Az.ElevatedSolid).padding(24.dp),
+            Modifier.fillMaxWidth(0.8f).glassSurface(RoundedCornerShape(24.dp), 16.dp).padding(24.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

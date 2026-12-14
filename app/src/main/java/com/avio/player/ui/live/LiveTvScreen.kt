@@ -1,5 +1,6 @@
 package com.avio.player.ui.live
 
+import com.avio.player.ui.glassSurface
 import com.avio.player.ui.tr
 import com.avio.player.data.displayLogo
 import androidx.compose.foundation.Image
@@ -501,8 +502,7 @@ fun LiveTvScreen(
                 .stopAtBottom()
                 .width(220.dp)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(AzRadii.card))
-                .background(Az.Surface)
+                .glassSurface(RoundedCornerShape(AzRadii.card))
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
@@ -546,8 +546,7 @@ fun LiveTvScreen(
             Modifier
                 .weight(1.15f)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(AzRadii.card))
-                .background(Az.Surface)
+                .glassSurface(RoundedCornerShape(AzRadii.card))
                 .padding(12.dp)
                 .onFocusChanged { channelsFocused = it.hasFocus }
                 .onPreviewKeyEvent { event ->
@@ -634,8 +633,7 @@ fun LiveTvScreen(
             Modifier
                 .weight(0.95f)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(AzRadii.card))
-                .background(Az.Surface)
+                .glassSurface(RoundedCornerShape(AzRadii.card))
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {

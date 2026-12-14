@@ -244,8 +244,7 @@ fun AzInfoCard(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(AzRadii.card))
-            .background(Az.Surface)
+            .glassSurface(RoundedCornerShape(AzRadii.card), 8.dp)
             .padding(AzSpace.lg),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {

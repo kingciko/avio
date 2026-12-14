@@ -67,7 +67,7 @@ fun PhoneSetupPanel(onReceived: (PhonePlaylist) -> Unit, onDismiss: () -> Unit) 
 
         com.avio.player.ui.DialogBlur()
         Row(
-            Modifier.clip(RoundedCornerShape(24.dp)).background(Az.ElevatedSolid).padding(24.dp),
+            Modifier.glassSurface(RoundedCornerShape(24.dp), 16.dp).padding(24.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

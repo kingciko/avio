@@ -2,6 +2,11 @@ package com.avio.player.ui
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -35,26 +40,83 @@ fun rememberGlassState(): HazeState {
     }
 }
 
-private fun glassStyle(): HazeStyle {
+/** Layers the app blurs: the backdrop (wallpaper / ambient colours) and the content area. */
+object GlassRoot {
+    /** Set by the main screen; panels anywhere in the app blur the backdrop through it. */
+    var state: HazeState? = null
+    const val BACKDROP = 0f
+    const val CONTENT = 1f
+}
+
+private fun glassTint(dark: Boolean) = if (dark) Color(0xFF1C1C20) else Color(0xFFF4F4F6)
+
+private fun glassStyle(fallbackAlpha: Float, alpha: Float? = null): HazeStyle {
     val dark = ThemeSetting.isDark
-    val tint = if (dark) Color(0xFF1C1C20) else Color(0xFFF4F4F6)
+    val tint = glassTint(dark)
     return HazeStyle(
         backgroundColor = Az.Bg,
-        tint = HazeTint(tint.copy(alpha = if (dark) 0.58f else 0.62f)),
+        tint = HazeTint(tint.copy(alpha = alpha ?: if (dark) 0.58f else 0.62f)),
         blurRadius = 30.dp,
         noiseFactor = 0f,
-        fallbackTint = HazeTint(tint.copy(alpha = 0.97f))
+        fallbackTint = HazeTint(tint.copy(alpha = fallbackAlpha))
     )
 }
 
-/** Panel over blurred content. [state] null: no blur source, the tinted fallback is used. */
+private fun Modifier.glassShadow(shape: Shape, elevation: Dp): Modifier =
+    if (elevation <= 0.dp) this else shadow(elevation, shape, clip = false,
+        ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
+
+private fun Modifier.glassRim(shape: Shape): Modifier =
+    border(0.8.dp, if (ThemeSetting.isDark) Color.White.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.08f), shape)
+
+/**
+ * Panel that floats over the content (side bar, settings sheet): blurs everything
+ * behind it. Without blur it is nearly opaque, so text behind never shows through.
+ */
 fun Modifier.frostedPanel(state: HazeState?, shape: Shape, shadow: Boolean = true): Modifier {
+    val base = glassShadow(shape, if (shadow) 22.dp else 0.dp).clip(shape)
+    val body = if (state != null) base.hazeEffect(state, glassStyle(0.97f))
+        else base.background(glassTint(ThemeSetting.isDark).copy(alpha = 0.97f), shape)
+    return body.glassRim(shape)
+}
+
+/**
+ * Glass for every other layer (lists, cards, dialogs, sheets): frosted and see-through,
+ * the blurred backdrop shines through. Without blur a translucent tint is used.
+ */
+fun Modifier.glassSurface(shape: Shape, elevation: Dp = 12.dp): Modifier {
     val dark = ThemeSetting.isDark
-    val base = if (shadow) this.shadow(22.dp, shape, clip = false,
-        ambientColor = Color.Black.copy(alpha = 0.55f), spotColor = Color.Black.copy(alpha = 0.55f)) else this
-    val body = if (state != null) base.clip(shape).hazeEffect(state, glassStyle())
-        else base.clip(shape).background(if (dark) Color(0xFF1C1C20).copy(alpha = 0.97f) else Color(0xFFF4F4F6).copy(alpha = 0.97f), shape)
-    return body.border(0.8.dp, if (dark) Color.White.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.08f), shape)
+    val state = GlassRoot.state
+    val base = glassShadow(shape, elevation).clip(shape)
+    val body = if (state != null) base.hazeEffect(state, glassStyle(if (dark) 0.78f else 0.82f, if (dark) 0.50f else 0.55f)) {
+        // Only the backdrop, never the content layer this panel itself sits in.
+        canDrawArea = { it.zIndex < 0.5f }
+    } else base.background(glassTint(dark).copy(alpha = if (dark) 0.78f else 0.82f), shape)
+    return body
+        .background(Brush.verticalGradient(0f to Color.White.copy(alpha = if (dark) 0.05f else 0.3f), 0.45f to Color.Transparent), shape)
+        .glassRim(shape)
+}
+
+/**
+ * Ambient backdrop behind the glass: soft colour light (accent and two calm hues) on the
+ * app background, so the frosted panels have something to blur. Static, drawn once.
+ */
+@Composable
+fun AmbientBackdrop(modifier: Modifier = Modifier) {
+    val dark = ThemeSetting.isDark
+    val accent = Az.Accent
+    val bg = Az.Bg
+    Box(modifier.background(bg).drawBehind {
+        val a = if (dark) 0.42f else 0.28f
+        fun blob(color: Color, cx: Float, cy: Float, r: Float) = drawRect(
+            Brush.radialGradient(listOf(color.copy(alpha = a), color.copy(alpha = 0f)),
+                center = Offset(size.width * cx, size.height * cy), radius = size.maxDimension * r)
+        )
+        blob(accent, 0.12f, 0.08f, 0.55f)
+        blob(Color(0xFF1E6FD0), 0.92f, 0.22f, 0.5f)
+        blob(Color(0xFFA3214A), 0.62f, 1.0f, 0.55f)
+        blob(Color(0xFF12807A), 0.05f, 0.95f, 0.4f)
+    })
 }
 
 /** Inside a Dialog: blur the screen behind the dialog window (Android 12+, if the device allows it). */

@@ -69,7 +69,7 @@ import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 private val Bg: Color get() = com.avio.player.ui.Az.Bg
-private val SurfaceAz: Color get() = com.avio.player.ui.Az.Surface
+private val SurfaceAz: Color get() = com.avio.player.ui.Az.Glass
 private val Elevated: Color get() = com.avio.player.ui.Az.Elevated
 private val Cyan: Color get() = com.avio.player.ui.Az.Cyan
 private val Violet: Color get() = com.avio.player.ui.Az.Violet
@@ -272,6 +272,7 @@ private fun AzeynApp() {
     val scope = rememberCoroutineScope()
     // Frosted glass for the side bar (blurs the content it opens over).
     val glass = com.avio.player.ui.rememberGlassState()
+    com.avio.player.ui.GlassRoot.state = glass
     // Side bar on TV and tablets, bottom bar on phones.
     val wide = !com.avio.player.ui.isPhone(context)
 
@@ -484,6 +485,8 @@ private fun AzeynApp() {
         Box(Modifier.fillMaxSize().background(com.avio.player.ui.Az.Bg)) {
             val wallpaper = com.avio.player.ui.BackgroundVideoSetting.image
             val bg = com.avio.player.ui.BackgroundVideoSetting
+            // Backdrop layer: every glass panel blurs it.
+            Box(Modifier.fillMaxSize().hazeSource(glass, zIndex = com.avio.player.ui.GlassRoot.BACKDROP)) {
             if (wallpaper != null) {
                 coil3.compose.AsyncImage(
                     model = java.io.File(wallpaper), contentDescription = null,
@@ -503,6 +506,7 @@ private fun AzeynApp() {
                     modifier = Modifier.fillMaxSize()
                 )
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+            } else com.avio.player.ui.AmbientBackdrop(Modifier.fillMaxSize())
             }
             Column(
                 Modifier.fillMaxSize()
@@ -580,7 +584,7 @@ private fun AzeynApp() {
                     }
                     }
                 }
-                Column(Modifier.weight(1f).fillMaxHeight().hazeSource(glass)) {
+                Column(Modifier.weight(1f).fillMaxHeight().hazeSource(glass, zIndex = com.avio.player.ui.GlassRoot.CONTENT)) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     showAdd -> AddPlaylistScreen(
@@ -676,7 +680,12 @@ private fun AzeynApp() {
                 }
                 }
                 if (!wide && !showAdd) {
-                    NavigationBar(containerColor = com.avio.player.ui.Az.Rail) {
+                    NavigationBar(
+                        modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
+                            .frostedPanel(glass, androidx.compose.foundation.shape.RoundedCornerShape(26.dp)),
+                        containerColor = Color.Transparent,
+                        tonalElevation = 0.dp
+                    ) {
                         sections.forEach { item ->
                             NavigationBarItem(
                                 selected = selected == item,

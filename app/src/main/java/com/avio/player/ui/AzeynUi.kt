@@ -128,15 +128,7 @@ fun Modifier.liquidGlass(shape: Shape, focused: Boolean = false, tint: Float = 0
  * Frosted panel for dialogs, menus and pop-ups: dark graphite that lets a little
  * of the background through, hairline rim, soft shadow (light theme: milky white).
  */
-fun Modifier.frostedGlass(shape: Shape = RoundedCornerShape(AzRadii.dialog)): Modifier {
-    val dark = ThemeSetting.isDark
-    return this
-        .shadow(16.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f))
-        .clip(shape)
-        .background(if (dark) Color(0xFF1E1E22).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.92f), shape)
-        .background(Brush.verticalGradient(0f to Color.White.copy(alpha = if (dark) 0.06f else 0.4f), 0.4f to Color.Transparent), shape)
-        .border(0.8.dp, if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f), shape)
-}
+fun Modifier.frostedGlass(shape: Shape = RoundedCornerShape(AzRadii.dialog)): Modifier = glassSurface(shape, 16.dp)
 
 /** Panel over a playing video (channel list, groups): rounded dark glass with a little space to the edge. */
 fun Modifier.overlayPanel(): Modifier {
@@ -290,7 +282,7 @@ fun searchKey(value: String): String = value.lowercase()
 
 /** Surface panel for cards and side panels. */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(AzRadii.card), strong: Boolean = false): Modifier =
-    if (strong) this.clip(shape).background(Az.Secondary) else frostedGlass(shape)
+    if (strong) this.clip(shape).background(Az.Secondary) else glassSurface(shape, 8.dp)
 
 /**
  * Moves focus to [requester] on item [index] of a list: scrolls it into view
@@ -346,7 +338,7 @@ fun ChoiceTile(
                 when {
                     focused -> Modifier.neonFocus(true)
                     selected -> Modifier.clip(shape).background(Az.SelectedFill)
-                    else -> Modifier.clip(shape).background(Az.Surface)
+                    else -> Modifier.clip(shape).background(Az.Glass)
                 }
             )
             .onFocusChanged { focused = it.isFocused }

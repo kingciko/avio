@@ -98,7 +98,7 @@ fun AppSettingsScreen(
                     message?.let {
                         Text(it, color = Az.AccentText, fontSize = 14.sp,
                             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                                .background(Az.Surface, RoundedCornerShape(com.avio.player.ui.AzRadii.sm)).padding(horizontal = 12.dp, vertical = 8.dp))
+                                .background(Az.Glass, RoundedCornerShape(com.avio.player.ui.AzRadii.sm)).padding(horizontal = 12.dp, vertical = 8.dp))
                     }
                     Column(
                         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 10.dp),
@@ -167,7 +167,7 @@ private fun CategoryRow(category: SettingsCategory, selected: Boolean, compact: 
             .then(
                 when {
                     focused -> Modifier.neonFocus(true)
-                    selected -> Modifier.background(Az.Surface, shape)
+                    selected -> Modifier.background(Az.FocusFill, shape)
                     else -> Modifier
                 }
             )
