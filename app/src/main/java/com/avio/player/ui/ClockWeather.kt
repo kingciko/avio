@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -100,4 +103,13 @@ private fun ClockWeatherPreview() {
             ClockWeather(sample = WeatherNow(18.0, 2))
         }
     }
+}
+
+/** Collapsed side bar: just the time, small. */
+@Composable
+fun RailClock(modifier: Modifier = Modifier) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(15_000); now = System.currentTimeMillis() } }
+    Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(now)),
+        color = Az.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = modifier)
 }

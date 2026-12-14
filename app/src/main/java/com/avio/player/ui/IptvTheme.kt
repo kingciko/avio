@@ -125,4 +125,5 @@ fun rememberIsDarkTheme(ignoreSystem: Boolean = true): Boolean {
 }
 
 /** Focus ring thickness for remote navigation. */
-val FocusRingWidth: Dp = 3.dp
+/** Focus: a fine light rim plus a soft shadow, as if the element floats. */
+val FocusRingWidth: Dp = 1.dp

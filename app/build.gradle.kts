@@ -122,6 +122,8 @@ dependencies {
     implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:13.1.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     // Image loading with a disk cache for logos and covers.
+    // Frosted glass: blurs what lies behind side bar and panels (Android 12+, else a tint).
+    implementation("dev.chrisbanes.haze:haze:1.6.10")
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
     implementation("androidx.datastore:datastore-preferences:1.2.0")

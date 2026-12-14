@@ -1,5 +1,6 @@
 package com.avio.player.ui
 
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -88,7 +89,9 @@ fun Modifier.expressiveFocus(
     val corner = expressiveCorner(focused, rest, focus)
     val shape = RoundedCornerShape(corner)
     return when {
-        focused -> this.clip(shape).background(Az.FocusFill, shape).border(FocusRingWidth, Az.Accent, shape)
+        focused -> this
+            .shadow(12.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f))
+            .clip(shape).background(Az.FocusFill, shape).border(FocusRingWidth, Az.FocusEdge, shape)
         selected -> this.clip(shape).background(Az.SelectedFill, shape)
         else -> this
     }
@@ -116,9 +119,10 @@ fun PillButton(
     Row(
         modifier
             .heightIn(min = 48.dp)
+            .then(if (focused) Modifier.shadow(12.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f)) else Modifier)
             .clip(shape)
             .background(container, shape)
-            .then(if (focused) Modifier.border(FocusRingWidth, if (primary) Color.White else Az.Accent, shape) else Modifier)
+            .then(if (focused) Modifier.border(FocusRingWidth, if (primary) Color.White.copy(alpha = 0.8f) else Az.FocusEdge, shape) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 10.dp),

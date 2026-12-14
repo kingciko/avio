@@ -844,6 +844,7 @@ private fun ResumeDialog(title: String, savedAt: Long, onResume: () -> Unit, onR
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusSoon(first) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        com.avio.player.ui.DialogBlur()
         Column(
             Modifier.frostedGlass().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)

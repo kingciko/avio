@@ -1,5 +1,6 @@
 package com.avio.player.ui
 
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -108,7 +109,7 @@ fun AzPosterCard(
             .width(width)
             .neonGlow(shape, focused)
             .clip(shape)
-            .then(if (focused) Modifier.border(FocusRingWidth, Az.Accent, shape) else Modifier)
+            .then(if (focused) Modifier.border(FocusRingWidth, Az.FocusEdge, shape) else Modifier)
             .background(Az.Surface)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
@@ -315,20 +316,26 @@ fun AzNavTab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     /** False: icon only (collapsed side bar). */
-    showLabel: Boolean = true
+    showLabel: Boolean = true,
+    /** Side bar: every entry sits on its own faint pill (UHF style). */
+    pill: Boolean = false
 ) {
     var focused by remember { mutableStateOf(false) }
     // Expressive: the active section is a filled pill; focus makes the shape squarer.
-    val shape = RoundedCornerShape(expressiveCorner(focused, 24.dp, 14.dp))
+    val shape = RoundedCornerShape(if (pill) 16.dp else expressiveCorner(focused, 24.dp, 14.dp))
     Row(
         modifier
             .heightIn(min = 46.dp)
             .then(
                 when {
                     // Calm grey pill for the open section, the accent only on its icon.
-                    active -> Modifier.background(if (focused) Az.Text.copy(alpha = 0.22f) else Az.Secondary, shape)
-                        .then(if (focused) Modifier.border(FocusRingWidth, Az.Accent, shape) else Modifier)
-                    focused -> Modifier.background(Az.Text.copy(alpha = 0.12f), shape).border(FocusRingWidth, Az.Accent, shape)
+                    // Focused: lighter, a fine rim and a soft shadow, as if it floats.
+                    focused -> Modifier
+                        .shadow(12.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f))
+                        .background(Az.Text.copy(alpha = if (active) 0.24f else 0.18f), shape)
+                        .border(FocusRingWidth, Az.FocusEdge, shape)
+                    active -> Modifier.background(Az.Text.copy(alpha = 0.12f), shape)
+                    pill -> Modifier.background(Az.Text.copy(alpha = 0.05f), shape)
                     else -> Modifier
                 }
             )
@@ -383,7 +390,7 @@ fun AzTabRow(
                     .clip(shape)
                     .then(
                         when {
-                            focused -> Modifier.border(FocusRingWidth, Az.Accent, shape).background(Az.FocusFill)
+                            focused -> Modifier.border(FocusRingWidth, Az.FocusEdge, shape).background(Az.FocusFill)
                             active -> Modifier.background(Az.SelectedFill)
                             else -> Modifier.background(Az.Secondary.copy(alpha = 0.55f))
                         }

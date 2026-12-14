@@ -1,5 +1,7 @@
 package com.avio.player
 
+import com.avio.player.ui.frostedPanel
+import dev.chrisbanes.haze.hazeSource
 import com.avio.player.ui.tr
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -268,6 +270,8 @@ private fun AzeynApp() {
     val activity = context as? android.app.Activity
     val repository = remember(context) { PlaylistRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
+    // Frosted glass for the side bar (blurs the content it opens over).
+    val glass = com.avio.player.ui.rememberGlassState()
     // Side bar on TV and tablets, bottom bar on phones.
     val wide = !com.avio.player.ui.isPhone(context)
 
@@ -530,16 +534,15 @@ private fun AzeynApp() {
                     val open = alwaysOpen || navFocused
                     val railWidth = if (alwaysOpen) 232.dp else 84.dp
                     Box(Modifier.width(railWidth).fillMaxHeight().zIndex(1f)) {
+                    val railShape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)
                     Column(
                         Modifier
                             .wrapContentWidth(Alignment.Start, unbounded = true)
-                            .width(if (open) 232.dp else 84.dp)
+                            .width(if (open) 240.dp else 84.dp)
                             .fillMaxHeight()
                             .padding(start = 12.dp, top = 12.dp, bottom = 12.dp)
-                            .background(
-                                com.avio.player.ui.Az.Rail.copy(alpha = if (open && !alwaysOpen) 0.99f else 0.96f),
-                                androidx.compose.foundation.shape.RoundedCornerShape(com.avio.player.ui.Expressive.Panel + 4.dp)
-                            )
+                            // Frosted glass: the content behind blurs when the bar opens over it.
+                            .frostedPanel(glass, railShape)
                             .onFocusChanged { navFocused = it.hasFocus }
                             .padding(horizontal = 10.dp, vertical = 14.dp)
                             .onPreviewKeyEvent { event ->
@@ -552,11 +555,14 @@ private fun AzeynApp() {
                                 }
                             }
                     ) {
-                        Box(Modifier.padding(start = 6.dp)) { Brand(compact = !open) }
-                        Spacer(Modifier.height(18.dp))
+                        // Clock and date on top, then the brand, then the sections.
+                        if (open) Box(Modifier.padding(start = 6.dp, bottom = 6.dp)) { com.avio.player.ui.ClockWeather() }
+                        else com.avio.player.ui.RailClock(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
+                        Box(Modifier.padding(start = 6.dp).then(if (open) Modifier else Modifier.align(Alignment.CenterHorizontally))) { Brand(compact = !open) }
+                        Spacer(Modifier.height(14.dp))
                         Column(
                             Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             sections.forEach { item ->
                                 val active = selected == item && !showAdd
@@ -565,16 +571,16 @@ private fun AzeynApp() {
                                     label = item,
                                     active = active,
                                     showLabel = open,
+                                    pill = true,
                                     onClick = { selected = item; showAdd = false; statusMessage = null },
                                     modifier = Modifier.fillMaxWidth().then(if (active) Modifier.focusRequester(navFocus) else Modifier)
                                 )
                             }
                         }
-                        if (open) Box(Modifier.padding(start = 4.dp, top = 8.dp)) { com.avio.player.ui.ClockWeather() }
                     }
                     }
                 }
-                Column(Modifier.weight(1f).fillMaxHeight()) {
+                Column(Modifier.weight(1f).fillMaxHeight().hazeSource(glass)) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     showAdd -> AddPlaylistScreen(

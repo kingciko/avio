@@ -235,7 +235,7 @@ private fun GridCell(
                 },
                 shape
             )
-            .border(if (focused) 2.dp else 0.dp, if (focused) Az.Accent else Color.Transparent, shape)
+            .border(if (focused) 1.dp else 0.dp, if (focused) Color.White.copy(alpha = 0.8f) else Color.Transparent, shape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {

@@ -87,7 +87,10 @@ object Az {
     val Error = Color(0xFFE53935)
     val Glass: Color get() = if (dark) Color(0x14FFFFFF) else Color(0x14000000)
     val GlassEdge: Color get() = if (dark) Color(0x22FFFFFF) else Color(0x22000000)
-    val FocusFill: Color get() = Accent.copy(alpha = if (dark) 0.22f else 0.14f)
+    /** Focused element: lighter neutral fill (UHF / tvOS style), no coloured block. */
+    val FocusFill: Color get() = if (dark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.06f)
+    /** Fine rim around the focused element. */
+    val FocusEdge: Color get() = if (dark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.25f)
     val SelectedFill: Color get() = Accent.copy(alpha = if (dark) 0.14f else 0.10f)
     /**
      * Channel tints for the TV guide and channel lists: lively hues, one per channel (by its key),
@@ -406,15 +409,16 @@ fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false, light: Boole
     val shape = RoundedCornerShape(AzRadii.sm)
     return when {
         focused && light -> this
+            .shadow(10.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f))
             .clip(shape)
             .background(Az.FocusFill)
-            .border(FocusRingWidth, Az.Accent, shape)
+            .border(FocusRingWidth, Az.FocusEdge, shape)
         focused -> this
             .graphicsLayer { scaleX = 1.02f; scaleY = 1.02f }
-            .shadow(8.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.16f))
+            .shadow(14.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
             .clip(shape)
             .background(Az.FocusFill)
-            .border(FocusRingWidth, Az.Accent, shape)
+            .border(FocusRingWidth, Az.FocusEdge, shape)
         selected -> this.clip(shape).background(Az.SelectedFill)
         else -> this
     }
@@ -423,7 +427,8 @@ fun Modifier.neonFocus(focused: Boolean, selected: Boolean = false, light: Boole
 /** Poster/card focus: accent frame. */
 fun Modifier.neonFrame(focused: Boolean, shape: Shape = RoundedCornerShape(AzRadii.poster)): Modifier =
     if (!focused) this
-    else this.border(FocusRingWidth, Az.Accent, shape)
+    else this.shadow(16.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.55f), spotColor = Color.Black.copy(alpha = 0.55f))
+        .border(1.5.dp, Color.White.copy(alpha = 0.8f), shape)
 
 /**
  * Posters fly in in 3D the first time they appear: turned away, smaller and
@@ -471,7 +476,7 @@ fun PickerButton(caption: String, value: String, modifier: Modifier = Modifier, 
         modifier.fillMaxWidth()
             .clip(shape)
             .background(if (focused) Az.Accent.copy(alpha = 0.28f) else Az.Accent.copy(alpha = 0.14f), shape)
-            .border(if (focused) 2.dp else 1.dp, Az.Accent.copy(alpha = if (focused) 1f else 0.55f), shape)
+            .border(1.dp, if (focused) Az.FocusEdge else Az.Accent.copy(alpha = 0.55f), shape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),

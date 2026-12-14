@@ -151,7 +151,7 @@ private fun CastCard(member: CastMember, chosen: Boolean, onClick: () -> Unit) {
                 .neonGlow(CircleShape, focused || chosen)
                 .clip(CircleShape)
                 .background(Az.Elevated)
-                .border(if (focused) 3.dp else if (chosen) 2.dp else 0.dp, if (focused || chosen) Az.Cyan else Color.Transparent, CircleShape),
+                .border(if (focused || chosen) 1.dp else 0.dp, if (focused) Color.White.copy(alpha = 0.7f) else if (chosen) Az.Cyan else Color.Transparent, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             if (member.photoUrl != null) {

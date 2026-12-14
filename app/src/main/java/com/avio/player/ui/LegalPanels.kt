@@ -101,6 +101,8 @@ fun LicensesPanel(onDismiss: () -> Unit) {
     LaunchedEffect(selected) { scroll.scrollTo(0) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+
+        com.avio.player.ui.DialogBlur()
         Row(
             Modifier.fillMaxWidth(0.9f).fillMaxHeight(0.88f).clip(RoundedCornerShape(24.dp))
                 .background(Az.ElevatedSolid).padding(24.dp),
@@ -188,6 +190,7 @@ fun PrivacyPanel(onDismiss: () -> Unit) {
     val closeFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusSoon(closeFocus) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        com.avio.player.ui.DialogBlur()
         Row(
             Modifier.fillMaxWidth(0.8f).clip(RoundedCornerShape(24.dp)).background(Az.ElevatedSolid).padding(24.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),

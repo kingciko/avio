@@ -151,7 +151,9 @@ internal fun ActionField(title: String, value: String = "", onClick: () -> Unit)
 /** One option on a settings sub-page: check mark when chosen. */
 @Composable
 private fun OptionRow(text: String, hint: String?, chosen: Boolean, modifier: Modifier, leading: (@Composable () -> Unit)?, font: FontFamily? = null, onClick: () -> Unit) {
-    FocusRow(onClick = onClick, selected = chosen, modifier = modifier.heightIn(min = 48.dp)) {
+    // UHF style: each option on its own faint pill.
+    FocusRow(onClick = onClick, selected = chosen, modifier = modifier.heightIn(min = 48.dp)
+        .background(Az.Text.copy(alpha = 0.06f), RoundedCornerShape(16.dp))) {
         if (leading != null) { leading(); Spacer(Modifier.width(10.dp)) }
         Column(Modifier.weight(1f)) {
             Text(text, color = Az.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -219,6 +221,7 @@ internal fun <T> ChoiceDialog(
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (start - 2).coerceAtLeast(0))
     LaunchedEffect(Unit) { focusSoon(first) }
     Dialog(onDismissRequest = onDismiss) {
+        com.avio.player.ui.DialogBlur()
         Column(
             Modifier.width(440.dp).frostedGlass().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)

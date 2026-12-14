@@ -1,5 +1,9 @@
 package com.avio.player.ui.settings
 
+import com.avio.player.ui.frostedPanel
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
+import dev.chrisbanes.haze.hazeSource
 import com.avio.player.ui.frostedGlass
 import com.avio.player.ui.tr
 import android.net.Uri
@@ -83,12 +87,13 @@ fun AppSettingsScreen(
     val onCategory: (SettingsCategory) -> Unit = { category = it; message = null }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalSettingsNav provides nav) {
+        val glass = com.avio.player.ui.rememberGlassState()
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 640.dp
+            val overlayWidth = if (wide) (maxWidth * 0.46f).coerceIn(420.dp, 600.dp) else maxWidth
             val right: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier) {
-                    val page = nav.stack.lastOrNull()
-                    Text(tr(page?.title ?: category.label), color = Az.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                    Text(tr(category.label), color = Az.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 10.dp))
                     message?.let {
                         Text(it, color = Az.AccentText, fontSize = 14.sp,
@@ -99,10 +104,7 @@ fun AppSettingsScreen(
                         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        if (page != null) {
-                            ActionField("‹  " + tr("Zurück")) { nav.pop() }
-                            page.content()
-                        } else when (category) {
+                        when (category) {
                             SettingsCategory.GENERAL -> GeneralTab(say)
                             SettingsCategory.PLAYLISTS -> PlaylistsTab(onAddPlaylist, onEditPlaylist, onDeletePlaylist, playlistsVersion, onDataRefreshed, say)
                             SettingsCategory.PLAYBACK -> PlaybackTab(say)
@@ -120,29 +122,35 @@ fun AppSettingsScreen(
                     )
                 }
             }
-            if (wide) {
-                Row(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 16.dp)) {
-                    Column(Modifier.width(270.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(tr("Einstellungen"), color = Az.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
-                        SettingsCategory.entries.forEach { c ->
-                            CategoryRow(c, c == category, modifier = if (c == category) Modifier.focusRequester(categoryFocus) else Modifier) { onCategory(c) }
+            Box(Modifier.fillMaxSize().hazeSource(glass)) {
+                if (wide) {
+                    Row(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 16.dp)) {
+                        Column(Modifier.width(270.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(tr("Einstellungen"), color = Az.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
+                            SettingsCategory.entries.forEach { c ->
+                                CategoryRow(c, c == category, modifier = if (c == category) Modifier.focusRequester(categoryFocus) else Modifier) { onCategory(c) }
+                            }
                         }
+                        Spacer(Modifier.width(28.dp))
+                        right(Modifier.weight(1f).fillMaxHeight())
                     }
-                    Spacer(Modifier.width(28.dp))
-                    right(Modifier.weight(1f).fillMaxHeight())
-                }
-            } else {
-                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp)) {
-                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                        items(SettingsCategory.entries.size) { i ->
-                            val c = SettingsCategory.entries[i]
-                            CategoryRow(c, c == category, compact = true,
-                                modifier = if (c == category) Modifier.focusRequester(categoryFocus) else Modifier) { onCategory(c) }
+                } else {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp)) {
+                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+                            items(SettingsCategory.entries.size) { i ->
+                                val c = SettingsCategory.entries[i]
+                                CategoryRow(c, c == category, compact = true,
+                                    modifier = if (c == category) Modifier.focusRequester(categoryFocus) else Modifier) { onCategory(c) }
+                            }
                         }
+                        right(Modifier.weight(1f).fillMaxWidth())
                     }
-                    right(Modifier.weight(1f).fillMaxWidth())
                 }
+            }
+            // Sub-pages open as a frosted panel on the right over the dimmed page (UHF style).
+            nav.stack.lastOrNull()?.let { page ->
+                SettingsOverlay(page.title, overlayWidth, glass, onClose = { nav.pop() }) { page.content() }
             }
         }
     }
@@ -319,6 +327,7 @@ private fun WeatherField(say: (String) -> Unit) {
         else -> tr("Aus")
     }) { open = true }
     if (open) androidx.compose.ui.window.Dialog(onDismissRequest = { open = false }) {
+        com.avio.player.ui.DialogBlur()
         Column(
             Modifier.width(460.dp).frostedGlass().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -823,6 +832,51 @@ private fun OpenSubtitlesSection(onMessage: (String) -> Unit) {
             client.save(context, key, user, pass.takeIf { it.isNotBlank() } ?: if (user.isBlank()) "" else null)
             pass = ""
             onMessage(tr(if (client.available(context)) "OpenSubtitles gespeichert." else "Kein API-Schlüssel – Online-Untertitel sind aus."))
+        }
+    }
+}
+
+/** Panel for a settings sub-page: frosted glass on the right, the rest of the screen dimmed. */
+@Composable
+private fun SettingsOverlay(
+    title: String,
+    width: androidx.compose.ui.unit.Dp,
+    glass: dev.chrisbanes.haze.HazeState,
+    onClose: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val first = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(title) {
+        repeat(12) {
+            androidx.compose.runtime.withFrameNanos { }
+            if (runCatching { first.requestFocus() }.isSuccess) return@LaunchedEffect
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))
+                .clickable(interactionSource = null, indication = null, onClick = onClose)
+        )
+        val shape = RoundedCornerShape(30.dp)
+        Column(
+            Modifier.align(Alignment.CenterEnd).width(width).fillMaxHeight()
+                .padding(12.dp)
+                .frostedPanel(glass, shape)
+                // Keep the focus inside the panel while it is open.
+                .focusProperties { onExit = { cancelFocusChange() } }
+                .focusGroup()
+                .padding(horizontal = 18.dp, vertical = 16.dp)
+        ) {
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(bottom = 12.dp)) {
+                Text(tr(title).uppercase(), color = Az.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            }
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .focusRequester(first),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) { content() }
         }
     }
 }

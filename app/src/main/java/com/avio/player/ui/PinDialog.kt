@@ -61,6 +61,8 @@ fun PinDialog(title: String, message: String?, onDismiss: () -> Unit, onPin: (St
     }
 
     Dialog(onDismissRequest = onDismiss) {
+
+        com.avio.player.ui.DialogBlur()
         Column(
             Modifier.width(340.dp).frostedGlass().padding(20.dp)
                 .onPreviewKeyEvent { e ->

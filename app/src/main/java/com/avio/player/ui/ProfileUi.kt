@@ -103,6 +103,8 @@ fun ProfileDialog(onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 
     Dialog(onDismissRequest = onDismiss) {
+
+        com.avio.player.ui.DialogBlur()
         Column(
             Modifier.width(460.dp).frostedGlass().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -215,6 +217,7 @@ private fun ProfileEditor(profile: Profile?, onDone: () -> Unit) {
     val firstAvatar = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { firstAvatar.requestFocus() } }
     Dialog(onDismissRequest = onDone) {
+        com.avio.player.ui.DialogBlur()
         Column(
             Modifier.width(520.dp).frostedGlass().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)

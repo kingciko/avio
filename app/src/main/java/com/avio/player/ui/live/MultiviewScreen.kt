@@ -184,7 +184,7 @@ private fun RowScope.Tile(
     val shape = RoundedCornerShape(10.dp)
     Box(
         Modifier.weight(1f).fillMaxHeight()
-            .border(3.dp, if (focused) Az.Accent else Color.Transparent, shape)
+            .border(if (focused) 1.5.dp else 0.dp, if (focused) Color.White.copy(alpha = 0.8f) else Color.Transparent, shape)
             .padding(3.dp)
             .background(Color(0xFF0A0A0A), shape)
             .focusRequester(focus)
@@ -226,7 +226,7 @@ private fun RowScope.AddTile(focus: FocusRequester, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Box(
         Modifier.weight(1f).fillMaxHeight()
-            .border(3.dp, if (focused) Az.Accent else Color.White.copy(alpha = 0.15f), shape)
+            .border(1.dp, if (focused) Color.White.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.15f), shape)
             .focusRequester(focus)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
