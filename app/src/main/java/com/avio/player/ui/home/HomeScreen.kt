@@ -1,5 +1,6 @@
 package com.avio.player.ui.home
 
+import com.avio.player.ui.accentGlass
 import com.avio.player.ui.tr
 import com.avio.player.data.displayLogo
 import com.avio.player.ui.flyIn3d
@@ -694,7 +695,7 @@ private fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.
             .then(
                 when {
                     focused -> Modifier.neonFocus(true, light = light)
-                    primary -> Modifier.clip(shape).background(Az.Violet)
+                    primary -> Modifier.accentGlass(shape)
                     dark -> Modifier
                         .clip(shape)
                         .background(Color.White.copy(alpha = 0.10f))
@@ -874,7 +875,7 @@ private fun MoreTile(onClick: () -> Unit) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .then(
-                    if (focused) Modifier.clip(shape).background(Az.Accent)
+                    if (focused) Modifier.accentGlass(shape)
                     else Modifier.glass(shape, strong = true)
                 ),
             contentAlignment = Alignment.Center
@@ -915,7 +916,7 @@ private fun SportsMoreTile(onClick: () -> Unit) {
         val shape = Az.cardShape
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
-                .then(if (focused) Modifier.clip(shape).background(Az.Accent) else Modifier.glass(shape, strong = true)),
+                .then(if (focused) Modifier.accentGlass(shape) else Modifier.glass(shape, strong = true)),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -933,8 +934,7 @@ private fun HomeButton(label: String, onClick: () -> Unit) {
         color = Color.White,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
-            .clip(RoundedCornerShape(com.avio.player.ui.AzRadii.sm))
-            .background(if (focused) Az.Accent else Az.Violet)
+            .accentGlass(RoundedCornerShape(com.avio.player.ui.AzRadii.sm))
             .border(if (focused) 2.dp else 0.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(com.avio.player.ui.AzRadii.sm))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)

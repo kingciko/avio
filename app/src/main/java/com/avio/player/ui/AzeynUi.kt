@@ -467,7 +467,7 @@ fun PickerButton(caption: String, value: String, modifier: Modifier = Modifier, 
     androidx.compose.foundation.layout.Row(
         modifier.fillMaxWidth()
             .clip(shape)
-            .background(if (focused) Az.Accent.copy(alpha = 0.28f) else Az.Accent.copy(alpha = 0.14f), shape)
+            .accentGlass(shape, Az.Accent.copy(alpha = if (focused) 0.55f else 0.35f))
             .border(1.dp, if (focused) Az.FocusEdge else Az.Accent.copy(alpha = 0.55f), shape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
@@ -482,7 +482,7 @@ fun PickerButton(caption: String, value: String, modifier: Modifier = Modifier, 
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         androidx.compose.foundation.layout.Box(
-            Modifier.size(34.dp).background(Az.Accent, androidx.compose.foundation.shape.CircleShape),
+            Modifier.size(34.dp).accentGlass(androidx.compose.foundation.shape.CircleShape),
             contentAlignment = Alignment.Center
         ) {
             androidx.compose.material3.Text("▾", color = Color.White, fontSize = 18.sp,

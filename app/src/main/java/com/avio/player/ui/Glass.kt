@@ -98,6 +98,48 @@ fun Modifier.glassSurface(shape: Shape, elevation: Dp = 12.dp): Modifier {
 }
 
 /**
+ * Coloured glass for accent buttons: the blurred backdrop shines through an accent tint,
+ * with a light top sheen and a bright hairline rim.
+ */
+fun Modifier.accentGlass(shape: Shape, color: Color = Az.Accent, elevation: Dp = 0.dp): Modifier {
+    val state = GlassRoot.state
+    val base = glassShadow(shape, elevation).clip(shape)
+    val body = if (state != null) base.hazeEffect(state, HazeStyle(
+        backgroundColor = Az.Bg,
+        tint = HazeTint(color.copy(alpha = 0.62f)),
+        blurRadius = 24.dp,
+        noiseFactor = 0f,
+        fallbackTint = HazeTint(color.copy(alpha = 0.82f))
+    )) { canDrawArea = { it.zIndex < 0.5f } } else base.background(color.copy(alpha = 0.82f), shape)
+    return body
+        .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.22f), 0.5f to Color.Transparent), shape)
+        .border(0.8.dp, Color.White.copy(alpha = 0.35f), shape)
+}
+
+/** Material button drawn as accent glass (same arguments as Button). */
+@Composable
+fun GlassButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") colors: androidx.compose.material3.ButtonColors? = null,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
+) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(50)
+    androidx.compose.material3.Button(
+        onClick = onClick,
+        modifier = modifier.then(if (enabled) Modifier.accentGlass(shape) else Modifier.glassSurface(shape, 0.dp)),
+        enabled = enabled,
+        shape = shape,
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent, contentColor = Color.White,
+            disabledContainerColor = Color.Transparent, disabledContentColor = Az.Muted
+        ),
+        content = content
+    )
+}
+
+/**
  * Ambient backdrop behind the glass: soft colour light (accent and two calm hues) on the
  * app background, so the frosted panels have something to blur. Static, drawn once.
  */

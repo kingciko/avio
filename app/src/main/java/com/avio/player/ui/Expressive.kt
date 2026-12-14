@@ -120,8 +120,7 @@ fun PillButton(
         modifier
             .heightIn(min = 48.dp)
             .then(if (focused) Modifier.shadow(12.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f)) else Modifier)
-            .clip(shape)
-            .background(container, shape)
+            .then(if (primary && enabled) Modifier.accentGlass(shape) else Modifier.clip(shape).background(container, shape))
             .then(if (focused) Modifier.border(FocusRingWidth, if (primary) Color.White.copy(alpha = 0.8f) else Az.FocusEdge, shape) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .clickable(enabled = enabled, onClick = onClick)

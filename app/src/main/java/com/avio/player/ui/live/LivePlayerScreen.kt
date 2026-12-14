@@ -1,5 +1,6 @@
 package com.avio.player.ui.live
 
+import com.avio.player.ui.accentGlass
 import com.avio.player.ui.tr
 import com.avio.player.data.displayLogo
 import android.view.ViewGroup
@@ -954,8 +955,7 @@ private fun TopAction(label: String, modifier: Modifier = Modifier, onClick: () 
         color = Color.White,
         fontSize = 12.sp,
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (focused) Az.Violet else Color.White.copy(alpha = 0.12f))
+            .then(if (focused) Modifier.accentGlass(RoundedCornerShape(10.dp)) else Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.12f)))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp)

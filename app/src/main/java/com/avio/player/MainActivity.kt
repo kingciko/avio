@@ -394,7 +394,7 @@ private fun AzeynApp() {
                 confirmButton = {
                     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
                     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-                    Button(onClick = {
+                    com.avio.player.ui.GlassButton(onClick = {
                         dueReminder = null
                         scope.launch {
                             val playlist = repository.all().firstOrNull { it.id == reminder.playlistId } ?: return@launch
@@ -433,7 +433,7 @@ private fun AzeynApp() {
                 confirmButton = {
                     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
                     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-                    Button(onClick = { confirmExit = false }, modifier = Modifier.focusRequester(focus),
+                    com.avio.player.ui.GlassButton(onClick = { confirmExit = false }, modifier = Modifier.focusRequester(focus),
                         colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(tr("Abbrechen")) }
                 },
                 dismissButton = {
@@ -943,7 +943,7 @@ private fun navIcon(section: String) = when (section) {
         Text(tr("DEINE QUELLEN"),color=Cyan,fontSize=11.sp,letterSpacing=2.sp)
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             Text(tr("Playlists"),color=com.avio.player.ui.Az.Text,fontSize=28.sp,fontWeight=FontWeight.Bold)
-            Button(onClick=onAdd,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(tr("Hinzufügen"))}
+            com.avio.player.ui.GlassButton(onClick=onAdd,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(tr("Hinzufügen"))}
         }
         error?.let { Text(it,color=Color(0xFFFF7777)) }
         if(playlists.isEmpty()) Text(tr("Noch keine Playlists gespeichert."),color=Muted)
@@ -1250,7 +1250,7 @@ private fun navIcon(section: String) = when (section) {
         playback.errorMessage?.let { message ->
             Column(Modifier.fillMaxWidth().background(SurfaceAz, RoundedCornerShape(4.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(message, color = Color(0xFFFF8585))
-                Button(onClick = { playback.retry(item) }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(tr("Erneut versuchen")) }
+                com.avio.player.ui.GlassButton(onClick = { playback.retry(item) }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(tr("Erneut versuchen")) }
             }
         }
     }
@@ -1356,8 +1356,8 @@ private fun EpgScreen(repository: PlaylistRepository) {
                     playlists.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { selectedId = item.id; guide = null; m3uEntries = emptyList(); xtreamEntries = emptyList(); dayOffset = 0; error = null; menu = false }) }
                 }
             }
-            Button(enabled = chosen?.epgUrl != null && !loading, onClick = {
-                val source = chosen ?: return@Button
+            com.avio.player.ui.GlassButton(enabled = chosen?.epgUrl != null && !loading, onClick = {
+                val source = chosen ?: return@GlassButton
                 scope.launch {
                     loading = true; error = null; guide = null
                     try {
@@ -1430,7 +1430,7 @@ private fun SearchScreen(repository: PlaylistRepository) {
         Text(tr("SUCHEN"), color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
         Text(tr("Inhalte finden"), color = com.avio.player.ui.Az.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth().focusable(), singleLine = true, label = { Text(tr("Sender, Film oder Serie suchen")) })
-        Button(enabled = !loading && playlists.isNotEmpty(), onClick = { scope.launch {
+        com.avio.player.ui.GlassButton(enabled = !loading && playlists.isNotEmpty(), onClick = { scope.launch {
             loading = true; loaded = false; error = null; results = emptyList(); val found = mutableListOf<SearchResult>(); val failures = mutableListOf<String>()
             playlists.forEach { source ->
                 try {
@@ -1540,13 +1540,13 @@ private fun PlaybackHistoryScreen() {
         Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(4.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text(tr("Wiedergabeverlauf"),color=com.avio.player.ui.Az.Text,fontWeight=FontWeight.SemiBold)
             Text("$historyCount gespeicherte Einträge. Wiedergabeadressen werden lokal verschlüsselt gespeichert.",color=Muted,fontSize=13.sp)
-            Button(onClick={scope.launch { runCatching { history.clear(); historyCount=0; message=tr("Wiedergabeverlauf gelöscht.") }.onFailure { message=it.message ?: tr("Löschen fehlgeschlagen.") } }},enabled=historyCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(tr("Verlauf löschen"))}
+            com.avio.player.ui.GlassButton(onClick={scope.launch { runCatching { history.clear(); historyCount=0; message=tr("Wiedergabeverlauf gelöscht.") }.onFailure { message=it.message ?: tr("Löschen fehlgeschlagen.") } }},enabled=historyCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(tr("Verlauf löschen"))}
         }
         Column(Modifier.fillMaxWidth().background(SurfaceAz,RoundedCornerShape(4.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text(tr("Inhaltscache"),color=com.avio.player.ui.Az.Text,fontWeight=FontWeight.SemiBold)
             Text("$cacheCount gespeicherte Kataloge · ca. ${cacheBytes / 1024L} KB",color=Muted,fontSize=13.sp)
             Text(tr("Der Cache beschleunigt den Einstieg. Nach 24 Stunden werden alte Kataloge automatisch entfernt. Beim Aktualisieren werden die Inhalte erneut vom Playlist-Anbieter geladen."),color=Muted,fontSize=12.sp)
-            Button(onClick={scope.launch { runCatching { cache.clearAll(); cacheCount=0; cacheBytes=0L; message=tr("Inhaltscache gelöscht.") }.onFailure { message=it.message ?: tr("Cache konnte nicht gelöscht werden.") } }},enabled=cacheCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(tr("Inhaltscache löschen"))}
+            com.avio.player.ui.GlassButton(onClick={scope.launch { runCatching { cache.clearAll(); cacheCount=0; cacheBytes=0L; message=tr("Inhaltscache gelöscht.") }.onFailure { message=it.message ?: tr("Cache konnte nicht gelöscht werden.") } }},enabled=cacheCount>0,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(tr("Inhaltscache löschen"))}
         }
         Text(tr("DATENSCHUTZ"),color=Muted,fontSize=11.sp,letterSpacing=2.sp)
         Text(tr("rlim stellt keine TV-Sender, Filme oder Serien bereit. Verbindungsdaten deiner eigenen Playlists werden lokal auf diesem Gerät gespeichert."),color=Muted,fontSize=13.sp)
