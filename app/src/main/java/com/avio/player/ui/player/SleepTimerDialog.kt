@@ -1,5 +1,6 @@
 package com.avio.player.ui.player
 
+import com.avio.player.ui.frostedGlass
 import com.avio.player.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +32,7 @@ fun SleepTimerDialog(onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(320.dp).background(Az.ElevatedSolid, RoundedCornerShape(6.dp)).padding(18.dp),
+            Modifier.width(320.dp).frostedGlass().padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(tr("Schlaf-Timer"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)

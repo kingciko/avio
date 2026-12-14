@@ -105,42 +105,42 @@ object Az {
 }
 
 /**
- * Glass: see-through tinted body, a light sheen from the top and a very fine
- * rim of light. [liquidGlass] adds a soft shadow and clips to the shape.
+ * Glass in the style of tvOS / UHF: a flat, see-through body, a faint light
+ * from the top edge and a hairline rim. No glossy sheen.
  */
 fun Modifier.liquidRim(shape: Shape, focused: Boolean = false, tint: Float = 0.08f): Modifier = this
-    .background(Color.White.copy(alpha = if (focused) tint + 0.16f else tint), shape)
+    .background(Color.White.copy(alpha = if (focused) tint + 0.10f else tint), shape)
     .background(
-        Brush.verticalGradient(
-            0f to Color.White.copy(alpha = if (focused) 0.26f else 0.16f), 0.45f to Color.Transparent, 1f to Color.White.copy(alpha = 0.06f)
-        ), shape
+        Brush.verticalGradient(0f to Color.White.copy(alpha = if (focused) 0.10f else 0.05f), 0.35f to Color.Transparent), shape
     )
-    .border(
-        androidx.compose.foundation.BorderStroke(
-            if (focused) 1.dp else 0.6.dp,
-            Brush.linearGradient(
-                listOf(
-                    Color.White.copy(alpha = if (focused) 0.60f else 0.30f),
-                    Color.White.copy(alpha = 0.04f),
-                    Color.White.copy(alpha = if (focused) 0.35f else 0.14f)
-                ),
-                start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset.Infinite
-            )
-        ), shape
-    )
+    .border(if (focused) 1.dp else 0.8.dp, Color.White.copy(alpha = if (focused) 0.30f else 0.10f), shape)
 
 fun Modifier.liquidGlass(shape: Shape, focused: Boolean = false, tint: Float = 0.08f): Modifier = this
-    .shadow(if (focused) 18.dp else 8.dp, shape, clip = false,
+    .shadow(if (focused) 18.dp else 10.dp, shape, clip = false,
         ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
     .clip(shape)
     .liquidRim(shape, focused, tint)
+
+/**
+ * Frosted panel for dialogs, menus and pop-ups: dark graphite that lets a little
+ * of the background through, hairline rim, soft shadow (light theme: milky white).
+ */
+fun Modifier.frostedGlass(shape: Shape = RoundedCornerShape(AzRadii.dialog)): Modifier {
+    val dark = ThemeSetting.isDark
+    return this
+        .shadow(16.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f))
+        .clip(shape)
+        .background(if (dark) Color(0xFF1E1E22).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.92f), shape)
+        .background(Brush.verticalGradient(0f to Color.White.copy(alpha = if (dark) 0.06f else 0.4f), 0.4f to Color.Transparent), shape)
+        .border(0.8.dp, if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f), shape)
+}
 
 /** Panel over a playing video (channel list, groups): rounded dark glass with a little space to the edge. */
 fun Modifier.overlayPanel(): Modifier {
     val shape = RoundedCornerShape(26.dp)
     return this.padding(8.dp)
-        .background(Color(0xFF101012).copy(alpha = 0.55f), shape)
-        .liquidGlass(shape, tint = 0.06f)
+        .background(Color(0xFF141416).copy(alpha = 0.62f), shape)
+        .liquidGlass(shape, tint = 0.05f)
 }
 
 /**
@@ -287,7 +287,7 @@ fun searchKey(value: String): String = value.lowercase()
 
 /** Surface panel for cards and side panels. */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(AzRadii.card), strong: Boolean = false): Modifier =
-    this.clip(shape).background(if (strong) Az.Secondary else Az.Surface)
+    if (strong) this.clip(shape).background(Az.Secondary) else frostedGlass(shape)
 
 /**
  * Moves focus to [requester] on item [index] of a list: scrolls it into view

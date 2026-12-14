@@ -1,5 +1,6 @@
 package com.avio.player.ui.live
 
+import com.avio.player.ui.frostedGlass
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -141,7 +142,7 @@ fun MultiviewScreen(
             LaunchedEffect(Unit) { delay(30); runCatching { first.requestFocus() } }
             Column(
                 Modifier.align(Alignment.Center).width(340.dp)
-                    .background(Az.ElevatedSolid, RoundedCornerShape(com.avio.player.ui.AzRadii.dialog)).padding(14.dp),
+                    .frostedGlass().padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(ch.name, color = Az.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1,

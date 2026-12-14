@@ -1,5 +1,6 @@
 package com.avio.player.ui.settings
 
+import com.avio.player.ui.frostedGlass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -219,7 +220,7 @@ internal fun <T> ChoiceDialog(
     LaunchedEffect(Unit) { focusSoon(first) }
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(440.dp).background(Az.ElevatedSolid, RoundedCornerShape(com.avio.player.ui.AzRadii.dialog)).padding(16.dp),
+            Modifier.width(440.dp).frostedGlass().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(tr(title), color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)

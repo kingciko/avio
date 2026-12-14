@@ -104,7 +104,7 @@ fun ProfileDialog(onDismiss: () -> Unit) {
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(460.dp).background(Az.ElevatedSolid, RoundedCornerShape(6.dp)).padding(20.dp),
+            Modifier.width(460.dp).frostedGlass().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(tr("Wer schaut?"), color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -216,7 +216,7 @@ private fun ProfileEditor(profile: Profile?, onDone: () -> Unit) {
     LaunchedEffect(Unit) { runCatching { firstAvatar.requestFocus() } }
     Dialog(onDismissRequest = onDone) {
         Column(
-            Modifier.width(520.dp).background(Az.ElevatedSolid, RoundedCornerShape(6.dp)).padding(20.dp),
+            Modifier.width(520.dp).frostedGlass().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(if (profile == null) tr("Neues Profil") else tr("Profil bearbeiten"), color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)

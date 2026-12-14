@@ -417,8 +417,7 @@ fun AzConnectionStatePanel(
     Column(
         modifier
             .widthIn(max = 480.dp)
-            .clip(RoundedCornerShape(AzRadii.dialog))
-            .background(Az.Surface)
+            .frostedGlass()
             .padding(AzSpace.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)

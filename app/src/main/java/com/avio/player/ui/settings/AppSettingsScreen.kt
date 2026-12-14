@@ -1,5 +1,6 @@
 package com.avio.player.ui.settings
 
+import com.avio.player.ui.frostedGlass
 import com.avio.player.ui.tr
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -319,7 +320,7 @@ private fun WeatherField(say: (String) -> Unit) {
     }) { open = true }
     if (open) androidx.compose.ui.window.Dialog(onDismissRequest = { open = false }) {
         Column(
-            Modifier.width(460.dp).background(Az.ElevatedSolid, RoundedCornerShape(com.avio.player.ui.AzRadii.md)).padding(16.dp),
+            Modifier.width(460.dp).frostedGlass().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(tr("Wetter"), color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)

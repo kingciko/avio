@@ -62,7 +62,7 @@ fun PinDialog(title: String, message: String?, onDismiss: () -> Unit, onPin: (St
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(340.dp).background(Az.ElevatedSolid, RoundedCornerShape(6.dp)).padding(20.dp)
+            Modifier.width(340.dp).frostedGlass().padding(20.dp)
                 .onPreviewKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     val digit = when (e.key) {

@@ -1,5 +1,6 @@
 package com.avio.player.ui.home
 
+import com.avio.player.ui.frostedGlass
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -248,7 +249,7 @@ internal fun SportChannelPicker(event: SportEvent, onDismiss: () -> Unit, onPlay
     LaunchedEffect(Unit) { focusSoon(first) }
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(480.dp).background(Az.ElevatedSolid, RoundedCornerShape(4.dp)).padding(16.dp),
+            Modifier.width(480.dp).frostedGlass().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(

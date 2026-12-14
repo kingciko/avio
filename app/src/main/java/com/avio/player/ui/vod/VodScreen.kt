@@ -1,5 +1,6 @@
 package com.avio.player.ui.vod
 
+import com.avio.player.ui.frostedGlass
 import com.avio.player.ui.tr
 import com.avio.player.ui.flyIn3d
 import androidx.activity.compose.BackHandler
@@ -825,7 +826,7 @@ private fun ResumeDialog(title: String, savedAt: Long, onResume: () -> Unit, onR
     LaunchedEffect(Unit) { focusSoon(first) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.clip(RoundedCornerShape(com.avio.player.ui.AzRadii.dialog)).background(Az.ElevatedSolid).padding(24.dp),
+            Modifier.frostedGlass().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(title, color = Az.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
