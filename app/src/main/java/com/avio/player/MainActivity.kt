@@ -1,6 +1,7 @@
 package com.avio.player
 
 import com.avio.player.ui.frostedPanel
+import com.avio.player.ui.glassSurface
 import dev.chrisbanes.haze.hazeSource
 import com.avio.player.ui.tr
 import android.os.Bundle
@@ -382,8 +383,11 @@ private fun AzeynApp() {
         dueReminder?.let { reminder ->
             AlertDialog(
                 onDismissRequest = { dueReminder = null },
-                containerColor = com.avio.player.ui.Az.ElevatedSolid,
-                title = { Text(tr("Gleich beginnt"), color = com.avio.player.ui.Az.Text) },
+                containerColor = Color.Transparent,
+                tonalElevation = 0.dp,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                modifier = Modifier.glassSurface(androidx.compose.foundation.shape.RoundedCornerShape(28.dp), 16.dp),
+                title = { com.avio.player.ui.DialogBlur(); Text(tr("Gleich beginnt"), color = com.avio.player.ui.Az.Text) },
                 text = {
                     Text(
                         reminder.title + "\n" + reminder.channelName + " · " +
@@ -427,8 +431,11 @@ private fun AzeynApp() {
         if (confirmExit) {
             AlertDialog(
                 onDismissRequest = { confirmExit = false },
-                containerColor = com.avio.player.ui.Az.ElevatedSolid,
-                title = { Text(tr("App beenden?"), color = com.avio.player.ui.Az.Text) },
+                containerColor = Color.Transparent,
+                tonalElevation = 0.dp,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                modifier = Modifier.glassSurface(androidx.compose.foundation.shape.RoundedCornerShape(28.dp), 16.dp),
+                title = { com.avio.player.ui.DialogBlur(); Text(tr("App beenden?"), color = com.avio.player.ui.Az.Text) },
                 text = { Text(tr("Möchtest du rlim Player wirklich verlassen?"), color = Muted) },
                 confirmButton = {
                     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -1116,7 +1123,10 @@ private fun navIcon(section: String) = when (section) {
                     OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(chosen?.name ?: tr("Quelle auswählen"))
                     }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
+                        containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                        modifier = Modifier.glassSurface(androidx.compose.foundation.shape.RoundedCornerShape(18.dp), 12.dp)) {
                         playlists.forEach { source ->
                             DropdownMenuItem(text = { Text(source.name) }, onClick = {
                                 selectedId = source.id
@@ -1134,7 +1144,10 @@ private fun navIcon(section: String) = when (section) {
                     OutlinedButton(onClick = { categoryExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(categories.firstOrNull { it.id == categoryId }?.name ?: tr("Alle Sender"))
                     }
-                    DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
+                    DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false },
+                        containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                        modifier = Modifier.glassSurface(androidx.compose.foundation.shape.RoundedCornerShape(18.dp), 12.dp)) {
                         DropdownMenuItem(text = { Text(tr("Alle Sender")) }, onClick = {
                             categoryId = null
                             categoryExpanded = false
@@ -1352,7 +1365,10 @@ private fun EpgScreen(repository: PlaylistRepository) {
         if (playlists.isEmpty()) Text(tr("Bitte zuerst eine Playlist hinzufügen."), color = Muted) else {
             Box(Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth().focusable()) { Text(chosen?.name ?: tr("Quelle wählen")) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
+                        containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                        modifier = Modifier.glassSurface(androidx.compose.foundation.shape.RoundedCornerShape(18.dp), 12.dp)) {
                     playlists.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { selectedId = item.id; guide = null; m3uEntries = emptyList(); xtreamEntries = emptyList(); dayOffset = 0; error = null; menu = false }) }
                 }
             }
