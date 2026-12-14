@@ -105,18 +105,22 @@ private fun Modifier.glassRim3d(shape: Shape): Modifier {
  * Poster under 3D glass: a diagonal sheen across the upper left, a faint shade at the bottom
  * and a rim bright on top, darker below, as if the picture lay behind a pane of glass.
  */
-fun Modifier.posterGlass(shape: Shape): Modifier = this
+fun Modifier.posterGlass(shape: Shape, strength: Float = 1f): Modifier = this
     .glassRim3d(shape)
     .drawWithContent {
         drawContent()
+        val k = strength
+        // Glare across the upper left with a crisp edge, like light on a glass pane.
         drawRect(Brush.linearGradient(
-            0f to Color.White.copy(alpha = 0.26f),
-            0.32f to Color.White.copy(alpha = 0.06f),
-            0.33f to Color.White.copy(alpha = 0.0f),
-            1f to Color.Transparent,
+            0f to Color.White.copy(alpha = 0.34f * k),
+            0.30f to Color.White.copy(alpha = 0.10f * k),
+            0.31f to Color.White.copy(alpha = 0.03f * k),
+            0.55f to Color.Transparent,
             start = Offset.Zero, end = Offset(size.width, size.height)
         ))
-        drawRect(Brush.verticalGradient(0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.22f)))
+        // Thin bright edge at the top, soft shade at the bottom: depth.
+        drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f * k), 0.06f to Color.Transparent))
+        drawRect(Brush.verticalGradient(0.7f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.28f * k)))
     }
 
 /** Control inside a glass panel: only a fine contour, the inside stays the panel's glass. */

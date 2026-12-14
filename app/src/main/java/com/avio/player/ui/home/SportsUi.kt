@@ -1,5 +1,6 @@
 package com.avio.player.ui.home
 
+import com.avio.player.ui.posterGlass
 import com.avio.player.ui.frostedGlass
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -107,6 +108,7 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .neonGlow(shape, focused)
                 .clip(shape)
+                .posterGlass(shape)
                 .glassPlaceholder()
                 .neonFrame(focused)
                 .alpha(if (open) 1f else 0.9f)
@@ -119,7 +121,7 @@ internal fun SportEventCard(event: SportEvent, onClick: () -> Unit) {
                 // Middle: score while live, else "VS"; the league logo above it.
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     fixture.leagueLogo?.let { NetImage(it, Modifier.size(22.dp), contentScale = ContentScale.Fit) }
-                    val score = live && fixture.scoreHome != null && fixture.scoreAway != null
+                    val score = (live || fixture.finished) && fixture.scoreHome != null && fixture.scoreAway != null
                     Text(
                         if (score) "${fixture.scoreHome}:${fixture.scoreAway}" else "VS",
                         // Sporty: Russo One, slanted, accent-to-white with a hard shadow.
@@ -201,21 +203,54 @@ internal fun SportsOverviewScreen(
     BackHandler(onBack = onBack)
     val first = remember { FocusRequester() }
     val bySport = remember(events) { events.orEmpty().groupBy { it.sport }.toSortedMap(compareBy<Sport> { it.ordinal }) }
-    LaunchedEffect(bySport.isNotEmpty()) { if (bySport.isNotEmpty()) focusSoon(first) }
+    // Finished games of today with their score (from the rlim server), newest first.
+    val results by androidx.compose.runtime.produceState(emptyList<SportEvent>()) {
+        value = runCatching { com.avio.player.data.SportsFixtures.load() }.getOrDefault(emptyList())
+            .filter { it.finished && it.score != null }
+            .sortedByDescending { it.startMs }
+            .take(40)
+            .map { f ->
+                SportEvent(
+                    id = "result_" + f.id, title = f.title ?: "${f.home} – ${f.away}", sport = f.sport,
+                    startMs = f.startMs, endMs = f.startMs + 2 * 3_600_000L, competition = f.league,
+                    channels = emptyList(), fixture = f
+                )
+            }
+    }
+    LaunchedEffect(bySport.isNotEmpty(), results.isNotEmpty()) { if (bySport.isNotEmpty() || results.isNotEmpty()) focusSoon(first) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 40.dp, end = 32.dp, top = 26.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Sport"), color = Az.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(12.dp))
-            Text(tr("Heute und morgen in deiner Playlist"), color = Az.Muted, fontSize = 14.sp)
+            Text(tr("Heute und morgen in deiner Playlist, dazu die Ergebnisse von heute"), color = Az.Muted, fontSize = 14.sp)
         }
         when {
             events == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 com.avio.player.ui.ExpressiveLoading(color = Az.Cyan)
             }
-            bySport.isEmpty() -> Box(Modifier.fillMaxSize().focusable(), contentAlignment = Alignment.Center) {
+            bySport.isEmpty() && results.isEmpty() -> Box(Modifier.fillMaxSize().focusable(), contentAlignment = Alignment.Center) {
                 Text(tr("Keine Sportereignisse im Programm gefunden."), color = Az.Muted)
             }
             else -> LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
+                if (results.isNotEmpty()) {
+                    val focusFirst = bySport.isEmpty()
+                    item(key = "h_results") {
+                        Row(Modifier.padding(start = 40.dp, top = 18.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("🏁  " + tr("Ergebnisse"), color = Az.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(10.dp))
+                            Text(results.size.toString(), color = Az.Muted, fontSize = 13.sp)
+                        }
+                    }
+                    item(key = "r_results") {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(results.size, key = { results[it].id }) { i ->
+                                Box(if (focusFirst && i == 0) Modifier.focusRequester(first) else Modifier) {
+                                    SportEventCard(results[i]) { }
+                                }
+                            }
+                        }
+                    }
+                }
                 var firstRow = true
                 bySport.forEach { (sport, list) ->
                     val giveFocus = firstRow

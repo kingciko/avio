@@ -732,7 +732,8 @@ private fun DetailFrame(
     // The whole detail page sits in a floating glass card with rounded corners.
     Box(Modifier.fillMaxSize()
         .padding(start = if (phoneFrame) 8.dp else 12.dp, end = if (phoneFrame) 8.dp else 16.dp, top = 10.dp, bottom = 10.dp)
-        .glassSurface(RoundedCornerShape(28.dp), 18.dp)) {
+        .glassSurface(RoundedCornerShape(28.dp), 18.dp)
+        .posterGlass(RoundedCornerShape(28.dp), strength = 0.55f)) {
         val backdrop = meta?.backdropUrl ?: item.posterUrl
         if (backdrop != null) {
             Box(Modifier.fillMaxSize().glassBackdrop(backdrop)) {
@@ -741,8 +742,8 @@ private fun DetailFrame(
                     decodeWidth = 1280, decodeHeight = 720
                 )
             }
-            // Frosted glass over the picture: blurred behind poster and text, clearer on the right.
-            Box(Modifier.fillMaxSize().heroFrost(phoneFrame, solidAt = 0.55f, clearAt = 1f, endTint = 0.3f))
+            // Picture stays sharp; a wash keeps poster and text readable.
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Az.Bg.copy(alpha = 0.95f), Az.Bg.copy(alpha = 0.78f), Az.Bg.copy(alpha = 0.45f)))))
         }
         val phone = com.avio.player.ui.isPhone(LocalContext.current)
         Row(Modifier.fillMaxSize().padding(if (phone) 14.dp else 24.dp)) {

@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -68,21 +69,17 @@ fun AvioClaim(modifier: Modifier = Modifier, size: TextUnit = 11.sp, color: Colo
     )
 }
 
-/** Brand icon (infinity + play) and wordmark; optionally with the claim underneath. */
+/** Brand: the white RLIM wordmark only (transparent); optionally with the claim underneath. */
 @Composable
 fun AvioLogo(modifier: Modifier = Modifier, size: TextUnit = 26.sp, showClaim: Boolean = false) {
-    val icon = (size.value * 1.45f).dp
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy((size.value * 0.25f).dp)) {
         Image(
-            painter = painterResource(R.drawable.avio_icon),
-            contentDescription = tr("rlim"),
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(icon).clip(RoundedCornerShape((icon.value * 0.22f).dp))
+            painter = painterResource(R.drawable.rlim_logo),
+            contentDescription = "rlim",
+            contentScale = ContentScale.Fit,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Az.Text),
+            modifier = Modifier.height((size.value * 1.3f).dp)
         )
-        Spacer(Modifier.width((size.value * 0.45f).dp))
-        Column(verticalArrangement = Arrangement.spacedBy((-2).dp)) {
-            AvioWordmark(size = size)
-            if (showClaim) AvioClaim(size = (size.value * 0.3f).coerceAtLeast(9f).sp)
-        }
+        if (showClaim) AvioClaim(size = (size.value * 0.3f).coerceAtLeast(9f).sp)
     }
 }

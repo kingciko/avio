@@ -495,7 +495,8 @@ fun HomeScreen(
                         items(homeSportsPicks(sportList, ROW_MAX), key = { it.id }) { event ->
                             SportEventCard(event) { pickEvent(event) }
                         }
-                        if (sportList.size > ROW_MAX) item(key = "more") { SportsMoreTile { state.showSports = true } }
+                        // Always: the overview also has today's results.
+                        item(key = "more") { SportsMoreTile { state.showSports = true } }
                     }
                 }
             }
@@ -803,8 +804,9 @@ private fun LiveTile(catalog: LiveCatalog, channel: LiveChannel, onClick: () -> 
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .neonGlow(shape, focused, light = light)
                 .clip(shape)
-                .glassPlaceholder()
-                .neonFrame(focused),
+                .neonFrame(focused)
+                .posterGlass(shape)
+                .glassPlaceholder(),
             contentAlignment = Alignment.Center
         ) {
             if (channel.displayLogo.isNullOrBlank()) {
@@ -872,8 +874,9 @@ private fun MoreTile(onClick: () -> Unit) {
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .then(
                     if (focused) Modifier.accentGlass(shape)
-                    else Modifier.glass(shape, strong = true)
-                ),
+                    else Modifier.glassSurface(shape, 8.dp)
+                )
+                .posterGlass(shape),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -912,7 +915,8 @@ private fun SportsMoreTile(onClick: () -> Unit) {
         val shape = Az.cardShape
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
-                .then(if (focused) Modifier.accentGlass(shape) else Modifier.glass(shape, strong = true)),
+                .then(if (focused) Modifier.accentGlass(shape) else Modifier.glassSurface(shape, 8.dp))
+                .posterGlass(shape),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

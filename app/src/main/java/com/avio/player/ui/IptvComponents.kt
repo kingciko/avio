@@ -284,27 +284,14 @@ fun AzErrorBanner(message: String, modifier: Modifier = Modifier, onRetry: (() -
 /** Brand mark used in the top navigation. */
 @Composable
 fun IptvBrand(modifier: Modifier = Modifier, compact: Boolean = false) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Image(
-            painter = painterResource(R.drawable.avio_icon),
-            contentDescription = tr("rlim"),
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(if (compact) 28.dp else 34.dp)
-                .clip(RoundedCornerShape(10.dp))
-        )
-        if (!compact) {
-            Spacer(Modifier.width(10.dp))
-            Text(
-                tr("rlim Player"),
-                color = Az.Text,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp,
-                letterSpacing = 0.4.sp,
-                maxLines = 1
-            )
-        }
-    }
+    // Brand = the RLIM wordmark only (white, transparent), nothing beside it.
+    Image(
+        painter = painterResource(R.drawable.rlim_logo),
+        contentDescription = "rlim",
+        contentScale = ContentScale.Fit,
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Az.Text),
+        modifier = modifier.height(if (compact) 18.dp else 26.dp)
+    )
 }
 
 /** Horizontal top navigation item. */

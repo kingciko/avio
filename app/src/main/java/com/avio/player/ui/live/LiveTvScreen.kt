@@ -686,13 +686,16 @@ fun LiveTvScreen(
                         onRelease = { it.player = null }
                     )
                 } else {
-                    // Idle: Avio logo fills the entire preview pane.
-                    Image(
-                        painter = painterResource(R.drawable.avio_icon),
-                        contentDescription = tr("rlim"),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    // Idle: the RLIM wordmark in the middle of the preview pane.
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Image(
+                            painter = painterResource(R.drawable.rlim_logo),
+                            contentDescription = "rlim",
+                            contentScale = ContentScale.Fit,
+                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Az.Text.copy(alpha = 0.85f)),
+                            modifier = Modifier.fillMaxWidth(0.4f)
+                        )
+                    }
                 }
             }
             Text(
