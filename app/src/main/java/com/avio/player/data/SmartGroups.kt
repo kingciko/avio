@@ -8,7 +8,8 @@ import java.text.Normalizer
 import java.util.concurrent.TimeUnit
 
 /**
- * Smart groups: recognises well-known German, Austrian and Swiss channels by
+ * Smart groups: recognises well-known German, Austrian, Swiss, Turkish,
+ * Italian, British and Spanish channels by
  * name (ARD, ZDF, Sat.1, Sky Sport Bundesliga …) and offers them as extra
  * groups such as "Deutschland › Privat". The rules are a small table that ships
  * with the app and is refreshed from the rlim server once a day.
@@ -24,16 +25,21 @@ object SmartGroups {
     @Volatile private var rules: List<Rule>? = null
 
     private val COUNTRY_NAMES = mapOf(
-        "DE" to "Deutschland", "AT" to "Österreich", "CH" to "Schweiz"
+        "DE" to "Deutschland", "AT" to "Österreich", "CH" to "Schweiz",
+        "TR" to "Türkei", "IT" to "Italien", "UK" to "UK", "ES" to "Spanien"
     )
     private val CODES = mapOf(
         "DE" to "DE", "GER" to "DE", "DEU" to "DE", "GERMANY" to "DE", "GERMAN" to "DE", "DEUTSCHLAND" to "DE", "DEUTSCH" to "DE",
         "AT" to "AT", "AUT" to "AT", "AUSTRIA" to "AT", "OESTERREICH" to "AT", "ÖSTERREICH" to "AT",
-        "CH" to "CH", "SUI" to "CH", "SWISS" to "CH", "SCHWEIZ" to "CH", "SWITZERLAND" to "CH"
+        "CH" to "CH", "SUI" to "CH", "SWISS" to "CH", "SCHWEIZ" to "CH", "SWITZERLAND" to "CH",
+        "TR" to "TR", "TUR" to "TR", "TURK" to "TR", "TÜRK" to "TR", "TURKEY" to "TR", "TURKIYE" to "TR", "TÜRKIYE" to "TR", "TURKISH" to "TR", "TÜRKEI" to "TR",
+        "IT" to "IT", "ITA" to "IT", "ITALY" to "IT", "ITALIA" to "IT", "ITALIAN" to "IT", "ITALIEN" to "IT",
+        "UK" to "UK", "GB" to "UK", "EN" to "UK", "ENG" to "UK", "ENGLAND" to "UK", "BRITISH" to "UK", "BRITAIN" to "UK",
+        "ES" to "ES", "ESP" to "ES", "SPAIN" to "ES", "ESPANA" to "ES", "ESPAÑA" to "ES", "SPANISH" to "ES", "SPANIEN" to "ES"
     )
     /** Codes that mark a channel as foreign (no German rules for it). */
     private val FOREIGN = setOf(
-        "UK", "GB", "EN", "US", "USA", "CA", "FR", "IT", "ES", "PT", "NL", "BE", "PL", "TR", "AR", "ARAB", "RU", "RO", "BG", "GR",
+        "US", "USA", "CA", "FR", "PT", "NL", "BE", "PL", "TR", "AR", "ARAB", "RU", "RO", "BG", "GR",
         "AL", "RS", "HR", "BA", "MK", "SI", "HU", "CZ", "SK", "DK", "SE", "NO", "FI", "IN", "PK", "BR", "MX", "LAT", "LATINO",
         "EX-YU", "EXYU", "KU", "KURD", "IR", "AF", "IL", "UA", "LT", "LV", "EE", "AU", "NZ", "ZA", "NG", "PH", "VN", "TH", "CN", "JP", "KR"
     )
@@ -53,7 +59,7 @@ object SmartGroups {
     fun country(name: String, groupName: String?): String? {
         PREFIX.find(name)?.let { m -> return code(m.groupValues[1]) }
         if (groupName != null) {
-            val tokens = groupName.uppercase().split(Regex("[^A-ZÄÖÜ0-9-]+")).filter { it.isNotEmpty() }
+            val tokens = groupName.uppercase().split(Regex("[^A-ZÄÖÜÇŞİĞÑ0-9-]+")).filter { it.isNotEmpty() }
             tokens.firstNotNullOfOrNull { CODES[it] }?.let { return it }
             if (tokens.any { it in FOREIGN }) return "XX"
         }
@@ -119,7 +125,7 @@ object SmartGroups {
             if (country == null && r.strict) continue
             if (r.regex.containsMatchIn(key)) return r.country to r.category
         }
-        return if (country == "DE") "DE" to "Weitere" else null
+        return if (country != null && country in COUNTRY_NAMES) country to "Weitere" else null
     }
 
     const val PREFIX_ID = "smart:"
@@ -129,16 +135,19 @@ object SmartGroups {
         val rules = rules(context)
         if (rules.isEmpty()) return emptyList()
         val buckets = LinkedHashMap<Pair<String, String>, MutableList<LiveChannel>>()
-        val order = rules.map { it.country to it.category }.distinct() + ("DE" to "Weitere")
-        order.forEach { buckets[it] = ArrayList() }
+        // Per country: its categories in rule order, then "Weitere".
+        val countries = rules.map { it.country }.distinct()
+        countries.forEach { c ->
+            rules.filter { it.country == c }.map { it.category }.distinct().forEach { buckets[c to it] = ArrayList() }
+            buckets[c to "Weitere"] = ArrayList()
+        }
         channels.forEach { c ->
             val cat = classify(rules, c.name, c.groupId?.let { groupNames[it] }) ?: return@forEach
             buckets.getOrPut(cat) { ArrayList() }.add(c)
         }
-        // "Weitere" only makes sense next to recognised ones.
-        val recognised = buckets.filterKeys { it.second != "Weitere" }.values.sumOf { it.size }
-        if (recognised == 0) return emptyList()
-        return buckets.filterValues { it.isNotEmpty() }.map { (cat, list) ->
+        // "Weitere" of a country only makes sense next to recognised channels of it.
+        val withHits = buckets.filter { it.key.second != "Weitere" && it.value.isNotEmpty() }.keys.map { it.first }.toSet()
+        return buckets.filter { it.value.isNotEmpty() && (it.key.second != "Weitere" || it.key.first in withHits) }.map { (cat, list) ->
             val (country, category) = cat
             val countryName = COUNTRY_NAMES[country] ?: country
             val title = if (category == countryName) category else "$countryName › $category"

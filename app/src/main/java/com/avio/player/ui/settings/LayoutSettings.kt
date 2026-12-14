@@ -55,7 +55,7 @@ internal fun LayoutManager() {
         if (playlists.size > 1) SelectSetting("Playlist", playlists, p, { it.name }) { playlist = it }
         val v = ContentFilter.version
         SwitchSetting("Smarte Gruppen", remember(p.id, v) { ContentLayout.smartGroups(p.id) },
-            "Erkennt deutsche, österreichische und Schweizer Sender (ARD, ZDF, RTL, Sat.1, Sky, DAZN …) und ordnet sie zusätzlich in Gruppen wie „Deutschland › Privat“ oder „Deutschland › Sky Bundesliga“."
+            "Erkennt deutsche, österreichische, Schweizer, türkische, italienische, britische und spanische Sender und ordnet sie zusätzlich in Gruppen wie „Deutschland › Sky Bundesliga“, „Türkei › Ulusal“ oder „Italien › Rai“."
         ) { ContentLayout.setSmartGroups(p.id, it) }
         SwitchSetting("Länderkürzel entfernen", remember(p.id, v) { ContentLayout.cleanNames(p.id) },
             "„DE: Sat.1“ oder „|DE| Sat.1“ wird zu „Sat.1“."
