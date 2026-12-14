@@ -60,8 +60,8 @@ object Timeshift {
  * from this file instead of the provider, so there is still only one connection,
  * and pause / rewind / back to live work without the provider's help.
  */
-class TimeshiftBuffer(context: Context, private val url: String, private val userAgent: String, val capacity: Long) {
-    private val file = File(context.cacheDir, "timeshift-${System.nanoTime()}.ts")
+class TimeshiftBuffer(dir: File, private val url: String, private val userAgent: String, val capacity: Long) {
+    private val file = File(dir, "timeshift-${System.nanoTime()}.ts")
     private val raf = RandomAccessFile(file, "rw")
     private val lock = Object()
     /** (wall time ms, bytes written) about every half second. */

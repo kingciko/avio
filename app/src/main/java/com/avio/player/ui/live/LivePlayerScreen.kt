@@ -233,7 +233,7 @@ fun LivePlayerScreen(
         if (capacity <= 0L) return false
         stopTimeshift()
         val buffer = com.avio.player.playback.TimeshiftBuffer(
-            context, channel.streamUrl, com.avio.player.playback.PlaybackSettings.userAgentString(context), capacity
+            context.cacheDir, channel.streamUrl, com.avio.player.playback.PlaybackSettings.userAgentString(context), capacity
         )
         tsBuffer = buffer
         tsMode = 1
