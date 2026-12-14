@@ -347,26 +347,45 @@ class VodCatalog(context: Context, val playlist: PlaylistConfig, val kind: VodKi
         val token = jf.session().token
         val list = jf.items(if (kind == VodKind.MOVIES) "Movie" else "Series", JellyfinClient.viewOf(playlist))
         val loaded = withContext(Dispatchers.Default) {
-            (0 until list.length()).mapNotNull { i ->
-                val o = list.optJSONObject(i) ?: return@mapNotNull null
-                val id = o.optString("Id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                val genre = o.optJSONArray("Genres")?.optString(0)?.takeIf { it.isNotBlank() } ?: "Sonstige"
-                val hasPoster = o.optJSONObject("ImageTags")?.has("Primary") == true
-                VodItem(
-                    key = "jf:$id",
-                    name = o.optString("Name"),
-                    posterUrl = if (hasPoster) jf.image(id) else null,
-                    groupId = genre,
-                    added = runCatching { java.time.Instant.parse(o.optString("DateCreated")).epochSecond }.getOrDefault(0L),
-                    rating = o.optDouble("CommunityRating").takeIf { !it.isNaN() && it > 0 }?.let { "%.1f".format(java.util.Locale.ROOT, it) },
-                    xtreamId = null,
-                    extension = null,
-                    streamUrl = if (kind == VodKind.MOVIES) jf.stream(id, token) else null
-                )
-            }
+            (0 until list.length()).mapNotNull { i -> list.optJSONObject(i)?.let { jellyfinItem(jf, it, token) } }
         }
         val groupNames = loaded.mapNotNull { it.groupId }.distinct().sorted()
         setData(groupNames.map { VodGroup(it, it) }, loaded)
+    }
+
+    private fun jellyfinItem(jf: JellyfinClient, o: JSONObject, token: String): VodItem? {
+        val id = o.optString("Id").takeIf { it.isNotBlank() } ?: return null
+        val genre = o.optJSONArray("Genres")?.optString(0)?.takeIf { it.isNotBlank() } ?: "Sonstige"
+        val hasPoster = o.optJSONObject("ImageTags")?.has("Primary") == true
+        return VodItem(
+            key = "jf:$id",
+            name = o.optString("Name"),
+            posterUrl = if (hasPoster) jf.image(id) else null,
+            groupId = genre,
+            added = runCatching { java.time.Instant.parse(o.optString("DateCreated")).epochSecond }.getOrDefault(0L),
+            rating = o.optDouble("CommunityRating").takeIf { !it.isNaN() && it > 0 }?.let { "%.1f".format(java.util.Locale.ROOT, it) },
+            xtreamId = null,
+            extension = null,
+            streamUrl = if (kind == VodKind.MOVIES) jf.stream(id, token) else null
+        )
+    }
+
+    /**
+     * Title search. Jellyfin / Emby: asked on the server (online search on AIOStreams);
+     * if that fails, and for every other source, the loaded list is filtered.
+     */
+    suspend fun search(query: String, limit: Int = 60): List<VodItem> {
+        if (isJellyfin) {
+            val online = runCatching {
+                val jf = JellyfinClient(playlist)
+                val token = jf.session().token
+                val list = jf.search(query.trim(), if (kind == VodKind.MOVIES) "Movie" else "Series", limit)
+                (0 until list.length()).mapNotNull { i -> list.optJSONObject(i)?.let { jellyfinItem(jf, it, token) } }
+            }.onFailure { AppLog.w("Jellyfin", "Online-Suche fehlgeschlagen", it) }.getOrNull()
+            if (online != null) return online
+        }
+        val q = com.avio.player.ui.searchKey(query)
+        return items(null).filter { com.avio.player.ui.searchKey(it.name).contains(q) }.take(limit)
     }
 
     private fun jellyfinMeta(jf: JellyfinClient, o: JSONObject): VodMeta {

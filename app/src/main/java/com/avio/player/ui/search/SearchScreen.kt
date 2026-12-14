@@ -65,6 +65,8 @@ fun SearchScreen(
     repository: PlaylistRepository,
     onOpenMovie: (VodItem) -> Unit,
     onOpenSeries: (VodItem) -> Unit,
+    /** A hit from a media server (Jellyfin / Emby, e.g. AIOStreams): opened in that server's section. */
+    onOpenServer: (com.avio.player.data.MediaServerType, VodKind, VodItem) -> Unit = { _, _, _ -> },
     openFullscreen: ((@Composable () -> Unit)?) -> Unit
 ) {
     val context = LocalContext.current
@@ -78,6 +80,8 @@ fun SearchScreen(
     var live by remember { mutableStateOf<List<LiveChannel>>(emptyList()) }
     var movies by remember { mutableStateOf<List<VodItem>>(emptyList()) }
     var series by remember { mutableStateOf<List<VodItem>>(emptyList()) }
+    // Online hits of connected media servers: (server, kind) -> titles.
+    var serverHits by remember { mutableStateOf<List<Triple<com.avio.player.data.MediaServerType, VodKind, List<VodItem>>>>(emptyList()) }
 
     LaunchedEffect(Unit) { playlist = runCatching { repository.all().firstOrNull() }.getOrNull() }
     val source = playlist
@@ -88,7 +92,7 @@ fun SearchScreen(
     LaunchedEffect(query, source?.id) {
         val q = normalize(query)
         if (q.length < 2 || source == null) {
-            live = emptyList(); movies = emptyList(); series = emptyList()
+            live = emptyList(); movies = emptyList(); series = emptyList(); serverHits = emptyList()
             return@LaunchedEffect
         }
         delay(350)
@@ -112,6 +116,21 @@ fun SearchScreen(
         movies = result.second
         series = result.third
         busy = false
+        // Media servers search on the server itself (AIOStreams: online in its catalogs).
+        serverHits = kotlinx.coroutines.coroutineScope {
+            com.avio.player.data.MediaServers.configs.entries
+                .filter { it.key != com.avio.player.data.MediaServerType.PLEX }
+                .flatMap { (type, server) ->
+                    val whole = server.copy(id = type.id + "/")
+                    listOf(VodKind.MOVIES, VodKind.SERIES).map { kind ->
+                        async {
+                            val hits = runCatching { com.avio.player.data.Catalogs.vod(context, whole, kind).search(query, MAX_RESULTS) }
+                                .getOrDefault(emptyList())
+                            Triple(type, kind, hits)
+                        }
+                    }
+                }.map { it.await() }.filter { it.third.isNotEmpty() }
+        }
     }
 
     // Voice search: the speech recogniser of the device (Google on Android TV), when there is one.
@@ -178,7 +197,9 @@ fun SearchScreen(
             busy && live.isEmpty() && movies.isEmpty() && series.isEmpty() ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { com.avio.player.ui.ExpressiveLoading(color = Az.Cyan) }
             normalize(query).length < 2 -> Text(tr("Mindestens 2 Zeichen eingeben."), color = Az.Muted)
-            live.isEmpty() && movies.isEmpty() && series.isEmpty() -> Text(tr("Keine Treffer."), color = Az.Muted)
+            live.isEmpty() && movies.isEmpty() && series.isEmpty() && serverHits.isEmpty() ->
+                if (busy) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { com.avio.player.ui.ExpressiveLoading(color = Az.Cyan) }
+                else Text(tr("Keine Treffer."), color = Az.Muted)
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (live.isNotEmpty()) {
                     item { Header("Live TV") }
@@ -205,6 +226,12 @@ fun SearchScreen(
                 if (series.isNotEmpty()) {
                     item { Header("Serien") }
                     itemsIndexed(series, key = { i, x -> "s" + x.key + "#" + i }) { _, show -> ResultRow(show.name, show.posterUrl) { onOpenSeries(show) } }
+                }
+                serverHits.forEach { (type, kind, hits) ->
+                    item(key = "h_" + type.id + kind.name) { Header(tr(if (kind == VodKind.MOVIES) "Filme" else "Serien") + " · " + type.label) }
+                    itemsIndexed(hits, key = { i, x -> type.id + kind.name + x.key + "#" + i }) { _, hit ->
+                        ResultRow(hit.name, hit.posterUrl) { onOpenServer(type, kind, hit) }
+                    }
                 }
             }
         }

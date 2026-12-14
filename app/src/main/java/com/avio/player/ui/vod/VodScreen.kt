@@ -241,7 +241,7 @@ fun VodScreen(
         if (loading || error != null) return@LaunchedEffect
         val q = searchKey(state.query)
         gridItems = runCatching {
-            if (q.length >= 2) catalog.items(null).filter { searchKey(it.name).contains(q) }
+            if (q.length >= 2) catalog.search(state.query, 500)
             else if (state.groupId == CONTINUE_GROUP) continueItems
             else catalog.items(state.groupId)
         }.getOrDefault(emptyList())

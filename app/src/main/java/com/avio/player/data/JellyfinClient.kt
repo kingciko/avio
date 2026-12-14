@@ -157,6 +157,26 @@ class JellyfinClient(private val playlist: PlaylistConfig) {
         return all
     }
 
+    /**
+     * Search on the server itself. On a normal Jellyfin it searches the library; on an
+     * AIOStreams server (which speaks the Jellyfin API) it searches its online catalogs,
+     * so titles appear that are not in any library yet (torrent / Usenet sources).
+     */
+    suspend fun search(term: String, types: String = "Movie,Series", limit: Int = 40): JSONArray {
+        val s = session()
+        val page = get(
+            "Users/${s.userId}/Items",
+            "SearchTerm" to term,
+            "IncludeItemTypes" to types,
+            "Recursive" to "true",
+            "Fields" to "Genres,DateCreated,ProductionYear,ProviderIds",
+            "EnableImageTypes" to "Primary",
+            "ImageTypeLimit" to "1",
+            "Limit" to limit.toString()
+        )
+        return page.optJSONArray("Items") ?: JSONArray()
+    }
+
     suspend fun item(id: String): JSONObject {
         val s = session()
         return get("Users/${s.userId}/Items/$id")

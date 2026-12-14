@@ -291,6 +291,9 @@ private fun AzeynApp() {
     // Media servers (Jellyfin, Emby, Plex) get their own entry once connected in the settings.
     val serverViews = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
     val serverStates = remember { HashMap<String, VodState>() }
+    var serverOpen by remember { mutableStateOf<ServerOpen?>(null) }
+    // Leaving that server's section forgets the title opened from the search.
+    LaunchedEffect(selected) { serverOpen?.let { if (selected != it.type.label) serverOpen = null } }
     val serverSections = com.avio.player.data.MediaServerType.entries
         .filter { com.avio.player.data.MediaServers.configs.containsKey(it) }.map { it.label }
     val sections = MainSections.dropLast(1) + serverSections +
@@ -670,6 +673,11 @@ private fun AzeynApp() {
                         repository = repository,
                         onOpenMovie = { val from = selected; movieState.detail = it; movieState.backTo = { selected = from }; selected = "Filme" },
                         onOpenSeries = { val from = selected; seriesState.detail = it; seriesState.backTo = { selected = from }; selected = "Serien" },
+                        onOpenServer = { type, kind, item ->
+                            val from = selected
+                            serverOpen = ServerOpen(type, kind, item) { selected = from }
+                            selected = type.label
+                        },
                         openFullscreen = { fullscreen = it }
                     )
                     selected == "Downloads" -> com.avio.player.ui.DownloadsScreen { fullscreen = it }
@@ -680,7 +688,12 @@ private fun AzeynApp() {
                         val type = com.avio.player.data.MediaServerType.ofLabel(selected)!!
                         com.avio.player.data.MediaServers.config(type)?.let { server ->
                             key(type) {
-                                MediaServerScreen(repository, type, server, serverViews[type.id], { serverViews[type.id] = it }, serverStates) { fullscreen = it }
+                                val open = serverOpen?.takeIf { it.type == type }
+                                if (open != null) key(open) {
+                                    // A title from the search: its detail page straight away, Back returns to the search.
+                                    val st = remember(open) { VodState().apply { detail = open.item; backTo = { serverOpen = null; open.back() } } }
+                                    VodScreen(repository, open.kind, st, fixedSource = server.copy(id = type.id + "/")) { fullscreen = it }
+                                } else MediaServerScreen(repository, type, server, serverViews[type.id], { serverViews[type.id] = it }, serverStates) { fullscreen = it }
                             }
                         } ?: PlaceholderScreen(selected)
                     }
@@ -1654,6 +1667,9 @@ private fun MediaServerScreen(
         }
     }
 }
+
+/** A media-server title picked in the search, shown in that server's section. */
+private class ServerOpen(val type: com.avio.player.data.MediaServerType, val kind: VodKind, val item: com.avio.player.data.VodItem, val back: () -> Unit)
 
 /** Tab id of a media server's start page (not a library id). */
 private const val SERVER_HOME = "__home__"
