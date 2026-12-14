@@ -315,9 +315,10 @@ fun AzNavTab(
             .heightIn(min = 46.dp)
             .then(
                 when {
-                    active -> Modifier.background(Az.Accent, shape)
-                        .then(if (focused) Modifier.border(FocusRingWidth, Color.White, shape) else Modifier)
-                    focused -> Modifier.background(Az.FocusFill, shape).border(FocusRingWidth, Az.Accent, shape)
+                    // Calm grey pill for the open section, the accent only on its icon.
+                    active -> Modifier.background(if (focused) Az.Text.copy(alpha = 0.22f) else Az.Secondary, shape)
+                        .then(if (focused) Modifier.border(FocusRingWidth, Az.Accent, shape) else Modifier)
+                    focused -> Modifier.background(Az.Text.copy(alpha = 0.12f), shape).border(FocusRingWidth, Az.Accent, shape)
                     else -> Modifier
                 }
             )
@@ -331,8 +332,8 @@ fun AzNavTab(
             icon,
             contentDescription = tr(label),
             tint = when {
-                active -> Color.White
-                focused -> Az.Accent
+                active -> Az.AccentText
+                focused -> Az.AccentText
                 else -> Az.Muted
             },
             modifier = Modifier.size(20.dp)
@@ -340,7 +341,7 @@ fun AzNavTab(
         Text(
             tr(label),
             color = when {
-                active -> Color.White
+                active -> Az.Text
                 focused -> Az.Text
                 else -> Az.Muted
             },

@@ -61,20 +61,20 @@ object Az {
     }
 
 
-    val Bg: Color get() = if (dark) Color(0xFF15191F) else Color(0xFFF1F3F6)
-    val Surface: Color get() = if (dark) Color(0xFF20262E) else Color(0xFFFFFFFF)
-    val Secondary: Color get() = if (dark) Color(0xFF2B323C) else Color(0xFFE7EAF0)
-    val Text: Color get() = if (dark) Color(0xFFF0F3F7) else Color(0xFF252B35)
-    val Muted: Color get() = if (dark) Color(0xFF9AA3AE) else Color(0xFF5C6675)
+    val Bg: Color get() = if (dark) Color(0xFF0F0F11) else Color(0xFFF1F3F6)
+    val Surface: Color get() = if (dark) Color(0xFF1C1C1F) else Color(0xFFFFFFFF)
+    val Secondary: Color get() = if (dark) Color(0xFF2A2A2E) else Color(0xFFE7EAF0)
+    val Text: Color get() = if (dark) Color(0xFFF2F2F5) else Color(0xFF252B35)
+    val Muted: Color get() = if (dark) Color(0xFF8E8E95) else Color(0xFF5C6675)
 
     /** Alias used by older screens for elevated panels. */
     val Elevated: Color get() = Secondary
     val SurfaceSolid: Color get() = Surface
     val ElevatedSolid: Color get() = Secondary
-    val Rail: Color get() = if (dark) Color(0xFF1A1F26) else Color(0xFFFFFFFF)
+    val Rail: Color get() = if (dark) Color(0xFF151517) else Color(0xFFFFFFFF)
 
     val Accent: Color get() = AccentSetting.color
-    val AccentSoft: Color get() = androidx.compose.ui.graphics.lerp(Accent, if (dark) Color(0xFF8A9099) else Color(0xFFB0B6BF), 0.35f)
+    val AccentSoft: Color get() = androidx.compose.ui.graphics.lerp(Accent, if (dark) Color(0xFF8E8E95) else Color(0xFFB0B6BF), 0.35f)
     /**
      * Accent for text on the dark UI: dark accents (olive, burgundy, navy …) are
      * lightened until they read well; the light theme uses the accent as is.
@@ -89,6 +89,17 @@ object Az {
     val GlassEdge: Color get() = if (dark) Color(0x22FFFFFF) else Color(0x22000000)
     val FocusFill: Color get() = Accent.copy(alpha = if (dark) 0.22f else 0.14f)
     val SelectedFill: Color get() = Accent.copy(alpha = if (dark) 0.14f else 0.10f)
+    /**
+     * Channel tints for the TV guide: muted dark hues, one per channel (by its key),
+     * so rows are easy to tell apart.
+     */
+    private val TINTS = listOf(
+        0xFF1E4A48, 0xFF4E2030, 0xFF3A2858, 0xFF4A4522, 0xFF223D5E, 0xFF4E3020, 0xFF1F4C30, 0xFF4A2348
+    ).map { Color(it) }
+    fun channelTint(key: String): Color {
+        val c = TINTS[Math.floorMod(key.hashCode(), TINTS.size)]
+        return if (dark) c else androidx.compose.ui.graphics.lerp(c, Color.White, 0.82f)
+    }
     /** Poster and card shape (older name). */
     val cardShape: Shape get() = RoundedCornerShape(AzRadii.poster)
 }
@@ -128,7 +139,7 @@ fun Modifier.liquidGlass(shape: Shape, focused: Boolean = false, tint: Float = 0
 fun Modifier.overlayPanel(): Modifier {
     val shape = RoundedCornerShape(26.dp)
     return this.padding(8.dp)
-        .background(Color(0xFF0E1216).copy(alpha = 0.50f), shape)
+        .background(Color(0xFF101012).copy(alpha = 0.55f), shape)
         .liquidGlass(shape, tint = 0.06f)
 }
 

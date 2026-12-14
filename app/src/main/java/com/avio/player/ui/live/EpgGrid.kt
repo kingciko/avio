@@ -57,7 +57,7 @@ import java.util.Date
 import java.util.Locale
 
 private val MinuteWidth = 5.dp
-private val ChannelColumn = 210.dp
+private val ChannelColumn = 240.dp
 private val RowHeight = 64.dp
 private const val HOURS = 6
 private const val HALF_HOUR = 30 * 60_000L
@@ -124,16 +124,24 @@ fun EpgGridScreen(
                     value = list.filter { it.endMs > from && it.startMs < until }
                         .distinctBy { it.startMs }.sortedBy { it.startMs }
                 }
+                val tint = Az.channelTint(channel.key)
                 Row(Modifier.fillMaxWidth().height(RowHeight)) {
                     Row(
-                        Modifier.width(ChannelColumn).fillMaxHeight().padding(end = 8.dp)
-                            .background(Az.Surface, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp),
+                        Modifier.width(ChannelColumn).fillMaxHeight().padding(end = 6.dp)
+                            .background(Az.Surface, RoundedCornerShape(8.dp)),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text((index + 1).toString(), color = Az.Muted, fontSize = 12.sp, modifier = Modifier.width(30.dp))
-                        NetImage(channel.displayLogo, Modifier.size(34.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(channel.name, color = Az.Text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        // Logo on a tile in the channel's colour, like the rows beside it.
+                        Box(
+                            Modifier.fillMaxHeight().width(74.dp).background(tint, RoundedCornerShape(8.dp)).padding(6.dp),
+                            contentAlignment = Alignment.Center
+                        ) { NetImage(channel.displayLogo, Modifier.size(40.dp)) }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text((index + 1).toString(), color = Az.Muted, fontSize = 10.sp, maxLines = 1)
+                            Text(channel.name, color = Az.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                     Box(Modifier.weight(1f).fillMaxHeight().horizontalScroll(scroll)) {
                         Box(Modifier.width(totalWidth).fillMaxHeight()) {
@@ -142,7 +150,7 @@ fun EpgGridScreen(
                             if (list.isNullOrEmpty()) {
                                 GridCell(
                                     title = if (list == null) tr("Lädt …") else tr("Keine Programminfo"),
-                                    time = null, start = 0.dp, width = totalWidth, past = false, live = true, bell = false,
+                                    time = null, start = 0.dp, width = totalWidth, past = false, live = true, bell = false, tint = tint,
                                     modifier = if (firstCell) Modifier.focusRequester(first) else Modifier,
                                     onClick = { onPlay(index) }
                                 )
@@ -156,9 +164,9 @@ fun EpgGridScreen(
                                     if (give) focusGiven = true
                                     GridCell(
                                         title = p.title,
-                                        time = timeFormat.format(Date(p.startMs)) + " – " + timeFormat.format(Date(p.endMs)),
+                                        time = timeFormat.format(Date(p.startMs)),
                                         start = x(p.startMs), width = (x(p.endMs) - x(p.startMs)).coerceAtLeast(MinuteWidth * 4),
-                                        past = past, live = live, bell = bell,
+                                        past = past, live = live, bell = bell, tint = tint,
                                         modifier = if (give) Modifier.focusRequester(first) else Modifier,
                                         onClick = {
                                             when {
@@ -201,37 +209,45 @@ private fun GridCell(
     past: Boolean,
     live: Boolean,
     bell: Boolean,
+    tint: Color,
     modifier: Modifier,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(6.dp)
     Box(
         modifier
             .offset(x = start)
             .width(width)
             .fillMaxHeight()
             .padding(end = 3.dp)
+            // Each row in its channel's colour: running show full, past ones faded.
             .background(
                 when {
-                    focused -> Az.Accent.copy(alpha = 0.35f)
-                    live -> Az.Surface
-                    else -> Az.Surface.copy(alpha = if (past) 0.45f else 0.75f)
+                    focused -> androidx.compose.ui.graphics.lerp(tint, Color.White, 0.22f)
+                    live -> tint
+                    past -> tint.copy(alpha = 0.35f)
+                    else -> tint.copy(alpha = 0.70f)
                 },
-                RoundedCornerShape(8.dp)
+                shape
             )
-            .border(if (focused) 2.dp else 0.dp, if (focused) Az.Accent else Color.Transparent, RoundedCornerShape(8.dp))
+            .border(if (focused) 2.dp else 0.dp, if (focused) Az.Accent else Color.Transparent, shape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
-        Column {
+        Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center, modifier = Modifier.fillMaxHeight()) {
+            if (time != null) Text(
+                time + if (live) "  •  " + tr("LIVE") else "",
+                color = if (live) Az.Text.copy(alpha = 0.75f) else Az.Muted, fontSize = 10.sp,
+                letterSpacing = 0.5.sp, maxLines = 1
+            )
             Text(
                 (if (bell) "🔔 " else "") + title,
-                color = if (past) Az.Muted else Az.Text, fontSize = 14.sp,
-                fontWeight = if (live) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (past) Az.Muted else Az.Text, fontSize = 13.sp,
+                fontWeight = if (live) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
-            if (time != null) Text(time, color = Az.Muted, fontSize = 11.sp, maxLines = 1)
         }
     }
 }
