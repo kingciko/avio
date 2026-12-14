@@ -888,7 +888,11 @@ fun LivePlayerScreen(
                                 selected = playing
                             ) {
                                 Text("${i + 1}", color = Az.Muted, fontSize = 12.sp, modifier = Modifier.width(30.dp))
-                                NetImage(channel.displayLogo, Modifier.size(28.dp))
+                                Box(
+                                    Modifier.width(44.dp).height(30.dp)
+                                        .background(Az.channelTint(channel.key), RoundedCornerShape(6.dp)).padding(3.dp),
+                                    contentAlignment = Alignment.Center
+                                ) { NetImage(channel.displayLogo, Modifier.fillMaxSize()) }
                                 Spacer(Modifier.width(10.dp))
                                 Text(channel.name, color = Color.White, fontSize = 14.sp, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

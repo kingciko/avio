@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -142,7 +143,9 @@ fun AzChannelRow(
     onClick: () -> Unit,
     onFavorite: () -> Unit,
     onFocused: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Channel colour behind the logo (as in the TV guide). */
+    tint: Color? = null
 ) {
     var rowFocused by remember { mutableStateOf(false) }
     Row(
@@ -158,7 +161,12 @@ fun AzChannelRow(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        NetImage(logoUrl, Modifier.size(42.dp).clip(RoundedCornerShape(AzRadii.xs)), ContentScale.Fit)
+        if (tint != null) {
+            Box(
+                Modifier.width(62.dp).height(44.dp).background(tint, RoundedCornerShape(8.dp)).padding(5.dp),
+                contentAlignment = Alignment.Center
+            ) { NetImage(logoUrl, Modifier.fillMaxSize(), ContentScale.Fit) }
+        } else NetImage(logoUrl, Modifier.size(42.dp).clip(RoundedCornerShape(AzRadii.xs)), ContentScale.Fit)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(name, color = Az.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

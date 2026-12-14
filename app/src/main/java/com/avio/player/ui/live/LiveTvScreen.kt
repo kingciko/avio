@@ -774,6 +774,7 @@ private fun ChannelListRow(
     AzChannelRow(
         name = channel.name,
         logoUrl = channel.displayLogo,
+        tint = com.avio.player.ui.Az.channelTint(channel.key),
         nowTitle = now?.title,
         progress = progress,
         favorite = favorite,
