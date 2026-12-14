@@ -219,7 +219,6 @@ class MainActivity : ComponentActivity() {
                     }
                     Box(Modifier.fillMaxSize().background(com.avio.player.ui.Az.Bg)) {
                         when {
-                            showIntro -> com.avio.player.ui.IntroScreen(onFinished = { showIntro = false })
                             com.avio.player.data.License.locked -> com.avio.player.ui.LicenseLock(onExit = { finish() })
                             profileSetupDone.not() -> com.avio.player.ui.FirstRunProfileScreen(
                                 onFinished = { profileSetupDone = true }
@@ -230,6 +229,8 @@ class MainActivity : ComponentActivity() {
                                 com.avio.player.ui.PortalImportBanner(Modifier.align(Alignment.TopCenter))
                             }
                         }
+                        // Over the app, so its end can dissolve into the real UI.
+                        if (showIntro) com.avio.player.ui.IntroScreen(onFinished = { showIntro = false })
                     }
                 }
             }

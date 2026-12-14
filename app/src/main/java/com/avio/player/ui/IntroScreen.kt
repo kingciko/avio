@@ -17,7 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -38,20 +38,22 @@ import com.avio.player.R
 import kotlinx.coroutines.delay
 
 /** Edge colour of the intro film, so bars on non-16:9 screens are invisible. */
-private val IntroBackground = Color(0xFF071A1C)
+private val IntroBackground = Color(0xFF2B2A2D)
 
 /**
- * rlim splash at app start: short static logo film (res/raw/intro.mp4,
- * ~2s, 16:9). Centred and fitted on every screen shape. Any key, tap or
- * Back skips it; if playback fails, the intro ends at once.
+ * rlim splash at app start: short logo film (res/raw/intro.mp4, ~3s, 16:9),
+ * drawn over the already composed app. At the end the video surface (which
+ * cannot fade) is swapped for its last frame, which then dissolves softly
+ * while zooming in slightly, revealing the app. Any key, tap or Back skips it.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun IntroScreen(onFinished: () -> Unit) {
     val context = LocalContext.current
     var ending by remember { mutableStateOf(false) }
-    val alpha by animateFloatAsState(if (ending) 0f else 1f, tween(350), label = "intro",
+    val alpha by animateFloatAsState(if (ending) 0f else 1f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "intro",
         finishedListener = { if (ending) onFinished() })
+    val zoom by animateFloatAsState(if (ending) 1.12f else 1f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "introZoom")
     val focus = remember { FocusRequester() }
     val player = remember {
         ExoPlayer.Builder(context.applicationContext).build().apply {
@@ -74,8 +76,8 @@ fun IntroScreen(onFinished: () -> Unit) {
     }
     LaunchedEffect(Unit) {
         runCatching { focus.requestFocus() }
-        // Safety net: static splash is ~2s; never keep the app behind it.
-        delay(4500)
+        // Safety net: the film is ~3s; never keep the app behind it.
+        delay(5500)
         ending = true
     }
     LaunchedEffect(ending) { if (ending) runCatching { player.volume = 0f; player.pause() } }
@@ -84,7 +86,7 @@ fun IntroScreen(onFinished: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .alpha(alpha)
+            .graphicsLayer { this.alpha = alpha }
             .background(IntroBackground)
             .focusRequester(focus)
             .focusable()
@@ -94,15 +96,22 @@ fun IntroScreen(onFinished: () -> Unit) {
             }
             .pointerInput(Unit) { detectTapGestures { ending = true } }
     ) {
-        // The video surface cannot fade, so it is removed before the fade-out.
+        // The video surface cannot fade: during the fade-out its last frame
+        // (same framing, RESIZE_MODE_FIT ≙ ContentScale.Fit) dissolves instead.
+        if (ending) androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.intro_last),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom }
+        )
         if (!ending) AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     useController = false
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    setShutterBackgroundColor(0xFF060B0F.toInt())
-                    setBackgroundColor(0xFF060B0F.toInt())
+                    setShutterBackgroundColor(0xFF2B2A2D.toInt())
+                    setBackgroundColor(0xFF2B2A2D.toInt())
                     isFocusable = false
                     descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                     this.player = player
