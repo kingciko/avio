@@ -114,7 +114,8 @@ fun LivePlayerScreen(
     initialGroupId: String?,
     /** Player of the Live TV preview: keeps running when this screen closes. */
     sharedPlayer: androidx.media3.exoplayer.ExoPlayer? = null,
-    onChannelChange: (LiveChannel) -> Unit = {},
+    /** The channel now playing and the group it was picked from (the list group, also smart groups). */
+    onChannelChange: (LiveChannel, String?) -> Unit = { _, _ -> },
     /** Started from Home (sport, recent channels): Back closes right away instead of opening the list. */
     backCloses: Boolean = false,
     onClose: () -> Unit
@@ -495,7 +496,7 @@ fun LivePlayerScreen(
         errorText = null
         retries = 0
         nowNext = null
-        onChannelChange(channel)
+        onChannelChange(channel, playGroupId)
         val playingUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
         val alreadyPlaying = playingUri == channel.streamUrl ||
             (playingUri != null && playingUri == com.avio.player.playback.PlayerFactory.alternativeLiveUrl(channel.streamUrl))

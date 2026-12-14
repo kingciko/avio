@@ -111,6 +111,8 @@ class LiveTvState {
     var player by mutableStateOf<androidx.media3.exoplayer.ExoPlayer?>(null)
         private set
     var previewChannel by mutableStateOf<LiveChannel?>(null)
+    /** Group the running channel was zapped in (fullscreen), null: unknown. */
+    var previewGroupId: String? = null
     /** Channel the remote is on in the list: its programme is shown on the right. */
     var focusedChannel by mutableStateOf<LiveChannel?>(null)
     /** The full-screen player just closed: the preview has to pick the picture up again. */
@@ -322,10 +324,17 @@ fun LiveTvScreen(
             androidx.compose.runtime.withFrameNanos { }
             val last = state.previewChannel ?: state.focusedChannel
             val key = last?.key
-            var index = LiveTvFocus.channelIndex(channels.map { it.key }, key)
-            // Zapped into another group in fullscreen: open that group, then wait for its list.
-            if (index < 0 && last != null && searchKey(state.query).length < 2 && state.groupId != null && last.groupId != state.groupId) {
-                state.groupId = last.groupId
+            // Live TV may just have been rebuilt: give the list of the current group time to load
+            // before deciding the channel is not in it.
+            var index = if (key == null) -1 else kotlinx.coroutines.withTimeoutOrNull(2500) {
+                androidx.compose.runtime.snapshotFlow { LiveTvFocus.channelIndex(channels.map { it.key }, key) }
+                    .first { it >= 0 }
+            } ?: -1
+            // Zapped into another group in fullscreen: open that group (the one picked in the player,
+            // which may be a smart group), then wait for its list.
+            val zappedGroup = state.previewGroupId
+            if (index < 0 && last != null && searchKey(state.query).length < 2 && zappedGroup != null && zappedGroup != state.groupId) {
+                state.groupId = zappedGroup
                 index = kotlinx.coroutines.withTimeoutOrNull(4000) {
                     androidx.compose.runtime.snapshotFlow { LiveTvFocus.channelIndex(channels.map { it.key }, key) }
                         .first { it >= 0 }
@@ -361,7 +370,7 @@ fun LiveTvScreen(
                 initialIndex = index,
                 initialGroupId = groupId,
                 sharedPlayer = share,
-                onChannelChange = { state.previewChannel = it },
+                onChannelChange = { ch, group -> state.previewChannel = ch; state.previewGroupId = group },
                 onClose = {
                     // Back to the small pane: tighten the resolution cap again.
                     share?.let {
