@@ -410,13 +410,33 @@ private fun PlaylistsTab(
         }
     ))
     GroupManager()
+    LayoutManager()
 
     actionsFor?.let { p ->
+        val nav = LocalSettingsNav.current
+        val index = playlists.indexOfFirst { it.id == p.id }
+        val options = buildList {
+            add("edit")
+            if (index > 0) add("up")
+            if (index in 0 until playlists.size - 1) add("down")
+            add("delete")
+        }
         ChoiceDialog(
-            title = p.name, options = listOf("edit", "delete"), selected = { false },
-            label = { if (it == "edit") tr("Bearbeiten") else tr("Löschen") },
+            title = p.name, options = options, selected = { false },
+            label = { when (it) { "edit" -> tr("Bearbeiten"); "up" -> tr("Nach oben"); "down" -> tr("Nach unten"); else -> tr("Löschen") } },
             onDismiss = { actionsFor = null }
-        ) { action -> if (action == "edit") onEdit(p) else onDelete(p.id) }
+        ) { action ->
+            when (action) {
+                "edit" -> onEdit(p)
+                "delete" -> onDelete(p.id)
+                // Not a composition scope: the dialog is gone before this finishes.
+                else -> kotlinx.coroutines.MainScope().launch {
+                    PlaylistRepository(context.applicationContext).move(p.id, if (action == "up") -1 else 1)
+                    nav?.pop()
+                    onDataRefreshed()
+                }
+            }
+        }
     }
 }
 

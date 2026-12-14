@@ -155,6 +155,7 @@ class MainActivity : ComponentActivity() {
         com.avio.player.data.MediaServers.load(this)
         com.avio.player.data.Profiles.load(this)
         com.avio.player.data.ContentFilter.load(this)
+        com.avio.player.data.ContentLayout.load(this)
         com.avio.player.data.ParentalControl.load(this)
         com.avio.player.data.Reminders.load(this)
         com.avio.player.data.Downloads.load(this)

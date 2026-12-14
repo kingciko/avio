@@ -32,7 +32,7 @@ class PlaylistRepository(
     /** Decrypting needs the Keystore; the result is kept in memory until a playlist changes. */
     suspend fun all(): List<PlaylistConfig> {
         cached?.let { return it }
-        return load().also { cached = it }
+        return ContentLayout.sorted(load(), ContentLayout.playlistOrder()) { it.id }.also { cached = it }
     }
 
     private suspend fun load(): List<PlaylistConfig> {
@@ -54,6 +54,13 @@ class PlaylistRepository(
                 epgUrl = item.stringOrNull("epgUrl")?.let(secrets::decrypt)
             )
         }
+    }
+
+    /** Moves a playlist up (-1) or down (+1); the first one is the default. */
+    suspend fun move(id: String, delta: Int) {
+        val ids = all().map { it.id }
+        ContentLayout.setPlaylistOrder(ContentLayout.moved(ids, id, delta))
+        cached = null
     }
 
     suspend fun save(config: PlaylistConfig) {

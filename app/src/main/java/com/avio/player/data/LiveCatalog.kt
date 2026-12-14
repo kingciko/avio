@@ -70,7 +70,9 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
     suspend fun groups(): List<LiveGroup> {
         ensureLoaded()
         val hidden = ContentFilter.hidden(playlist.id, ContentFilter.LIVE)
-        return listOf(LiveGroup(FAVORITES_GROUP, "★ Favoriten")) + groups.filter { it.id !in hidden }
+        val visible = ContentLayout.sorted(groups.filter { it.id !in hidden }, ContentLayout.groupOrder(playlist.id)) { it.id }
+            .map { g -> ContentLayout.groupName(playlist.id, g.id)?.let { g.copy(name = it) } ?: g }
+        return listOf(LiveGroup(FAVORITES_GROUP, "★ Favoriten")) + visible
     }
 
     /** Every group, including hidden ones (for Settings → Jugendschutz). */
@@ -90,7 +92,15 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
                 .filter { it.playlistId == playlist.id }.map { it.key }.toSet()
             return all.filter { FavoritesRepository.key(playlist.id, it.key) in keys }
         }
-        return if (groupId == null) all else byGroup[groupId] ?: emptyList()
+        if (groupId == null) return all
+        val list = byGroup[groupId] ?: return emptyList()
+        return ContentLayout.sorted(list, ContentLayout.channelOrder(playlist.id, groupId)) { it.key }
+    }
+
+    /** Groups in the user's order with their real names (for Settings → Sender & Gruppen). */
+    suspend fun orderedGroups(): List<LiveGroup> {
+        ensureLoaded()
+        return ContentLayout.sorted(groups, ContentLayout.groupOrder(playlist.id)) { it.id }
     }
 
     private fun setData(newGroups: List<LiveGroup>, newChannels: List<LiveChannel>) {

@@ -63,4 +63,7 @@ object ContentFilter {
         edit.apply()
         version++
     }
+
+    /** Lets other settings (e.g. [ContentLayout]) trigger a reload. */
+    fun touch() { version++ }
 }
