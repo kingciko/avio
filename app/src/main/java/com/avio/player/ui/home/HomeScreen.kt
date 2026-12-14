@@ -80,6 +80,7 @@ import com.avio.player.ui.Az
 import com.avio.player.ui.AzIcons
 import com.avio.player.ui.DevicePerf
 import com.avio.player.ui.NetImage
+import com.avio.player.ui.glassBackdrop
 import com.avio.player.ui.glass
 import com.avio.player.ui.neonGlow
 import com.avio.player.ui.neonFocus
@@ -557,6 +558,7 @@ private fun Hero(
         Modifier.fillMaxWidth().height(if (phone) 270.dp else 330.dp)
             .onFocusChanged { focusedInside = it.hasFocus }
     ) {
+        Box(Modifier.matchParentSize().glassBackdrop(current.item.name)) {
         // Low-end and TV: swap image without Offscreen + DstIn (GPU fill-rate killers on old TVs).
         if (backdrop != null) {
             Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(heroFrac).fillMaxHeight()) { backdrop(current) }
@@ -609,6 +611,7 @@ private fun Hero(
                 )
             )
         )
+        }
         Column(
             Modifier.align(Alignment.CenterStart).padding(start = if (phone) 16.dp else 40.dp, top = 30.dp, end = if (phone) 16.dp else 0.dp).widthIn(max = 560.dp)
         ) {

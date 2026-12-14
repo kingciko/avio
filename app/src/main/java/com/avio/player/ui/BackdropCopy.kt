@@ -9,6 +9,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -52,6 +55,24 @@ object BackdropCopy {
     /** Where the backdrop lies on the screen and how big it is (pixels). */
     internal var origin: Offset = Offset.Zero
     internal var size: IntSize = IntSize.Zero
+
+    /** Pictures over the backdrop (film / series art): panels over them show their blurred copy. */
+    class Layer {
+        var bitmap: ImageBitmap? by mutableStateOf(null)
+        var origin: Offset = Offset.Zero
+        var size: IntSize = IntSize.Zero
+    }
+    val layers = androidx.compose.runtime.mutableStateListOf<Layer>()
+
+    internal fun blurSmall(src: Bitmap): ImageBitmap {
+        val soft = if (src.config == Bitmap.Config.ARGB_8888) src else src.copy(Bitmap.Config.ARGB_8888, false)
+        val h = (WIDTH * src.height / src.width.toFloat()).roundToInt().coerceAtLeast(1)
+        val small = Bitmap.createScaledBitmap(soft, WIDTH, h, true).let {
+            if (it === soft || !it.isMutable) it.copy(Bitmap.Config.ARGB_8888, true) else it
+        }
+        boxBlur(small, 4, 3)
+        return small.asImageBitmap()
+    }
 
     /** The soft colour light of the ambient backdrop (also drawn on screen). */
     fun DrawScope.drawAmbient(dark: Boolean, accent: Color) {
@@ -180,18 +201,61 @@ private class BackdropCopyNode : Modifier.Node(), DrawModifierNode, GlobalPositi
     }
 
     override fun ContentDrawScope.draw() {
-        val bmp = BackdropCopy.bitmap
-        val full = BackdropCopy.size
-        if (bmp != null && full.width > 0 && size.width >= 1f && size.height >= 1f) {
-            val k = bmp.width / full.width.toFloat()
-            val rel = pos - BackdropCopy.origin
-            val sw = (size.width * k).roundToInt().coerceIn(1, bmp.width)
-            val sh = (size.height * k).roundToInt().coerceIn(1, bmp.height)
-            val sx = (rel.x * k).roundToInt().coerceIn(0, bmp.width - sw)
-            val sy = (rel.y * k).roundToInt().coerceIn(0, bmp.height - sh)
-            drawImage(bmp, srcOffset = IntOffset(sx, sy), srcSize = IntSize(sw, sh),
-                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Low)
-        }
+        BackdropCopy.bitmap?.let { drawCut(it, BackdropCopy.origin, BackdropCopy.size) }
+        for (layer in BackdropCopy.layers) layer.bitmap?.let { drawCut(it, layer.origin, layer.size) }
         drawContent()
     }
+
+    /** Draws the part of [bmp] (covering [origin]/[area] on screen) that lies under this panel. */
+    private fun ContentDrawScope.drawCut(bmp: ImageBitmap, origin: Offset, area: IntSize) {
+        if (area.width <= 0 || area.height <= 0 || size.width < 1f || size.height < 1f) return
+        val left = maxOf(pos.x, origin.x); val top = maxOf(pos.y, origin.y)
+        val right = minOf(pos.x + size.width, origin.x + area.width)
+        val bottom = minOf(pos.y + size.height, origin.y + area.height)
+        if (right - left < 1f || bottom - top < 1f) return
+        val k = bmp.width / area.width.toFloat()
+        val sx = ((left - origin.x) * k).roundToInt().coerceIn(0, bmp.width - 1)
+        val sy = ((top - origin.y) * k).roundToInt().coerceIn(0, bmp.height - 1)
+        val sw = ((right - left) * k).roundToInt().coerceIn(1, bmp.width - sx)
+        val sh = ((bottom - top) * k).roundToInt().coerceIn(1, bmp.height - sy)
+        drawImage(bmp, srcOffset = IntOffset(sx, sy), srcSize = IntSize(sw, sh),
+            dstOffset = IntOffset((left - pos.x).roundToInt(), (top - pos.y).roundToInt()),
+            dstSize = IntSize((right - left).roundToInt(), (bottom - top).roundToInt()),
+            filterQuality = FilterQuality.Low)
+    }
+}
+
+/**
+ * Film / series art behind a screen: glass panels over it show it blurred. Android 12+
+ * blurs it live; before, the drawn area is copied after every picture change and blurred
+ * small, and the panels draw their cut-out of that copy.
+ */
+@Composable
+fun Modifier.glassBackdrop(key: Any?): Modifier {
+    val state = GlassRoot.state
+    if (state != null && state.blurEnabled) return this.hazeSource(state, zIndex = 0.4f)
+    val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val entry = remember { BackdropCopy.Layer() }
+    androidx.compose.runtime.DisposableEffect(entry) {
+        BackdropCopy.layers.add(entry)
+        onDispose { BackdropCopy.layers.remove(entry) }
+    }
+    val dark = ThemeSetting.isDark
+    LaunchedEffect(key, dark) {
+        // Twice: once the picture is usually there, and again for slow loads and cross-fades.
+        for (wait in longArrayOf(450L, 1200L)) {
+            kotlinx.coroutines.delay(wait)
+            if (layer.size.width <= 0 || layer.size.height <= 0) continue
+            val shot = runCatching { layer.toImageBitmap() }.getOrNull() ?: continue
+            entry.bitmap = withContext(Dispatchers.Default) {
+                runCatching { BackdropCopy.blurSmall(shot.asAndroidBitmap()) }.getOrNull()
+            } ?: entry.bitmap
+        }
+    }
+    return this
+        .onGloballyPositioned { entry.origin = it.positionOnScreen(); entry.size = it.size }
+        .drawWithContent {
+            layer.record { this@drawWithContent.drawContent() }
+            drawLayer(layer)
+        }
 }

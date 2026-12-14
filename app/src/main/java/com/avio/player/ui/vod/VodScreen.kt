@@ -76,6 +76,7 @@ import com.avio.player.ui.focusSoon
 import com.avio.player.ui.stopAtBottom
 import com.avio.player.ui.LocalContentEntry
 import com.avio.player.ui.NetImage
+import com.avio.player.ui.glassBackdrop
 import com.avio.player.ui.player.VodPlayerScreen
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -726,7 +727,7 @@ private fun DetailFrame(
 ) {
     Box(Modifier.fillMaxSize()) {
         val backdrop = meta?.backdropUrl ?: item.posterUrl
-        if (backdrop != null) {
+        if (backdrop != null) Box(Modifier.fillMaxSize().glassBackdrop(backdrop)) {
             NetImage(
                 backdrop, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
                 decodeWidth = 1280, decodeHeight = 720
