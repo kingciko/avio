@@ -60,6 +60,9 @@ internal fun LayoutManager() {
         SwitchSetting("Länderkürzel entfernen", remember(p.id, v) { ContentLayout.cleanNames(p.id) },
             "„DE: Sat.1“ oder „|DE| Sat.1“ wird zu „Sat.1“."
         ) { ContentLayout.setCleanNames(p.id, it) }
+        SwitchSetting("Saubere Senderlogos", remember(v) { ContentLayout.cleanLogos() },
+            "Bekannte Sender bekommen ein Logo mit durchsichtigem Hintergrund aus einer freien Logo-Sammlung (tv-logo/tv-logos)."
+        ) { ContentLayout.setCleanLogos(it) }
         ActionField("Gruppen ordnen & umbenennen") {
             val st = OrderState()
             nav?.push(tr("Gruppen ordnen"), "Gruppen ordnen & umbenennen") { GroupOrderPage(p, st) }

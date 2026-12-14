@@ -90,15 +90,15 @@ object Az {
     val FocusFill: Color get() = Accent.copy(alpha = if (dark) 0.22f else 0.14f)
     val SelectedFill: Color get() = Accent.copy(alpha = if (dark) 0.14f else 0.10f)
     /**
-     * Channel tints for the TV guide: muted dark hues, one per channel (by its key),
+     * Channel tints for the TV guide and channel lists: lively hues, one per channel (by its key),
      * so rows are easy to tell apart.
      */
     private val TINTS = listOf(
-        0xFF1E4A48, 0xFF4E2030, 0xFF3A2858, 0xFF4A4522, 0xFF223D5E, 0xFF4E3020, 0xFF1F4C30, 0xFF4A2348
+        0xFF12807A, 0xFFA3214A, 0xFF6A35C2, 0xFF9A7A0E, 0xFF1E6FD0, 0xFFC0571A, 0xFF1F8F4E, 0xFFA02D8C
     ).map { Color(it) }
     fun channelTint(key: String): Color {
         val c = TINTS[Math.floorMod(key.hashCode(), TINTS.size)]
-        return if (dark) c else androidx.compose.ui.graphics.lerp(c, Color.White, 0.82f)
+        return if (dark) c else androidx.compose.ui.graphics.lerp(c, Color.White, 0.55f)
     }
     /** Poster and card shape (older name). */
     val cardShape: Shape get() = RoundedCornerShape(AzRadii.poster)
@@ -456,5 +456,40 @@ fun Modifier.flyIn3d(order: Int): Modifier = composed {
         scaleX = 1f - 0.25f * rest
         scaleY = 1f - 0.25f * rest
         alpha = progress.value
+    }
+}
+
+/**
+ * Clearly tappable picker button (phone layouts): small caption, the chosen
+ * value in bold and a round accent chevron, on a filled field with an accent rim.
+ */
+@androidx.compose.runtime.Composable
+fun PickerButton(caption: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val shape = RoundedCornerShape(16.dp)
+    androidx.compose.foundation.layout.Row(
+        modifier.fillMaxWidth()
+            .clip(shape)
+            .background(if (focused) Az.Accent.copy(alpha = 0.28f) else Az.Accent.copy(alpha = 0.14f), shape)
+            .border(if (focused) 2.dp else 1.dp, Az.Accent.copy(alpha = if (focused) 1f else 0.55f), shape)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+            androidx.compose.material3.Text(caption.uppercase(), color = Az.AccentText, fontSize = 10.sp,
+                letterSpacing = 1.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            androidx.compose.material3.Text(value, color = Az.Text, fontSize = 17.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(34.dp).background(Az.Accent, androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            androidx.compose.material3.Text("▾", color = Color.White, fontSize = 18.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        }
     }
 }

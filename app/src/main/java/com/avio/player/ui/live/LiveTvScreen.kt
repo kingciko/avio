@@ -557,12 +557,8 @@ fun LiveTvScreen(
         ) {
             if (phone) {
                 val current = groupsByPlaylist[source.id]?.firstOrNull { it.id == state.groupId }?.name ?: tr("Alle Sender")
-                FocusRow(onClick = { groupPicker = true }) {
-                    Text(current, color = Az.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text("▾", color = Az.AccentText, fontSize = 16.sp)
-                }
-                Spacer(Modifier.height(6.dp))
+                com.avio.player.ui.PickerButton(tr("Kategorie"), current) { groupPicker = true }
+                Spacer(Modifier.height(10.dp))
             }
             SectionSearchField(query = state.query, onQueryChange = { state.query = it }, placeholder = tr("Sender suchen"))
             Spacer(Modifier.height(10.dp))

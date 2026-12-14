@@ -370,12 +370,8 @@ fun VodScreen(
         Column(Modifier.weight(1f).fillMaxHeight().padding(8.dp).onFocusChanged { gridFocused = it.hasFocus }) {
             if (phone) {
                 val current = entries.firstOrNull { !it.header && it.playlist.id == source.id && it.group?.id == state.groupId }?.group?.name ?: tr("Alle")
-                FocusRow(onClick = { groupPicker = true }) {
-                    Text(current, color = Az.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text("▾", color = Az.AccentText, fontSize = 16.sp)
-                }
-                Spacer(Modifier.height(6.dp))
+                com.avio.player.ui.PickerButton(tr("Kategorie"), current) { groupPicker = true }
+                Spacer(Modifier.height(10.dp))
             }
             SectionSearchField(
                 query = state.query,

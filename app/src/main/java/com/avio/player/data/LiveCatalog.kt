@@ -75,12 +75,16 @@ class LiveCatalog(context: Context, val playlist: PlaylistConfig) {
         val src = channels
         view?.let { if (it.stamp == stamp && it.src === src) return it }
         val raw = src ?: emptyList()
-        val list = if (ContentLayout.cleanNames(playlist.id)) raw.map { c ->
-            val n = SmartGroups.cleanName(c.name)
-            if (n == c.name) c else c.copy(name = n)
+        val clean = ContentLayout.cleanNames(playlist.id)
+        val logos = ContentLayout.cleanLogos()
+        val groupNames = groups.associate { it.id to it.name }
+        val list = if (clean || logos) raw.map { c ->
+            val n = if (clean) SmartGroups.cleanName(c.name) else c.name
+            val logo = if (logos) runCatching { TvLogos.find(c.name, c.groupId?.let { groupNames[it] }) }.getOrNull() else null
+            if (n == c.name && logo == null) c else c.copy(name = n, logoUrl = logo ?: c.logoUrl)
         } else raw
         val smart = if (ContentLayout.smartGroups(playlist.id)) {
-            runCatching { SmartGroups.build(appContext, raw, groups.associate { it.id to it.name }) }.getOrDefault(emptyList())
+            runCatching { SmartGroups.build(appContext, raw, groupNames) }.getOrDefault(emptyList())
                 .map { (g, members) ->
                     // Members with the cleaned names of [list].
                     val keys = members.mapTo(HashSet()) { it.key }

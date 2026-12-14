@@ -73,6 +73,10 @@ object ContentLayout {
     fun cleanNames(playlistId: String): Boolean = prefs()?.getBoolean("$playlistId#clean", true) ?: true
     fun setCleanNames(playlistId: String, on: Boolean) { prefs()?.edit()?.putBoolean("$playlistId#clean", on)?.apply(); ContentFilter.touch() }
 
+    // Clean logos from the free collection (global, on unless switched off)
+    fun cleanLogos(): Boolean = prefs()?.getBoolean("#logos", true) ?: true
+    fun setCleanLogos(on: Boolean) { prefs()?.edit()?.putBoolean("#logos", on)?.apply(); ContentFilter.touch() }
+
     fun reset(playlistId: String) {
         val p = prefs() ?: return
         val e = p.edit()
