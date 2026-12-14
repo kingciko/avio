@@ -260,6 +260,9 @@ fun VodScreen(
     // Rows of the group column: with several playlists each one gets a header
     // that folds its groups in and out.
     val multi = playlists.size > 1
+    // Phone in portrait: group picker above the posters instead of the side list.
+    val phone = remember { com.avio.player.ui.isPhone(context) }
+    var groupPicker by remember { mutableStateOf(false) }
     val continueName = tr("Weiterschauen")
     val entries = remember(groupsByPlaylist, multi, state.expanded.toList(), continueItems.isNotEmpty(), source.id) {
         playlists.flatMap { p ->
@@ -305,8 +308,18 @@ fun VodScreen(
         androidx.compose.runtime.withFrameNanos { }
         gridState.focusItem(index, restoreFocus)
     }
+    if (groupPicker) {
+        val all = entries.filter { !it.header } + playlists.filter { multi && it.id !in state.expanded }
+            .flatMap { p -> (listOf<VodGroup?>(null) + (groupsByPlaylist[p.id] ?: emptyList())).map { VodGroupEntry(p, it) } }
+        com.avio.player.ui.settings.ChoiceDialog(
+            title = tr("Kategorien"), options = all,
+            selected = { it.playlist.id == source.id && it.group?.id == state.groupId },
+            label = { e -> (if (multi) e.playlist.name + " · " else "") + (e.group?.name ?: tr("Alle")) },
+            onDismiss = { groupPicker = false }
+        ) { e -> state.playlistId = e.playlist.id; state.groupId = e.group?.id; state.query = "" }
+    }
     Row(Modifier.fillMaxSize()) {
-        LazyColumn(
+        if (!phone) LazyColumn(
             state = groupListState,
             modifier = Modifier
                 // Right from any group always lands on the first title.
@@ -355,6 +368,15 @@ fun VodScreen(
         var gridFocused by remember { mutableStateOf(false) }
         BackHandler(enabled = gridFocused) { focusSelectedGroup() }
         Column(Modifier.weight(1f).fillMaxHeight().padding(8.dp).onFocusChanged { gridFocused = it.hasFocus }) {
+            if (phone) {
+                val current = entries.firstOrNull { !it.header && it.playlist.id == source.id && it.group?.id == state.groupId }?.group?.name ?: tr("Alle")
+                FocusRow(onClick = { groupPicker = true }) {
+                    Text(current, color = Az.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("▾", color = Az.AccentText, fontSize = 16.sp)
+                }
+                Spacer(Modifier.height(6.dp))
+            }
             SectionSearchField(
                 query = state.query,
                 onQueryChange = { state.query = it },
@@ -370,7 +392,7 @@ fun VodScreen(
                 LazyVerticalGrid(
                     state = gridState,
                     // Five small posters side by side, two to three rows visible on a TV.
-                    columns = GridCells.Fixed(5),
+                    columns = GridCells.Fixed(if (phone) 3 else 5),
                     // Room for the neon glow around the posters.
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp),
                     // Left from the first column returns to the current group.
@@ -715,18 +737,19 @@ private fun DetailFrame(
             )
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Az.Bg, Az.Bg.copy(alpha = 0.85f), Az.Bg.copy(alpha = 0.55f)))))
         }
-        Row(Modifier.fillMaxSize().padding(24.dp)) {
+        val phone = com.avio.player.ui.isPhone(LocalContext.current)
+        Row(Modifier.fillMaxSize().padding(if (phone) 14.dp else 24.dp)) {
             NetImage(
                 item.posterUrl,
-                Modifier.width(180.dp).aspectRatio(2f / 3f).clip(Az.cardShape),
+                Modifier.width(if (phone) 104.dp else 180.dp).aspectRatio(2f / 3f).clip(Az.cardShape),
                 contentScale = ContentScale.Crop,
                 decodeWidth = 360, decodeHeight = 540
             )
-            Spacer(Modifier.width(24.dp))
+            Spacer(Modifier.width(if (phone) 14.dp else 24.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 ActionButton("←  Zurück", onClick = onBack)
                 Spacer(Modifier.height(12.dp))
-                Text(item.name, color = Az.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text(item.name, color = Az.Text, fontSize = if (phone) 21.sp else 28.sp, fontWeight = FontWeight.Bold)
                 val chips = listOfNotNull(meta?.year, meta?.duration, meta?.genre, (meta?.rating ?: item.rating)?.let { "★ $it" })
                 if (chips.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))

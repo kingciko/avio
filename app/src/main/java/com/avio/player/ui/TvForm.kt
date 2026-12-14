@@ -145,6 +145,10 @@ fun TvPill(label: String, selected: Boolean = false, modifier: Modifier = Modifi
 }
 
 /** True on Android TV / Google TV / Fire TV (remote, no touchscreen). */
+/** A phone (not TV, smallest side under 600 dp): portrait layout with the bottom bar. */
+fun isPhone(context: android.content.Context): Boolean =
+    !isTvDevice(context) && context.resources.configuration.smallestScreenWidthDp < 600
+
 fun isTvDevice(context: android.content.Context): Boolean {
     val uiMode = context.getSystemService(android.content.Context.UI_MODE_SERVICE) as? android.app.UiModeManager
     if (uiMode?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) return true

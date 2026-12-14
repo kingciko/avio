@@ -549,17 +549,20 @@ private fun Hero(
     val dark = ThemeSetting.isDark
     val heroInk = if (dark) Az.Text else Color(0xFF0B1220)
     val heroMuted = if (dark) Az.Muted else Color(0xFF1F2A3A)
+    // Phone in portrait: picture over the full width, text with a smaller margin.
+    val phone = remember(context) { com.avio.player.ui.isPhone(context) }
+    val heroFrac = if (phone) 1f else 0.68f
     Box(
-        Modifier.fillMaxWidth().height(330.dp)
+        Modifier.fillMaxWidth().height(if (phone) 270.dp else 330.dp)
             .onFocusChanged { focusedInside = it.hasFocus }
     ) {
         // Low-end and TV: swap image without Offscreen + DstIn (GPU fill-rate killers on old TVs).
         if (backdrop != null) {
-            Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).fillMaxHeight()) { backdrop(current) }
+            Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(heroFrac).fillMaxHeight()) { backdrop(current) }
         } else if (light || isTvDevice(context)) {
             NetImage(
                 current.meta?.backdropUrl ?: current.item.posterUrl,
-                Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).fillMaxHeight(),
+                Modifier.align(Alignment.TopEnd).fillMaxWidth(heroFrac).fillMaxHeight(),
                 contentScale = ContentScale.Crop,
                 decodeWidth = HERO_DECODE_W,
                 decodeHeight = HERO_DECODE_H
@@ -568,7 +571,7 @@ private fun Hero(
             Crossfade(current, animationSpec = tween(900), label = "hero", modifier = Modifier.align(Alignment.TopEnd)) { hero ->
                 NetImage(
                     hero.meta?.backdropUrl ?: hero.item.posterUrl,
-                    Modifier.fillMaxWidth(0.68f).fillMaxHeight()
+                    Modifier.fillMaxWidth(heroFrac).fillMaxHeight()
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                         .drawWithContent {
                             drawContent()
@@ -606,7 +609,7 @@ private fun Hero(
             )
         )
         Column(
-            Modifier.align(Alignment.CenterStart).padding(start = 40.dp, top = 30.dp).widthIn(max = 560.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = if (phone) 16.dp else 40.dp, top = 30.dp, end = if (phone) 16.dp else 0.dp).widthIn(max = 560.dp)
         ) {
             Text(
                 tr("FILM  ·  NEU"), color = heroMuted.copy(alpha = 0.85f), fontSize = 12.sp,

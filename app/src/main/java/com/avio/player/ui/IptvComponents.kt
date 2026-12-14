@@ -313,7 +313,9 @@ fun AzNavTab(
     label: String,
     active: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** False: icon only (collapsed side bar). */
+    showLabel: Boolean = true
 ) {
     var focused by remember { mutableStateOf(false) }
     // Expressive: the active section is a filled pill; focus makes the shape squarer.
@@ -334,7 +336,7 @@ fun AzNavTab(
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = if (showLabel) Arrangement.spacedBy(8.dp) else Arrangement.Center
     ) {
         Icon(
             icon,
@@ -344,9 +346,9 @@ fun AzNavTab(
                 focused -> Az.AccentText
                 else -> Az.Muted
             },
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(if (showLabel) 20.dp else 22.dp)
         )
-        Text(
+        if (showLabel) Text(
             tr(label),
             color = when {
                 active -> Az.Text

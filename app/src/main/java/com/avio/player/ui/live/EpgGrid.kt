@@ -57,7 +57,8 @@ import java.util.Date
 import java.util.Locale
 
 private val MinuteWidth = 5.dp
-private val ChannelColumn = 240.dp
+private val ChannelColumnWide = 240.dp
+private val ChannelColumnPhone = 132.dp
 private val RowHeight = 64.dp
 private const val HOURS = 6
 private const val HALF_HOUR = 30 * 60_000L
@@ -77,6 +78,8 @@ fun EpgGridScreen(
     onCatchup: (LiveChannel, EpgProgram) -> Unit,
     onClose: () -> Unit
 ) {
+    val phone = com.avio.player.ui.isPhone(androidx.compose.ui.platform.LocalContext.current)
+    val ChannelColumn = if (phone) ChannelColumnPhone else ChannelColumnWide
     BackHandler(onBack = onClose)
     val context = LocalContext.current
     val from = remember { System.currentTimeMillis().let { it - it % HALF_HOUR - HALF_HOUR } }
@@ -133,7 +136,7 @@ fun EpgGridScreen(
                     ) {
                         // Logo on a tile in the channel's colour, like the rows beside it.
                         Box(
-                            Modifier.fillMaxHeight().width(74.dp).background(tint, RoundedCornerShape(8.dp)).padding(6.dp),
+                            Modifier.fillMaxHeight().width(if (phone) 52.dp else 74.dp).background(tint, RoundedCornerShape(8.dp)).padding(6.dp),
                             contentAlignment = Alignment.Center
                         ) { NetImage(channel.displayLogo, Modifier.size(40.dp)) }
                         Spacer(Modifier.width(10.dp))

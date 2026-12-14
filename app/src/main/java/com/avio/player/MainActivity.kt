@@ -132,7 +132,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        // Phones in portrait (players turn to landscape), TV and tablets in landscape.
+        requestedOrientation = if (com.avio.player.ui.isPhone(this)) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         super.onCreate(savedInstanceState)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = (
@@ -266,7 +268,8 @@ private fun AzeynApp() {
     val activity = context as? android.app.Activity
     val repository = remember(context) { PlaylistRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
-    val wide = LocalConfiguration.current.screenWidthDp >= 800
+    // Side bar on TV and tablets, bottom bar on phones.
+    val wide = !com.avio.player.ui.isPhone(context)
 
     // Back: sub pages first, then Home, then confirm exit.
     var navFocused by remember { mutableStateOf(false) }
@@ -289,7 +292,7 @@ private fun AzeynApp() {
         MainSections.last()
     val navFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val backToMenu = remember { booleanArrayOf(false) }
-    val wideScreen = LocalConfiguration.current.screenWidthDp >= 800
+    val wideScreen = wide
     androidx.activity.compose.BackHandler(enabled = fullscreen == null) {
         when {
             showAdd -> { showAdd = false; editingPlaylist = null }
@@ -511,35 +514,49 @@ private fun AzeynApp() {
                     }
                     .focusGroup()
             ) {
+                if (!wide) {
+                    // Phone (portrait): brand and clock on top, sections in the bar at the bottom.
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Brand()
+                        Spacer(Modifier.weight(1f))
+                        com.avio.player.ui.ClockWeather()
+                    }
+                }
+                Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (wide) {
-                    Row(
+                    // TV and tablet: navigation on the left. Narrow it shows icons only and opens
+                    // with labels over the content while it has the focus (big tablets: always open).
+                    val alwaysOpen = !com.avio.player.ui.isTvDevice(context) && screenW >= 1100.dp
+                    val open = alwaysOpen || navFocused
+                    val railWidth = if (alwaysOpen) 232.dp else 84.dp
+                    Box(Modifier.width(railWidth).fillMaxHeight().zIndex(1f)) {
+                    Column(
                         Modifier
-                            .fillMaxWidth()
-                            // Expressive: floating, fully rounded navigation bar.
-                            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp)
+                            .wrapContentWidth(Alignment.Start, unbounded = true)
+                            .width(if (open) 232.dp else 84.dp)
+                            .fillMaxHeight()
+                            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp)
                             .background(
-                                com.avio.player.ui.Az.Rail.copy(alpha = 0.96f),
-                                androidx.compose.foundation.shape.RoundedCornerShape(com.avio.player.ui.Expressive.Panel + 8.dp)
+                                com.avio.player.ui.Az.Rail.copy(alpha = if (open && !alwaysOpen) 0.99f else 0.96f),
+                                androidx.compose.foundation.shape.RoundedCornerShape(com.avio.player.ui.Expressive.Panel + 4.dp)
                             )
                             .onFocusChanged { navFocused = it.hasFocus }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .padding(horizontal = 10.dp, vertical = 14.dp)
                             .onPreviewKeyEvent { event ->
                                 if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                 when (event.key) {
-                                    androidx.compose.ui.input.key.Key.DirectionUp -> true
-                                    androidx.compose.ui.input.key.Key.DirectionDown ->
+                                    androidx.compose.ui.input.key.Key.DirectionLeft -> true
+                                    androidx.compose.ui.input.key.Key.DirectionRight ->
                                         contentEntry.focus?.let { it(); true } ?: false
                                     else -> false
                                 }
-                            },
-                        verticalAlignment = Alignment.CenterVertically
+                            }
                     ) {
-                        Brand()
-                        Spacer(Modifier.width(18.dp))
-                        Row(
-                            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Box(Modifier.padding(start = 6.dp)) { Brand(compact = !open) }
+                        Spacer(Modifier.height(18.dp))
+                        Column(
+                            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             sections.forEach { item ->
                                 val active = selected == item && !showAdd
@@ -547,21 +564,17 @@ private fun AzeynApp() {
                                     icon = navIcon(item),
                                     label = item,
                                     active = active,
+                                    showLabel = open,
                                     onClick = { selected = item; showAdd = false; statusMessage = null },
-                                    modifier = if (active) Modifier.focusRequester(navFocus) else Modifier
+                                    modifier = Modifier.fillMaxWidth().then(if (active) Modifier.focusRequester(navFocus) else Modifier)
                                 )
                             }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        com.avio.player.ui.ClockWeather()
+                        if (open) Box(Modifier.padding(start = 4.dp, top = 8.dp)) { com.avio.player.ui.ClockWeather() }
                     }
-                } else {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Brand()
-                        Spacer(Modifier.weight(1f))
-                        com.avio.player.ui.ClockWeather()
                     }
                 }
+                Column(Modifier.weight(1f).fillMaxHeight()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     showAdd -> AddPlaylistScreen(
@@ -654,8 +667,10 @@ private fun AzeynApp() {
                 }
                 statusMessage?.let { Text(it, color=Cyan, modifier=Modifier.padding(horizontal=20.dp, vertical=8.dp)) }
                 com.avio.player.ui.DeviceStrip()
+                }
+                }
                 if (!wide && !showAdd) {
-                    NavigationBar(containerColor = SurfaceAz) {
+                    NavigationBar(containerColor = com.avio.player.ui.Az.Rail) {
                         sections.forEach { item ->
                             NavigationBarItem(
                                 selected = selected == item,
@@ -667,7 +682,13 @@ private fun AzeynApp() {
                                         tint = if (selected == item) Cyan else Muted
                                     )
                                 },
-                                alwaysShowLabel = false
+                                label = { Text(tr(item), fontSize = 10.sp, maxLines = 1) },
+                                colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                                    indicatorColor = com.avio.player.ui.Az.Secondary,
+                                    selectedTextColor = com.avio.player.ui.Az.Text,
+                                    unselectedTextColor = com.avio.player.ui.Az.Muted
+                                ),
+                                alwaysShowLabel = true
                             )
                         }
                     }
@@ -678,6 +699,12 @@ private fun AzeynApp() {
             // requestFocus (play button) lands afterwards.
             LaunchedEffect(fullscreenContent != null) {
                 if (fullscreenContent != null) focusManager.clearFocus(force = true)
+                // Phone: video in landscape, the app itself in portrait.
+                if (activity != null && com.avio.player.ui.isPhone(activity)) {
+                    activity.requestedOrientation = if (fullscreenContent != null)
+                        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+                }
             }
             fullscreenContent?.let { player ->
                 Box(

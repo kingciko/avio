@@ -261,6 +261,9 @@ fun LiveTvScreen(
     val channelListState = rememberLazyListState()
     val groupListState = rememberLazyListState()
     val multi = playlists.size > 1
+    // Phone in portrait: one column (group picker on top of the channels), no preview pane.
+    val phone = remember { com.avio.player.ui.isPhone(context) }
+    var groupPicker by remember { mutableStateOf(false) }
     val entries = remember(groupsByPlaylist, multi, state.expanded.toList()) {
         playlists.flatMap { p ->
             val header = if (multi) listOf(GroupEntry(p, null, header = true)) else emptyList()
@@ -409,7 +412,7 @@ fun LiveTvScreen(
     /** First OK → preview pane; second OK on the same channel → fullscreen. */
     fun onChannelOk(index: Int) {
         val channel = channels.getOrNull(index) ?: return
-        if (state.previewChannel?.key == channel.key) {
+        if (phone || state.previewChannel?.key == channel.key) {
             playLive(index)
             return
         }
@@ -475,7 +478,17 @@ fun LiveTvScreen(
         value = runCatching { catalog.archive(ch).takeLast(12).asReversed() }.getOrDefault(emptyList())
     }
 
-    Row(Modifier.fillMaxSize().padding(horizontal = AzSpace.md, vertical = AzSpace.sm)) {
+    if (groupPicker) {
+        val all = playlists.flatMap { p -> (listOf<LiveGroup?>(null) + (groupsByPlaylist[p.id] ?: emptyList())).map { GroupEntry(p, it) } }
+        com.avio.player.ui.settings.ChoiceDialog(
+            title = tr("Kategorien"), options = all,
+            selected = { it.playlist.id == source.id && it.group?.id == state.groupId },
+            label = { e -> (if (multi) e.playlist.name + " · " else "") + (e.group?.name ?: tr("Alle Sender")) },
+            onDismiss = { groupPicker = false }
+        ) { e -> state.playlistId = e.playlist.id; state.groupId = e.group?.id; state.query = "" }
+    }
+    Row(Modifier.fillMaxSize().padding(horizontal = if (phone) AzSpace.sm else AzSpace.md, vertical = AzSpace.sm)) {
+        if (!phone) {
         // Column 1: categories
         LazyColumn(
             state = groupListState,
@@ -524,6 +537,7 @@ fun LiveTvScreen(
         }
 
         Spacer(Modifier.width(AzSpace.sm))
+        }
 
         // Column 2: channel list
         var channelsFocused by remember { mutableStateOf(false) }
@@ -541,6 +555,15 @@ fun LiveTvScreen(
                     false
                 }
         ) {
+            if (phone) {
+                val current = groupsByPlaylist[source.id]?.firstOrNull { it.id == state.groupId }?.name ?: tr("Alle Sender")
+                FocusRow(onClick = { groupPicker = true }) {
+                    Text(current, color = Az.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("▾", color = Az.AccentText, fontSize = 16.sp)
+                }
+                Spacer(Modifier.height(6.dp))
+            }
             SectionSearchField(query = state.query, onQueryChange = { state.query = it }, placeholder = tr("Sender suchen"))
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -600,6 +623,7 @@ fun LiveTvScreen(
             }
         }
 
+        if (!phone) {
         Spacer(Modifier.width(AzSpace.sm))
 
         // Column 3: preview + EPG (start via remote OK only — never on focus)
@@ -747,6 +771,7 @@ fun LiveTvScreen(
                 }
             }
         }
+            }
     }
 }
 
