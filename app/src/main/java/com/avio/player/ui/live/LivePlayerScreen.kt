@@ -202,6 +202,9 @@ fun LivePlayerScreen(
         numberMissing = null
     }
 
+    // ---- Multiview: the main player stops while the tiles play ----
+    var multiview by remember { mutableStateOf(false) }
+
     fun zap(delta: Int) {
         val n = channels.size
         if (n >= 2) index = ((index + delta) % n + n) % n
@@ -347,6 +350,7 @@ fun LivePlayerScreen(
     }
 
     fun handleKey(event: KeyEvent): Boolean {
+        if (multiview) return false
         if (event.type != KeyEventType.KeyDown) return false
         if (audioOpen) return false
         if (listOpen) {
@@ -737,6 +741,13 @@ fun LivePlayerScreen(
                         com.avio.player.ui.player.CircleIcon(com.avio.player.ui.player.PlayerIcons.FastForward) { nudge(10_000L) }
                         com.avio.player.ui.player.CircleIcon(com.avio.player.ui.player.PlayerIcons.Next, tint = Color(0xFFFF5252)) { goLive() }
                     }
+                    com.avio.player.ui.player.CircleIcon(com.avio.player.ui.player.PlayerIcons.Multiview) {
+                        stopTimeshift()
+                        player.stop()
+                        player.clearMediaItems()
+                        infoVisible = false
+                        multiview = true
+                    }
                     com.avio.player.ui.player.CircleIcon(com.avio.player.ui.player.PlayerIcons.Audio) { audioOpen = true }
                     com.avio.player.ui.player.CircleIcon(com.avio.player.ui.player.PlayerIcons.Info) { statsOpen = !statsOpen; showInfo() }
                     com.avio.player.ui.player.CircleIcon(
@@ -885,6 +896,34 @@ fun LivePlayerScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        if (multiview) current?.let { now ->
+            MultiviewScreen(catalog, groups, now) { picked ->
+                multiview = false
+                val target = picked ?: now
+                scope.launch {
+                    if (target.streamUrl == now.streamUrl) {
+                        if (!startTimeshift(target)) {
+                            player.setMediaItem(com.avio.player.playback.PlayerFactory.liveItem(target.streamUrl))
+                            player.prepare()
+                            player.playWhenReady = true
+                        }
+                    } else {
+                        val inList = channels.indexOfFirst { it.streamUrl == target.streamUrl }
+                        if (inList >= 0) index = inList else {
+                            val list = runCatching { catalog.channels(target.groupId) }.getOrDefault(emptyList())
+                                .ifEmpty { listOf(target) }
+                            channels = list
+                            playGroupId = target.groupId
+                            index = list.indexOfFirst { it.streamUrl == target.streamUrl }.coerceAtLeast(0)
+                        }
+                    }
+                    delay(50)
+                    runCatching { rootFocus.requestFocus() }
+                    showInfo()
                 }
             }
         }

@@ -182,10 +182,11 @@ object PlayerFactory {
         Class.forName("androidx.media3.decoder.ffmpeg.FfmpegLibrary").getMethod("isAvailable").invoke(null) as Boolean
     }.getOrDefault(false)
 
-    fun create(context: Context, live: Boolean, preview: Boolean = false): ExoPlayer =
-        build(context, live, preview).also { PlaybackDiagnostics.attach(it) }
+    /** [audioFocus] false: for extra Multiview tiles, which must not pause each other. */
+    fun create(context: Context, live: Boolean, preview: Boolean = false, audioFocus: Boolean = true): ExoPlayer =
+        build(context, live, preview, audioFocus).also { PlaybackDiagnostics.attach(it) }
 
-    private fun build(context: Context, live: Boolean, preview: Boolean): ExoPlayer {
+    private fun build(context: Context, live: Boolean, preview: Boolean, audioFocus: Boolean = true): ExoPlayer {
         val app = context.applicationContext
         val lowEnd = DevicePerf.constrained(app)
         val settingsBuffer = PlaybackSettings.buffer(app)
@@ -272,9 +273,9 @@ object PlayerFactory {
                     .setUsage(androidx.media3.common.C.USAGE_MEDIA)
                     .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
                     .build(),
-                /* handleAudioFocus = */ true
+                /* handleAudioFocus = */ audioFocus
             )
-            .setHandleAudioBecomingNoisy(true)
+            .setHandleAudioBecomingNoisy(audioFocus)
         if (!live) {
             // Movies/series: ASS/SSA subtitles (MKV or external) drawn by libass, with styling.
             val withAss = runCatching {
