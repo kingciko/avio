@@ -47,6 +47,7 @@ async function fakeFetch(url, init) {
   }
   if (u.includes('epgshare01.online')) {
     upstream.calls.push(u);
+    if (u.includes('SI1')) return new Response('not found', { status: 404 });
     const xml = `<?xml version="1.0"?><tv><channel id="Sky.Sport.Bundesliga.de"><display-name>Sky Sport Bundesliga</display-name><icon src="https://x/logo.png"/></channel>
 <channel id="Empty.de"><display-name>Empty</display-name></channel>
 <programme start="${xmltvNow(-30)}" stop="${xmltvNow(90)}" channel="Sky.Sport.Bundesliga.de"><title lang="de">Bayern &amp; Dortmund</title><desc>Live</desc></programme>
@@ -75,7 +76,8 @@ const adminCall = (method, path, body) => call(method, '/api/admin/' + path, bod
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), 'avio-test-'));
   app = createApp({ dataDir: dir, trustProxy: '0', publicOrigin: '', metaTimers: false, fetch: fakeFetch, sportsDbDelay: 0,
-    metaConfig: { ...metaConfig({}), apiSportsKey: 'test', tmdbKey: 'tmdbkey', apiSportsSports: ['football'], countries: ['Germany'] } });
+    metaConfig: { ...metaConfig({}), apiSportsKey: 'test', tmdbKey: 'tmdbkey', apiSportsSports: ['football'], countries: ['Germany'] },
+    geo: { lookup: (ip) => ({ isp: 'Test-Provider', city: 'Teststadt', country: 'Deutschland', country_code: 'DE', ip }), status: () => ({}), refresh: () => null } });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${app.server.address().port}`;
 });
@@ -154,6 +156,51 @@ test('admin login, create licence, activate, extend', async () => {
   assert.ok(!('secret_hash' in devices.body[0]));
   const csv = await adminCall('GET', 'licenses.csv');
   assert.match(csv.body, /Code;Plan/);
+});
+
+test('admin sees the last IP with provider and the IP history of a device', async () => {
+  await call('POST', '/api/v1/device/hello', { device_id: 'K7Q2-9XFA-3MDP', device_secret: SECRET });
+  const list = await adminCall('GET', 'devices?q=K7Q2');
+  const dev = list.body.find((d) => d.device_id === 'K7Q2-9XFA-3MDP');
+  assert.equal(dev.last_ip, '127.0.0.1');
+  assert.equal(dev.geo.isp, 'Test-Provider');
+  const ips = await adminCall('GET', `devices/${dev.id}/ips`);
+  assert.equal(ips.status, 200);
+  assert.equal(ips.body[0].ip, '127.0.0.1');
+  assert.ok(ips.body[0].hits >= 2);
+  assert.equal(ips.body[0].geo.city, 'Teststadt');
+});
+
+test('error reports: stored without URLs, counted up, listed and deleted; stats and device message', async () => {
+  const id = 'R3PT-9XFA-3MDP';
+  await call('POST', '/api/v1/device/hello', { device_id: id, device_secret: SECRET, model: 'Old Box', app_version: '0.0.110', android: '24' });
+  const report = { device_id: id, device_secret: SECRET, kind: 'playback', app_version: '0.0.110', android: '24',
+    title: 'Source error 2004 at http://iptv.example:8080/live/user/pass/1.ts', detail: 'stack… https://x.y/z?password=geheim' };
+  assert.equal((await call('POST', '/api/v1/device/report', report)).status, 200);
+  assert.equal((await call('POST', '/api/v1/device/report', report)).status, 200);
+  assert.equal((await call('POST', '/api/v1/device/report', { ...report, kind: 'nope' })).status, 400);
+  assert.equal((await call('POST', '/api/v1/device/report', { ...report, device_secret: 'z'.repeat(40) })).status, 403);
+  const list = await adminCall('GET', 'reports?q=R3PT');
+  assert.equal(list.status, 200);
+  assert.equal(list.body.length, 1);
+  assert.equal(list.body[0].count, 2);
+  assert.equal(list.body[0].title, 'Source error 2004 at <url>');
+  assert.doesNotMatch(list.body[0].detail, /geheim|x\.y/);
+  assert.equal(list.body[0].android, '24');
+
+  const stats = await adminCall('GET', 'stats');
+  assert.ok(stats.body.versions.some((v) => v.name === '0.0.110'));
+  assert.ok(stats.body.android.some((v) => v.name === '24'));
+  assert.ok(stats.body.reports >= 1);
+
+  const dev = (await adminCall('GET', 'devices?q=R3PT')).body[0];
+  assert.equal(dev.android, '24');
+  assert.equal((await adminCall('PATCH', 'devices/' + dev.id, { action: 'message', message: 'Nur für dich' })).status, 200);
+  const hello = await call('POST', '/api/v1/device/hello', { device_id: id, device_secret: SECRET });
+  assert.equal(JSON.parse(hello.body.payload).message, 'Nur für dich');
+
+  assert.equal((await adminCall('DELETE', 'reports/' + list.body[0].id)).status, 200);
+  assert.equal((await adminCall('GET', 'reports?q=R3PT')).body.length, 0);
 });
 
 test('activation is rate limited', async () => {
@@ -394,6 +441,13 @@ test('meta: sports, TMDB and EPG only for devices with trial/licence', async () 
   assert.equal(progs.length, 1);
   assert.equal(progs[0][2], 'Bayern & Dortmund');
   assert.equal((await call('POST', '/api/v1/meta/epg', { ...dev, country: 'XX' })).status, 400);
+  // A country epgshare01 has no file for: 404, remembered (asked only once).
+  const before404 = upstream.calls.length;
+  assert.equal((await call('POST', '/api/v1/meta/epg', { ...dev, country: 'SI' })).status, 404);
+  assert.equal((await call('POST', '/api/v1/meta/epg', { ...dev, country: 'SI' })).status, 404);
+  assert.equal(upstream.calls.filter((u) => u.includes('SI1')).length, 1);
+  assert.ok(upstream.calls.length > before404);
+  assert.equal(app.meta.status().sources['epg:SI'].missing, true);
 
   // Admin sees everything that was fetched.
   const adm = await adminCall('GET', 'sports');

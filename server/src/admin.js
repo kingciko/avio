@@ -72,7 +72,14 @@ export function stats(db) {
   const lic = { total: 0, unused: 0, active: 0, expired: 0, revoked: 0 };
   for (const l of db.prepare('SELECT * FROM licenses').all()) { lic.total++; lic[licenseState(l, now)]++; }
   const recent = db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT 12').all();
-  return { devices: count, licenses: lic, recent };
+  // Which app and Android versions the devices of the last 30 days run.
+  const since = now - 30 * DAY;
+  const versions = db.prepare(`SELECT IFNULL(app_version, '?') AS name, COUNT(*) AS n FROM devices
+      WHERE last_seen > ? GROUP BY 1 ORDER BY n DESC LIMIT 15`).all(since);
+  const android = db.prepare(`SELECT IFNULL(android, '?') AS name, COUNT(*) AS n FROM devices
+      WHERE last_seen > ? GROUP BY 1 ORDER BY n DESC LIMIT 15`).all(since);
+  const reports = db.prepare('SELECT COUNT(*) AS n FROM reports WHERE at > ?').get(now - 7 * DAY).n;
+  return { devices: count, licenses: lic, recent, versions, android, reports };
 }
 
 // ---------- licences
@@ -177,18 +184,24 @@ export function licensesCsv(db) {
 
 // ---------- devices
 
-export function listDevices(db, query) {
+/** IP history of one device with place and provider (when the geo data is there). */
+export function deviceIps(db, id, geo) {
+  return db.prepare('SELECT ip, first_at, last_at, hits FROM device_ips WHERE device_id = ? ORDER BY last_at DESC')
+    .all(id).map((r) => ({ ...r, geo: geo?.lookup(r.ip) || null }));
+}
+
+export function listDevices(db, query, geo = null) {
   const q = `%${String(query.q || '').trim()}%`;
   const rows = db.prepare(`SELECT d.*, l.code AS license_code FROM devices d LEFT JOIN licenses l ON l.id = d.license_id
       WHERE d.device_id LIKE ? OR IFNULL(d.model,'') LIKE ? OR IFNULL(d.note,'') LIKE ? OR IFNULL(l.code,'') LIKE ?
-         OR IFNULL(l.customer,'') LIKE ?
-      ORDER BY d.last_seen DESC LIMIT 2000`).all(q, q, q, q, q);
+         OR IFNULL(l.customer,'') LIKE ? OR IFNULL(d.last_ip,'') LIKE ?
+      ORDER BY d.last_seen DESC LIMIT 2000`).all(q, q, q, q, q, q);
   const now = Date.now();
   const filter = String(query.state || '');
   return rows.map((d) => {
     const s = deviceState(db, d, now);
     const { secret_hash, ...rest } = d;
-    return { ...rest, state: s.state, until: s.until, plan: s.plan };
+    return { ...rest, state: s.state, until: s.until, plan: s.plan, geo: d.last_ip ? geo?.lookup(d.last_ip) || null : null };
   }).filter((d) => !filter || d.state === filter);
 }
 
@@ -208,6 +221,10 @@ export function updateDevice(db, id, body) {
     }
     case 'note':
       db.prepare('UPDATE devices SET note = ? WHERE id = ?').run(String(body.note || '').trim().slice(0, 500) || null, id);
+      break;
+    case 'message':
+      // Shown as a banner in this app only (empty = the message for all apps again).
+      db.prepare('UPDATE devices SET message = ? WHERE id = ?').run(String(body.message || '').trim().slice(0, 500) || null, id);
       break;
     case 'grant': {
       // A licence made by the admin and put straight on this device.

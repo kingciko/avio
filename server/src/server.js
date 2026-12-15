@@ -8,10 +8,12 @@ import { loadSigningKey } from './crypto.js';
 import { HttpError, send, readJson, readRaw, parseCookies, clientIp, isHttps, RateLimiter, sendStatic } from './http.js';
 import { hello, publicStatus, activate, inboxFor, inboxAck, signedDevice, deviceBySecret, deviceState } from './licensing.js';
 import { createMeta } from './meta.js';
+import { createGeo } from './geo.js';
 import { gunzipSync } from 'node:zlib';
 import * as portal from './portal.js';
 import * as shop from './shop.js';
 import * as admin from './admin.js';
+import { addReport, listReports, deleteReports } from './reports.js';
 import { getSettings } from './db.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -47,6 +49,17 @@ export function createApp(options = {}) {
   // Sports fixtures, TMDB proxy and extra EPG for licensed apps.
   const meta = createMeta(db, dataDir, { fetch: options.fetch, config: options.metaConfig, sportsDbDelay: options.sportsDbDelay });
   if (options.metaTimers !== false) meta.start();
+  // Place and internet provider of device addresses (DB-IP lite, refreshed monthly). GEOIP=0 turns it off.
+  const geo = options.geo || createGeo({
+    dir: join(dataDir, 'geo'), enabled: process.env.GEOIP !== '0', fetchImpl: options.fetch,
+    log: (m) => console.log(m)
+  });
+  let geoTimer = null;
+  if (options.metaTimers !== false) {
+    geo.refresh()?.catch(() => {});
+    geoTimer = setInterval(() => geo.refresh()?.catch(() => {}), 86_400_000);
+    geoTimer.unref();
+  }
   // Remove unfinished shop orders (hourly).
   const orderTimer = setInterval(() => { try { shop.cleanupOrders(db); } catch (e) { console.error(e); } }, 3_600_000);
   orderTimer.unref();
@@ -95,7 +108,8 @@ export function createApp(options = {}) {
 
     // ---------- app API
     // App calls: signed (new apps) or with the device secret (first contact / old apps).
-    if ((path === '/api/v1/device/hello' || path === '/api/v1/device/inbox' || path === '/api/v1/device/inbox/ack') && m === 'POST') {
+    if ((path === '/api/v1/device/hello' || path === '/api/v1/device/inbox' || path === '/api/v1/device/inbox/ack'
+        || path === '/api/v1/device/report') && m === 'POST') {
       (path === '/api/v1/device/hello' ? limits.hello : limits.inbox).check(ip);
       const raw = await readRaw(req, 32 * 1024);
       let body = {};
@@ -104,8 +118,9 @@ export function createApp(options = {}) {
         if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'bad_json');
       }
       const signed = signedDevice(db, req, raw, path);
-      if (path === '/api/v1/device/hello') return send(res, 200, hello(db, signer, body, signed));
+      if (path === '/api/v1/device/hello') return send(res, 200, hello(db, signer, body, signed, ip));
       if (path === '/api/v1/device/inbox') return send(res, 200, inboxFor(db, body, signed));
+      if (path === '/api/v1/device/report') return send(res, 200, addReport(db, body, signed));
       return send(res, 200, inboxAck(db, body, signed));
     }
     // Data for the app: only for devices with a running trial or licence.
@@ -229,15 +244,21 @@ export function createApp(options = {}) {
       let match = sub.match(/^licenses\/(\d+)$/);
       if (match && m === 'PATCH') return send(res, 200, admin.updateLicense(db, Number(match[1]), await readJson(req)));
       if (match && m === 'DELETE') { admin.deleteLicense(db, Number(match[1])); return send(res, 200, { ok: true }); }
-      if (sub === 'devices' && m === 'GET') return send(res, 200, admin.listDevices(db, Object.fromEntries(url.searchParams)));
+      if (sub === 'devices' && m === 'GET') return send(res, 200, admin.listDevices(db, Object.fromEntries(url.searchParams), geo));
+      match = sub.match(/^devices\/(\d+)\/ips$/);
+      if (match && m === 'GET') return send(res, 200, admin.deviceIps(db, Number(match[1]), geo));
       match = sub.match(/^devices\/(\d+)$/);
       if (match && m === 'PATCH') return send(res, 200, admin.updateDevice(db, Number(match[1]), await readJson(req)) || { ok: true });
       if (match && m === 'DELETE') { admin.deleteDevice(db, Number(match[1])); return send(res, 200, { ok: true }); }
       if (sub === 'settings' && m === 'GET') return send(res, 200, admin.readSettings(db, signer.publicKeyRaw));
       if (sub === 'settings' && m === 'PUT') { admin.writeSettings(db, await readJson(req)); return send(res, 200, { ok: true }); }
       if (sub === 'orders' && m === 'GET') return send(res, 200, shop.listOrders(db, Object.fromEntries(url.searchParams)));
+      if (sub === 'reports' && m === 'GET') return send(res, 200, listReports(db, Object.fromEntries(url.searchParams)));
+      if (sub === 'reports' && m === 'DELETE') return send(res, 200, deleteReports(db));
+      match = sub.match(/^reports\/(\d+)$/);
+      if (match && m === 'DELETE') return send(res, 200, deleteReports(db, Number(match[1])));
       if (sub === 'events' && m === 'GET') return send(res, 200, admin.events(db, Number(url.searchParams.get('limit'))));
-      if (sub === 'meta' && m === 'GET') return send(res, 200, meta.status());
+      if (sub === 'meta' && m === 'GET') return send(res, 200, { ...meta.status(), geo: geo.status() });
       if (sub === 'sports' && m === 'GET') return send(res, 200, { ...meta.sports({ all: true }), status: meta.status() });
       if (sub === 'meta/refresh' && m === 'POST') { meta.refreshSports().catch(() => {}); return send(res, 200, { ok: true }); }
     }
@@ -258,7 +279,7 @@ export function createApp(options = {}) {
       }
     }
   });
-  server.on('close', () => { meta.stop(); clearInterval(orderTimer); });
+  server.on('close', () => { meta.stop(); clearInterval(orderTimer); if (geoTimer) clearInterval(geoTimer); geo.close?.(); });
   return { server, db, signer, limits, meta };
 }
 

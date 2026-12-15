@@ -1,0 +1,58 @@
+# rlim smarte Gruppen. Spalten: Land<TAB>Kategorie<TAB>Flags<TAB>Regex
+# Regex prüft den bereinigten Sendernamen: klein, ohne Länderkürzel, ohne HD/FHD/4K…,
+# Umlaute als ae/oe/ue, nur Buchstaben und Ziffern (z. B. "DE: Sat.1 HD" -> "sat1").
+# Flags: s = nur wenn der Sender als deutsch/österr./schweiz. markiert ist (Kürzel oder Gruppe).
+# Die erste passende Zeile gewinnt.
+DE	Sky Bundesliga	s	^sky(sport)?bundesliga
+DE	Sky Sport	s	^skysport
+DE	Sky Cinema	s	^skycinema
+DE	Sky Serien & Shows	s	^sky(one|1|atlantic|crime|comedy|showcase|documentaries|nature|replay|krimi|history|arts)
+DE	DAZN		^dazn
+DE	Sport		^(sport1|eurosport|magentasport|sportdigital|sportdeutschland|motorvision|sportschau|laola|ranfighting|spontent|skysportnews|telekomsport|more(than)?sports|eurosportplayer)
+DE	Kinder		^(kika|superrtl|toggo|nick|nickjr|nicktoons|disney|cartoon|boomerang|junior|babytv|duckt|kixi|fixfoxi)
+DE	Öffentlich-Rechtlich		^((daserste|ard|zdf|3sat|arte|phoenix|tagesschau24|ndr|wdr|swr|mdr|rbb|radiobremen|deutschewelle|bralpha).*|(one|br|brfernsehen|brnord|brsued|hr|hrfernsehen|sr|srfernsehen|dw)(de|deutsch)?)$
+DE	Nachrichten		^(ntv|welt|bildtv|bild|euronewsdeutsch|cnn|bbcworld|bloomberg|tagesschau)$
+DE	Privat		^(rtl(2|zwei|up|plus|nitro|living|crime|passion)?|nitro|vox(up)?|sat1(gold|emotions)?|(prosieben|pro7)(maxx|fun)?|kabel(1|eins)(classics)?|sixx|tele5|comedycentral|anixe|servustvdeutschland)$
+DE	Doku		^(dmax|tlc|n24doku|weltdoku|discovery|natgeo|nationalgeographic|history|spiegel|planet|animalplanet|kabel1doku|curiosity|crimeinvestigation|terranova|xplore|kabeleinsdoku)
+DE	Musik		^(mtv|deluxemusic|vh1|viva|musicbox|schlager|folx|goldstar|jukebox|clubbing|starparadies)
+AT	Österreich		^(orf|servustv|atv|puls(4|24)|oe24|w24|laendletv|ruetv|krone)
+CH	Schweiz		^(srf|3plus|4plus|5plus|6plus|tvo|telezueri|telebaern|teleticino|rts|rsi|blue(sport|zoom))
+TR	beIN Sports	s	^bein(sports?)?(haber|max|[0-9])
+TR	Spor		^(trtspor|aspor|ssport|sspor|tivibuspor|exxenspor|htspor|tjk|smartspor|sporsmart|fbtv|gstv|bjktv|tv8bucuk|tv85)
+TR	Spor	s	^(eurosport|tivibu|ssport)
+TR	Haber		^(trthaber|cnnturk|habert(ue|u)rk|tgrthaber|ahaber|halktv|so(e)?zcu(e)?|tele1|tv100|u(e)?lketv|tvnet|flashhaber|krttv|bloomberght|ekot(ue|u)rk|lidertv|akittv|kanalb)
+TR	Haber	s	^(ntv|24tv|krt|tv5|haberglobal)
+TR	Ulusal		^(trt1|kanald|showtv|startv|tv8|kanal7|beyaztv|teve2|showmax|nowtv|trt2|trt4k)
+TR	Ulusal	s	^(atv|star|fox|now|show|360|beyaz|dmax|tlc)
+TR	Belgesel		^(trtbelgesel|yabantv|nationalgeographic|natgeo|discovery|animalplanet|history|viasat(history|explore|nature))
+TR	Çocuk		^(trtc(oe|o)cuk|minikacocuk|minikago|cartoon|nickelodeon|nick|disney|babytv|tvt(ue|u)rkcocuk|kidz|cocukgo|trtdiyanetcocuk)
+TR	Müzik		^(trtm(ue|u)zik|kralpop|kraltv|powert(ue|u)rk|powertv|numberone|dreamt(ue|u)rk|tatlises|tv(ue|u)nisia)
+TR	Sinema & Dizi	s	^(moviesmart|beinmovies|beinseries|digimax|sinema|dizi|filmbox|tivibu|blutv|gain|exxen|puhu)
+IT	Rai		^rai
+IT	Mediaset		^(canale5|italia(1|uno|2|due)|rete4|mediaset|la5|iris|cine34|twentyseven|27twentyseven|topcrime|focus|boing|cartoonito|tgcom24|mediasetextra)
+IT	Free-TV		^(la7|tv8it|nove|realtime|dmaxit|cielo|giallo|foodnetwork|hgtv|warnertv|motortrend|tv2000|la7d|rtl1025|radioitaliatv|cine34)
+IT	Free-TV	s	^(tv8|dmax|nove|realtime|cielo|giallo)
+IT	Sky Sport	s	^skysport
+IT	Sky Cinema	s	^skycinema
+IT	Sky Serie & Intrattenimento	s	^sky(uno|atlantic|serie|investigation|crime|comedy|documentaries|nature|arte|tg24|collection|max|adventure)
+IT	DAZN	s	^dazn
+IT	Sport		^(raisport|sportitalia|eurosport|supertennis|milantv|inter(tv)?$|romatv|lazio|juventus|zonadazn|motortrend)
+IT	Kinder		^(raiyoyo|raigulp|frisbee|k2|deakids|nickjr|nickelodeon|cartoonnetwork|boomerang|disneyjunior|superita)
+UK	BBC		^bbc
+UK	Free-TV		^(itv|channel(4|5)|e4|more4|film4|4seven|5star|5usa|5action|channel5|uktv|dave|yesterday|drama|alibi|eden|really|quest|pick|challenge|blaze|sony(movies|channel)|talkingpictures|legend)
+UK	Free-TV	s	^(gold|w|5|together|forces)$
+UK	Sky Sports	s	^skysports?
+UK	Sky Cinema	s	^skycinema
+UK	Sky Entertainment	s	^sky(one|max|atlantic|showcase|witness|comedy|crime|documentaries|nature|history|arts|kids|mix|replay|news)
+UK	TNT Sports		^(tntsports?|btsport)
+UK	Sport		^(premiersports?|eurosport|viaplaysports?|lfctv|mutv|chelseatv|racingtv|attheraces|freesports|laligatv|boxnation|ufc|wwe)
+UK	News		^(bbcnews|skynews|gbnews|talktv|cnn|aljazeeraenglish|bloomberg|euronews|cnbc)
+UK	Kids		^(cbbc|cbeebies|citv|nick|cartoon|boomerang|disney|pop|tinypop|kidstv)
+ES	Free-TV		^(la1|la2|tve|antena3|telecinco|lasexta|neox|atreseries|fdf|divinity|bemad|trece|13tv|dkiss|ten|paramountnetwork|realitykings|gol|disneyes)
+ES	Free-TV	s	^(cuatro|nova|mega|energy|dmax|tv3|canalsur|telemadrid|etb|tvg|apunt|a3)
+ES	Movistar+ Deportes		^(movistar|m)(laliga|liga|ligadecampeones|campeones|deportes|vamos|futbol|golf|tenis|baloncesto|motor|eurosport|ellas|plus(deportes|liga))
+ES	Movistar+ Cine & Series		^(movistar|m)(cine|series|estrenos|popular|clasicos|accion|comedia|drama|documentales|hits|seriesxtra|estrenosx|plus$|plus(cine|series|estrenos))
+ES	DAZN	s	^dazn
+ES	Sport		^(teledeporte|gol(play|tv)?|realmadridtv|barcatv|eurosport|laligatv|realmadrid|esport3)
+ES	Nachrichten		^(24h|canal24horas|tve24|euronewses|cnnespanol|3cat24)
+ES	Kinder		^(clan|boing|disneyjunior|nickjr|nickelodeon|cartoon|dreamworks|babytv)

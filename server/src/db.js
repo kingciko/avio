@@ -84,6 +84,23 @@ export function openDb(dataDir) {
   if (!orderCols.includes('payment_intent')) db.exec('ALTER TABLE orders ADD COLUMN payment_intent TEXT');
   if (!cols.includes('sign_key')) db.exec('ALTER TABLE devices ADD COLUMN sign_key TEXT');
   if (!cols.includes('key_locked_until')) db.exec('ALTER TABLE devices ADD COLUMN key_locked_until INTEGER NOT NULL DEFAULT 0');
+  if (!cols.includes('last_ip')) db.exec('ALTER TABLE devices ADD COLUMN last_ip TEXT');
+  // Addresses a device reported from (latest few), for the admin panel.
+  db.exec(`CREATE TABLE IF NOT EXISTS device_ips (
+      device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+      ip TEXT NOT NULL, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, hits INTEGER NOT NULL DEFAULT 1,
+      PRIMARY KEY (device_id, ip)
+    )`);
+  if (!cols.includes('message')) db.exec('ALTER TABLE devices ADD COLUMN message TEXT');
+  if (!cols.includes('android')) db.exec('ALTER TABLE devices ADD COLUMN android TEXT');
+  // Crashes and playback errors the apps report (no stream addresses, no personal data).
+  db.exec(`CREATE TABLE IF NOT EXISTS reports (
+      id INTEGER PRIMARY KEY,
+      device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+      first_at INTEGER NOT NULL, at INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 1,
+      kind TEXT NOT NULL, app_version TEXT, android TEXT, model TEXT, title TEXT NOT NULL, detail TEXT
+    );
+    CREATE INDEX IF NOT EXISTS reports_at ON reports(at);`);
   return db;
 }
 

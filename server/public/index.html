@@ -3,39 +3,70 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AVIO Player</title>
-<meta name="description" content="AVIO – ein Player für Live-TV, Filme und Serien aus deiner eigenen Playlist. Für Android TV, Fire TV und Android.">
-<link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=5">
+<title>rlim Player</title>
+<meta name="description" content="rlim – ein Player für Live-TV, Filme und Serien aus deiner eigenen Playlist. Für Android TV, Fire TV und Android.">
+<meta name="theme-color" content="#15191f">
+<link rel="icon" href="/assets/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/assets/icon-192.png">
+<script src="/assets/theme.js?v=7"></script>
+<link rel="stylesheet" href="/assets/style.css?v=10">
 </head>
-<body>
+<body class="landing">
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="/"><img src="/assets/logo.svg" alt=""><b>AVIO</b></a>
-    <nav class="nav">
-      <a class="btn small" href="/portal">Kundenportal</a>
+    <a class="brand" href="/"><img src="/assets/logo.png" alt=""><b>rlim Player</b></a>
+    <nav class="nav top-actions desktop-only">
+      <a class="btn portal-btn" href="/portal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Kundenportal</a>
+      <button class="btn small theme-toggle" type="button" aria-label="Hell / Dunkel"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
     </nav>
+    <details class="mobile-menu mobile-only">
+      <summary class="btn menu-btn" aria-label="Menü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+      <div class="menu-pop card">
+        <a class="btn portal-btn" href="/portal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Kundenportal</a>
+        <a class="btn" href="/aktivieren">Gerät aktivieren</a>
+        <div class="menu-theme"><span>Hell / Dunkel</span><button class="btn small theme-toggle" type="button" aria-label="Hell / Dunkel"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div>
+      </div>
+    </details>
   </header>
 
   <section class="hero">
-    <img src="/assets/logo.svg" alt="AVIO Logo">
-    <h1>AVIO</h1>
-    <p class="claim">one player. all <em>entertainment</em>.</p>
-    <div class="actions">
-      <a class="btn primary" href="/aktivieren">Gerät aktivieren</a>
-      <a class="btn" id="shop" href="#" hidden>Lizenz kaufen</a>
+    <img class="hero-logo" src="/assets/logo.png" alt="rlim Logo">
+    <div class="hero-text">
+      <h1>rlim Player</h1>
+      <p class="claim-line">ONE PLAYER. ALL <em>ENTERTAINMENT</em>.</p>
+      <span class="claim-bar" aria-hidden="true"></span>
+      <div class="actions">
+        <a class="btn primary cta" href="/aktivieren"><span class="cta-icon mobile-only"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="16" height="11" rx="2"/><path d="M6 19h6M9 15v4"/><circle cx="18" cy="17" r="4.5"/><path d="M16 17l1.5 1.5 2.5-2.5"/></svg></span><span class="cta-text">Gerät aktivieren</span><span class="cta-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span class="cta-chev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></a>
+        <a class="btn" id="shop" href="#" hidden>Lizenz kaufen</a>
+      </div>
     </div>
   </section>
 
-  <section class="grid">
-    <div class="card feature"><h3>Live-TV mit EPG</h3><p>Senderlisten, Programmübersicht, Catch-up und Erinnerungen – aus deiner Xtream- oder M3U-Playlist.</p></div>
-    <div class="card feature"><h3>Filme &amp; Serien</h3><p>Poster, Trailer, Weiterschauen, Intro überspringen und Untertitel in vielen Sprachen.</p></div>
-    <div class="card feature"><h3>Für den Fernseher gemacht</h3><p>Android TV, Google TV, Fire TV und Android-Handys. Bedienung mit der Fernbedienung, 4K und Dolby-Ton.</p></div>
-    <div class="card feature"><h3>Deine Daten bleiben bei dir</h3><p>Kein Konto, keine Werbung, kein Tracking. Zugangsdaten werden verschlüsselt auf dem Gerät gespeichert.</p></div>
+  <section class="features">
+    <a class="card feature" href="#so-gehts">
+      <span class="feat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M8 3l4 4 4-4M8 22h8"/></svg></span>
+      <div class="feat-body"><h3>Live-TV mit EPG</h3><p>Senderlisten, Programmübersicht, Catch-up und Erinnerungen – aus deiner Xtream- oder M3U-Playlist.</p><span class="feat-bar" aria-hidden="true"></span></div>
+      <span class="feat-chev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+    </a>
+    <a class="card feature" href="#so-gehts">
+      <span class="feat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 9l2-5 16 2-1.5 3M8 4.5l-1 4M13 5l-1 4"/><path d="M10.5 12.5v5l4-2.5z"/></svg></span>
+      <div class="feat-body"><h3>Filme &amp; Serien</h3><p>Poster, Trailer, Weiterschauen, Intro überspringen und Untertitel in vielen Sprachen.</p><span class="feat-bar" aria-hidden="true"></span></div>
+      <span class="feat-chev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+    </a>
+    <a class="card feature" href="#so-gehts">
+      <span class="feat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="4"/><circle cx="12" cy="7" r="1.6"/><circle cx="12" cy="12.5" r="1"/><circle cx="12" cy="16.5" r="1"/></svg></span>
+      <div class="feat-body"><h3>Für den Fernseher gemacht</h3><p>Android TV, Google TV, Fire TV und Android-Handys. Bedienung mit der Fernbedienung, 4K und Dolby-Ton.</p><span class="feat-bar" aria-hidden="true"></span></div>
+      <span class="feat-chev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+    </a>
+    <a class="card feature" href="#so-gehts">
+      <span class="feat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2.5"/></svg></span>
+      <div class="feat-body"><h3>Deine Daten bleiben bei dir</h3><p>Kein Konto, keine Werbung, kein Tracking. Zugangsdaten werden verschlüsselt auf dem Gerät gespeichert.</p><span class="feat-bar" aria-hidden="true"></span></div>
+      <span class="feat-chev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+    </a>
   </section>
 
-  <section class="card mt">
-    <h2 class="section-title">So aktivierst du AVIO</h2>
+  <section class="card mt" id="so-gehts">
+    <h2 class="section-title">So aktivierst du rlim</h2>
     <ol class="steps">
       <li>App auf dem Fernseher oder Handy installieren und starten – die Testphase beginnt automatisch.</li>
       <li>Lizenz kaufen. Du bekommst einen Code wie <code>AVIO-XXXX-XXXX-XXXX</code>.</li>
@@ -44,14 +75,14 @@
   </section>
 
   <p class="muted space-top small-print">
-    AVIO ist ein reiner Player. Es werden keine Sender, Filme oder Serien bereitgestellt – du nutzt deine eigene Playlist eines Anbieters deiner Wahl.
+    rlim ist ein reiner Player. Es werden keine Sender, Filme oder Serien bereitgestellt – du nutzt deine eigene Playlist eines Anbieters deiner Wahl.
   </p>
 
   <footer class="foot">
-    <span>© AVIO</span>
+    <span>© rlim</span>
     <span><a href="/datenschutz.html">Datenschutz</a> · <a href="/impressum.html">Impressum</a></span>
   </footer>
 </div>
-<script src="/assets/index.js?v=5"></script>
+<script src="/assets/index.js?v=6"></script>
 </body>
 </html>

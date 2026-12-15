@@ -24,7 +24,7 @@
 -dontwarn org.openjsse.**
 
 # Our data classes are read from JSON by hand; keep them intact anyway.
--keep class com.azeyn.player.data.** { *; }
+-keep class com.avio.player.data.** { *; }
 
 # Missing optional classes must not break the build.
 -ignorewarnings
