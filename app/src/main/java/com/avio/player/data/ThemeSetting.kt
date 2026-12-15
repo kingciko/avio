@@ -21,11 +21,12 @@ object ThemeSetting {
     val isDark: Boolean get() = mode == AppThemeMode.DARK
 
     fun load(context: Context) {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
-        mode = AppThemeMode.entries.firstOrNull { it.name == raw } ?: AppThemeMode.DARK
+        // One theme only: the dark glass theme (no light mode any more).
+        mode = AppThemeMode.DARK
     }
 
     fun set(context: Context, value: AppThemeMode) {
+        if (value != AppThemeMode.DARK) return
         mode = value
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, value.name).apply()
     }

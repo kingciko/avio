@@ -515,17 +515,9 @@ private fun LookTab() {
     val context = LocalContext.current
     SettingsGrid(cards = listOf<@Composable () -> Unit>(
         {
-            SettingsCard("Theme & Akzent", "Erscheinungsbild der App. Änderungen gelten sofort und bleiben gespeichert.") {
-                val theme = com.avio.player.data.ThemeSetting
-                SelectSetting(
-                    "Theme",
-                    com.avio.player.data.AppThemeMode.entries,
-                    theme.mode,
-                    { tr(it.label) },
-                    description = "Hell oder Dunkel für alle Bildschirme."
-                ) { theme.set(context, it) }
+            SettingsCard("Akzentfarbe", "Erscheinungsbild der App. Änderungen gelten sofort und bleiben gespeichert.") {
                 val accent = com.avio.player.data.AccentSetting
-                val current = accent.presets.firstOrNull { it.second == accent.color } ?: accent.presets.first()
+                val current = accent.presets.firstOrNull { it.second == accent.color } ?: accent.presets.last()
                 SelectSetting(
                     "Akzentfarbe",
                     accent.presets,
