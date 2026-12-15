@@ -129,7 +129,7 @@ fun AppSettingsScreen(
                         Column(Modifier.width(270.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(tr("Einstellungen"), color = Az.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
-                            SettingsCategory.entries.forEach { c ->
+                            settingsCategories.forEach { c ->
                                 CategoryRow(c, c == category, modifier = if (c == category) Modifier.focusRequester(categoryFocus) else Modifier) { onCategory(c) }
                             }
                         }
@@ -139,8 +139,8 @@ fun AppSettingsScreen(
                 } else {
                     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp)) {
                         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                            items(SettingsCategory.entries.size) { i ->
-                                val c = SettingsCategory.entries[i]
+                            items(settingsCategories.size) { i ->
+                                val c = settingsCategories[i]
                                 CategoryRow(c, c == category, compact = true,
                                     modifier = if (c == category) Modifier.focusRequester(categoryFocus) else Modifier) { onCategory(c) }
                             }
@@ -881,3 +881,7 @@ private fun SettingsOverlay(
         }
     }
 }
+
+/** Categories shown; the IPTV-only edition has no media servers ("Mediathek"). */
+private val settingsCategories: List<SettingsCategory> =
+    SettingsCategory.entries.filter { it != SettingsCategory.SERVERS || com.avio.player.data.MediaServers.enabled }

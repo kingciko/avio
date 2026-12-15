@@ -43,8 +43,12 @@ object MediaServers {
 
     private var appContext: Context? = null
 
+    /** Off in the IPTV-only edition: nothing is loaded, connected or restored. */
+    val enabled get() = com.avio.player.BuildConfig.MEDIA_SERVERS
+
     fun load(context: Context) {
         appContext = context.applicationContext
+        if (!enabled) return
         MediaServerType.entries.forEach { type ->
             val p = prefs(context, type)
             val server = p.getString("server", null) ?: return@forEach
@@ -55,6 +59,7 @@ object MediaServers {
 
     /** Jellyfin / Emby: signs in once to check the details, then saves them. */
     suspend fun connect(context: Context, type: MediaServerType, server: String, user: String, password: String) {
+        check(enabled) { "Medienserver werden in dieser Version nicht unterstützt." }
         val candidate = PlaylistConfig(type.id, type.label, type.kind, server.trim().trimEnd('/'), user.trim(), password)
         JellyfinClient.forget(type.id)
         JellyfinClient(candidate).session()
@@ -67,6 +72,7 @@ object MediaServers {
      * later when the network changes.
      */
     fun savePlex(context: Context, serverUrl: String, server: PlexClient.Server, accountToken: String) {
+        if (!enabled) return
         save(context, PlaylistConfig(MediaServerType.PLEX.id, "Plex", "PLEX", serverUrl.trimEnd('/'), server.name, server.token))
         prefs(context, MediaServerType.PLEX).edit()
             .putString("account", SecretStore().encrypt(accountToken))
@@ -125,6 +131,7 @@ object MediaServers {
 
     /** Restores servers from a backup (replaces the ones of the same type). */
     fun import(context: Context, array: org.json.JSONArray) {
+        if (!enabled) return
         for (i in 0 until array.length()) {
             val o = array.optJSONObject(i) ?: continue
             val type = runCatching { MediaServerType.valueOf(o.getString("type")) }.getOrNull() ?: continue

@@ -36,6 +36,8 @@ android {
         buildConfigField("String", "UPDATE_JSON_LINK", "\"" + hidden(System.getenv("UPDATE_URL")) + "\"")
         buildConfigField("String", "UPDATE_APK_LINK", "\"" + hidden(System.getenv("UPDATE_APK_URL")) + "\"")
         // TMDB key or read token for cast photos and actors' titles (empty = not used).
+        // IPTV-only edition: no Jellyfin / Plex / Emby (Xtream Codes and M3U only).
+        buildConfigField("boolean", "MEDIA_SERVERS", "false")
         buildConfigField("String", "TMDB_KEY", "\"" + (System.getenv("TMDB_API_KEY") ?: "") + "\"")
         buildConfigField("String", "OPENSUBTITLES_KEY", "\"" + (System.getenv("OPENSUBTITLES_API_KEY") ?: "") + "\"")
         buildConfigField("String", "LICENSE_PUBLIC_KEY", "\"" + (System.getenv("LICENSE_PUBLIC_KEY") ?: "").trim() + "\"")
