@@ -664,7 +664,7 @@ fun LiveTvScreen(
         val upcoming = buildList {
             nowNext?.next?.let { add(it) }
             nowNext?.later?.let { addAll(it) }
-        }
+        }.distinctBy { it.startMs } // provider EPG + extra EPG can list the same slot twice
         Column(
             Modifier
                 .weight(0.95f)
@@ -767,7 +767,7 @@ fun LiveTvScreen(
                         Text(tr("Als Nächstes"), color = Az.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(top = 4.dp))
                     }
-                    itemsIndexed(upcoming, key = { _, p -> "up-${p.startMs}" }) { _, program ->
+                    itemsIndexed(upcoming, key = { i, p -> "up-${p.startMs}#$i" }) { _, program ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(formatSpan(program), color = Az.Muted, fontSize = 11.sp)
                             Text(program.title, color = Az.Text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -792,7 +792,7 @@ fun LiveTvScreen(
                             Text(tr("Keine Aufzeichnungen geladen."), color = Az.Muted, fontSize = 12.sp)
                         }
                     } else {
-                        itemsIndexed(catchupPrograms, key = { _, p -> "cu-${p.startMs}" }) { _, program ->
+                        itemsIndexed(catchupPrograms, key = { i, p -> "cu-${p.startMs}#$i" }) { _, program ->
                             FocusRow(onClick = { playCatchup(infoChannel, program) }) {
                                 Column(Modifier.weight(1f)) {
                                     Text(program.title, color = Az.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

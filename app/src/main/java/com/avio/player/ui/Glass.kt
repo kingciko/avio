@@ -37,7 +37,27 @@ import dev.chrisbanes.haze.hazeEffect
 fun rememberGlassState(): HazeState {
     val context = LocalContext.current
     return remember {
-        HazeState(initialBlurEnabled = Build.VERSION.SDK_INT >= 31 && !DevicePerf.lightEffects(context))
+        HazeState(initialBlurEnabled = GlassPerf.liveBlur(context))
+    }
+}
+
+/**
+ * How much the glass may cost. Live blur (RenderEffect, re-rendered every frame) is used
+ * only for the floating side bar / nav bar, which lie over moving content. Every other
+ * pane only lies over the static backdrop or the film art, so it draws its cut-out of
+ * the small pre-blurred copy instead: the same look for the cost of one picture.
+ */
+object GlassPerf {
+    /** Live blur for the floating bar: Android 12+, not on weak devices, not on TV boxes unless "Volle Effekte". */
+    fun liveBlur(context: android.content.Context): Boolean = Build.VERSION.SDK_INT >= 31 && when (DevicePerf.mode) {
+        PerfMode.FULL -> true
+        PerfMode.LITE -> false
+        PerfMode.AUTO -> !DevicePerf.detectedLow(context) && !isTvDevice(context)
+    }
+    /** Soft drop shadows under every card are skipped on TV boxes and weak devices (the 3D rim stays). */
+    @Volatile var shadows = true
+    fun init(context: android.content.Context) {
+        shadows = DevicePerf.mode == PerfMode.FULL || (!DevicePerf.lightEffects(context) && !isTvDevice(context))
     }
 }
 
@@ -63,8 +83,8 @@ private fun glassStyle(fallbackAlpha: Float, alpha: Float? = null): HazeStyle {
     )
 }
 
-private fun Modifier.glassShadow(shape: Shape, elevation: Dp): Modifier =
-    if (elevation <= 0.dp) this else shadow(elevation, shape, clip = false,
+private fun Modifier.glassShadow(shape: Shape, elevation: Dp, always: Boolean = false): Modifier =
+    if (elevation <= 0.dp || (!always && !GlassPerf.shadows)) this else shadow(elevation, shape, clip = false,
         ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
 
 private fun Modifier.glassRim(shape: Shape): Modifier =
@@ -76,7 +96,7 @@ private fun Modifier.glassRim(shape: Shape): Modifier =
  */
 fun Modifier.frostedPanel(state: HazeState?, shape: Shape, shadow: Boolean = true): Modifier {
     val dark = ThemeSetting.isDark
-    val base = glassShadow(shape, if (shadow) 22.dp else 0.dp).clip(shape)
+    val base = glassShadow(shape, if (shadow) 22.dp else 0.dp, always = true).clip(shape)
     val body = when {
         state != null && state.blurEnabled -> base.hazeEffect(state, glassStyle(0.97f))
         // No live blur: the blurred backdrop copy covers what lies behind, so it still looks like
@@ -132,13 +152,10 @@ fun Modifier.glassOutline(shape: Shape): Modifier = border(1.dp, Az.Outline, sha
  */
 fun Modifier.glassSurface(shape: Shape, elevation: Dp = 12.dp): Modifier {
     val dark = ThemeSetting.isDark
-    val state = GlassRoot.state
     val base = glassShadow(shape, elevation).clip(shape)
     val copy = BackdropCopy.bitmap != null
-    val body = if (state != null && state.blurEnabled) base.hazeEffect(state, glassStyle(if (dark) 0.78f else 0.82f, if (dark) 0.50f else 0.55f)) {
-        // Only the backdrop, never the content layer this panel itself sits in.
-        canDrawArea = { it.zIndex < 0.5f }
-    } else if (copy) base.backdropCopy().background(glassTint(dark).copy(alpha = if (dark) 0.50f else 0.55f), shape)
+    // Pre-blurred backdrop copy (see GlassPerf): no live blur per card.
+    val body = if (copy) base.backdropCopy().background(glassTint(dark).copy(alpha = if (dark) 0.50f else 0.55f), shape)
     else base.background(glassTint(dark).copy(alpha = if (dark) 0.78f else 0.82f), shape)
     return body
         .glassSheen(shape)
@@ -150,16 +167,8 @@ fun Modifier.glassSurface(shape: Shape, elevation: Dp = 12.dp): Modifier {
  * with a light top sheen and a bright hairline rim.
  */
 fun Modifier.accentGlass(shape: Shape, color: Color = Az.Accent, elevation: Dp = 0.dp): Modifier {
-    val state = GlassRoot.state
     val base = glassShadow(shape, elevation).clip(shape)
-    val body = if (state != null && state.blurEnabled) base.hazeEffect(state, HazeStyle(
-        backgroundColor = Az.Bg,
-        tint = HazeTint(color.copy(alpha = 0.5f)),
-        blurRadius = 24.dp,
-        noiseFactor = 0f,
-        fallbackTint = HazeTint(color.copy(alpha = 0.82f))
-    )) { canDrawArea = { it.zIndex < 0.5f } }
-    else if (BackdropCopy.bitmap != null) base.backdropCopy().background(color.copy(alpha = 0.5f), shape)
+    val body = if (BackdropCopy.bitmap != null) base.backdropCopy().background(color.copy(alpha = 0.5f), shape)
     else base.background(color.copy(alpha = 0.82f), shape)
     return body
         .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.22f), 0.5f to Color.Transparent), shape)
@@ -194,21 +203,11 @@ fun GlassButton(
  * title) and turns clear towards the right, with a theme tint for legibility.
  */
 fun Modifier.heroFrost(phone: Boolean, solidAt: Float? = null, clearAt: Float? = null, endTint: Float = 0.08f): Modifier {
-    val state = GlassRoot.state
     val dark = ThemeSetting.isDark
     val tint = glassTint(dark)
     val solid = solidAt ?: if (phone) 0.62f else 0.42f
     val clear = clearAt ?: if (phone) 0.95f else 0.72f
-    val frosted = if (state != null && state.blurEnabled) hazeEffect(state, HazeStyle(
-        backgroundColor = Az.Bg,
-        tint = HazeTint(Color.Transparent),
-        blurRadius = 36.dp,
-        noiseFactor = 0f,
-        fallbackTint = HazeTint(Color.Transparent)
-    )) {
-        canDrawArea = { it.zIndex < 0.5f }
-        mask = Brush.horizontalGradient(0f to Color.Black, solid to Color.Black, clear to Color.Transparent)
-    } else if (BackdropCopy.bitmap != null) fadingBackdropCopy(solid, clear) else this
+    val frosted = if (BackdropCopy.bitmap != null) fadingBackdropCopy(solid, clear) else this
     return frosted.background(Brush.horizontalGradient(
         0f to tint.copy(alpha = if (dark) 0.66f else 0.7f),
         solid to tint.copy(alpha = if (dark) 0.5f else 0.55f),

@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.layer.drawLayer
-import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -251,8 +250,7 @@ private class BackdropCopyNode(var solid: Float, var clear: Float) : Modifier.No
  */
 @Composable
 fun Modifier.glassBackdrop(key: Any?): Modifier {
-    val state = GlassRoot.state
-    if (state != null && state.blurEnabled) return this.hazeSource(state, zIndex = 0.4f)
+    // Always copied (also on Android 12+): the panels over the art draw its pre-blurred copy.
     val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val entry = remember { BackdropCopy.Layer() }
     androidx.compose.runtime.DisposableEffect(entry) {

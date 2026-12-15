@@ -157,6 +157,7 @@ class MainActivity : ComponentActivity() {
         com.avio.player.ui.FontSetting.load(this)
         // Performance mode first: background, images and player read it.
         com.avio.player.ui.DevicePerf.load(this)
+        com.avio.player.ui.GlassPerf.init(this)
         com.avio.player.ui.BackgroundVideoSetting.load(this)
         com.avio.player.data.MediaServers.load(this)
         com.avio.player.data.Profiles.load(this)
