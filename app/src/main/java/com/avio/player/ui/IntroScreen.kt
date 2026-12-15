@@ -38,7 +38,7 @@ import com.avio.player.R
 import kotlinx.coroutines.delay
 
 /** Edge colour of the intro film, so bars on non-16:9 screens are invisible. */
-private val IntroBackground = Color(0xFF2B2A2D)
+private val IntroBackground = Color(0xFF000000)
 
 /**
  * rlim splash at app start: short logo film (res/raw/intro.mp4, ~3s, 16:9),
@@ -110,8 +110,8 @@ fun IntroScreen(onFinished: () -> Unit) {
                 PlayerView(ctx).apply {
                     useController = false
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    setShutterBackgroundColor(0xFF2B2A2D.toInt())
-                    setBackgroundColor(0xFF2B2A2D.toInt())
+                    setShutterBackgroundColor(0xFF000000.toInt())
+                    setBackgroundColor(0xFF000000.toInt())
                     isFocusable = false
                     descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                     this.player = player

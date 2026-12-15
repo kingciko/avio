@@ -88,6 +88,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private const val LIVE_PREFS = "live_tv"
+
 /** One row of the group column: a playlist header or a group (null = all channels). */
 private data class GroupEntry(val playlist: PlaylistConfig, val group: LiveGroup?, val header: Boolean = false)
 
@@ -183,7 +185,11 @@ fun LiveTvScreen(
         playlists = runCatching { repository.all() }.getOrDefault(emptyList())
             .filter { it.kind != "JELLYFIN" && it.kind != "EMBY" && it.kind != "PLEX" }
         playlistsLoaded = true
-        if (playlists.none { it.id == state.playlistId }) state.playlistId = playlists.firstOrNull()?.id
+        if (playlists.none { it.id == state.playlistId }) {
+            // Last playlist chosen in Live TV, else the first one.
+            val saved = context.getSharedPreferences(LIVE_PREFS, android.content.Context.MODE_PRIVATE).getString("playlist", null)
+            state.playlistId = (playlists.firstOrNull { it.id == saved } ?: playlists.firstOrNull())?.id
+        }
         state.playlistId?.let { if (it !in state.expanded) state.expanded.add(it) }
     }
 
@@ -268,12 +274,15 @@ fun LiveTvScreen(
     // Phone in portrait: one column (group picker on top of the channels), no preview pane.
     val phone = remember { com.avio.player.ui.isPhone(context) }
     var groupPicker by remember { mutableStateOf(false) }
-    val entries = remember(groupsByPlaylist, multi, state.expanded.toList()) {
-        playlists.flatMap { p ->
-            val header = if (multi) listOf(GroupEntry(p, null, header = true)) else emptyList()
-            val open = !multi || p.id in state.expanded
-            header + if (open) (listOf<LiveGroup?>(null) + (groupsByPlaylist[p.id] ?: emptyList())).map { GroupEntry(p, it) } else emptyList()
-        }
+    var playlistPicker by remember { mutableStateOf(false) }
+    // Only the groups of the chosen playlist; the playlist itself is picked above them.
+    val entries = remember(groupsByPlaylist, source.id) {
+        (listOf<LiveGroup?>(null) + (groupsByPlaylist[source.id] ?: emptyList())).map { GroupEntry(source, it) }
+    }
+    fun choosePlaylist(p: PlaylistConfig) {
+        if (p.id == source.id) return
+        state.playlistId = p.id; state.groupId = null; state.query = ""
+        context.getSharedPreferences(LIVE_PREFS, android.content.Context.MODE_PRIVATE).edit().putString("playlist", p.id).apply()
     }
 
     fun focusFirstChannel() {
@@ -489,12 +498,19 @@ fun LiveTvScreen(
         value = runCatching { catalog.archive(ch).takeLast(12).asReversed() }.getOrDefault(emptyList())
     }
 
-    if (groupPicker) {
-        val all = playlists.flatMap { p -> (listOf<LiveGroup?>(null) + (groupsByPlaylist[p.id] ?: emptyList())).map { GroupEntry(p, it) } }
+    if (playlistPicker) {
         com.avio.player.ui.settings.ChoiceDialog(
-            title = tr("Kategorien"), options = all,
+            title = tr("Playlist"), options = playlists,
+            selected = { it.id == source.id },
+            label = { it.name },
+            onDismiss = { playlistPicker = false }
+        ) { choosePlaylist(it) }
+    }
+    if (groupPicker) {
+        com.avio.player.ui.settings.ChoiceDialog(
+            title = tr("Kategorien"), options = entries,
             selected = { it.playlist.id == source.id && it.group?.id == state.groupId },
-            label = { e -> (if (multi) e.playlist.name + " · " else "") + (e.group?.name ?: tr("Alle Sender")) },
+            label = { e -> e.group?.name ?: tr("Alle Sender") },
             onDismiss = { groupPicker = false }
         ) { e -> state.playlistId = e.playlist.id; state.groupId = e.group?.id; state.query = "" }
     }
@@ -517,8 +533,14 @@ fun LiveTvScreen(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             item {
-                Text(tr("Kategorien"), color = Az.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+                Column {
+                    if (multi) {
+                        com.avio.player.ui.PickerButton(tr("Playlist"), source.name) { playlistPicker = true }
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    Text(tr("Kategorien"), color = Az.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+                }
             }
             itemsIndexed(entries) { _, row ->
                 if (row.header) {
@@ -539,7 +561,7 @@ fun LiveTvScreen(
                     label = group?.name ?: tr("Alle Sender"),
                     selected = isSelected,
                     modifier = (if (isSelected) Modifier.focusRequester(selectedGroupFocus) else Modifier)
-                        .padding(start = if (multi) 10.dp else 0.dp),
+                        ,
                     onFocused = { if (!searching) { state.playlistId = row.playlist.id; state.groupId = id } },
                     onClick = { state.playlistId = row.playlist.id; state.groupId = id; state.query = "" }
                 )
@@ -566,6 +588,10 @@ fun LiveTvScreen(
         ) {
             if (phone) {
                 val current = groupsByPlaylist[source.id]?.firstOrNull { it.id == state.groupId }?.name ?: tr("Alle Sender")
+                if (multi) {
+                    com.avio.player.ui.PickerButton(tr("Playlist"), source.name) { playlistPicker = true }
+                    Spacer(Modifier.height(8.dp))
+                }
                 com.avio.player.ui.PickerButton(tr("Kategorie"), current) { groupPicker = true }
                 Spacer(Modifier.height(10.dp))
             }
