@@ -465,7 +465,8 @@ $('plForm').addEventListener('submit', (e) => {
   sendItem('playlist', `Playlist: ${data.name}`, data, msg, $('plForm'));
 });
 
-$('svForm').addEventListener('submit', (e) => {
+// IPTV-only edition: no media server section (Jellyfin / Emby).
+$('svForm')?.addEventListener('submit', (e) => {
   e.preventDefault();
   const msg = $('svMsg');
   const server = $('sUrl').value.trim();

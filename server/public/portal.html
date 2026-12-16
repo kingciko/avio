@@ -101,24 +101,6 @@
     </section>
 
     <section class="card">
-      <h2 class="h-sm mb" data-t="serverTitle">Mediaserver verbinden</h2>
-      <div class="tabs" role="tablist">
-        <button type="button" class="tab on" data-stype="jellyfin">Jellyfin</button>
-        <button type="button" class="tab" data-stype="emby">Emby</button>
-      </div>
-      <form id="svForm" novalidate>
-        <div class="field"><label for="sUrl" data-t="server">Server (http://…)</label><input id="sUrl" class="mono" inputmode="url" spellcheck="false" placeholder="http://192.168.1.10:8096"></div>
-        <div class="row">
-          <div class="field grow"><label for="sUser" data-t="user">Benutzername</label><input id="sUser" autocomplete="off" spellcheck="false"></div>
-          <div class="field grow"><label for="sPass" data-t="pass">Passwort</label><input id="sPass" type="password" autocomplete="new-password"></div>
-        </div>
-        <button class="btn primary" type="submit" data-t="send">An das Gerät senden</button>
-      </form>
-      <div id="svMsg" class="notice" hidden></div>
-      <p class="muted small-print" data-t="plexHint">Plex verbindest du direkt in der App (Einstellungen → Mediathek) per QR-Code.</p>
-    </section>
-
-    <section class="card">
       <h2 class="h-sm mb" data-t="pendingTitle">Wartet auf das Gerät</h2>
       <div id="pending"></div>
       <p class="muted small-print" data-t="pendingHint">Die App holt neue Einträge beim Start und alle paar Minuten ab. Danach werden sie hier gelöscht – rlim speichert deine Zugangsdaten nicht.</p>

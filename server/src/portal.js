@@ -63,7 +63,8 @@ export function portalActivate(db, device, body) {
   return activate(db, { device_id: device.device_id, code: body.code });
 }
 
-const KINDS = new Set(['playlist', 'jellyfin', 'emby']);
+// IPTV-only edition: playlists only (no Jellyfin / Emby).
+const KINDS = new Set(['playlist']);
 
 export function portalSend(db, device, body) {
   const kind = String(body.kind || '');
