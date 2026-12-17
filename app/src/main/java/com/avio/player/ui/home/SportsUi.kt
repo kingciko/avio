@@ -282,7 +282,7 @@ internal fun SportsOverviewScreen(
 internal fun SportChannelPicker(event: SportEvent, onDismiss: () -> Unit, onPlay: (LiveChannel, List<LiveChannel>) -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusSoon(first) }
-    Dialog(onDismissRequest = onDismiss) {
+    com.avio.player.ui.AnimatedDialog(onDismissRequest = onDismiss) {
         com.avio.player.ui.DialogBlur()
         Column(
             Modifier.width(480.dp).frostedGlass().padding(16.dp),

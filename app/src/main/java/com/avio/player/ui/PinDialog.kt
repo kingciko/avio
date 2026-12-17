@@ -60,7 +60,7 @@ fun PinDialog(title: String, message: String?, onDismiss: () -> Unit, onPin: (St
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    com.avio.player.ui.AnimatedDialog(onDismissRequest = onDismiss) {
 
         com.avio.player.ui.DialogBlur()
         Column(

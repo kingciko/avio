@@ -100,7 +100,7 @@ fun LicensesPanel(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(selected) { scroll.scrollTo(0) }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    com.avio.player.ui.AnimatedDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
 
         com.avio.player.ui.DialogBlur()
         Row(
@@ -189,7 +189,7 @@ fun PrivacyPanel(onDismiss: () -> Unit) {
     val qr = remember { qrBitmap(PRIVACY_URL, 420) }
     val closeFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusSoon(closeFocus) }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    com.avio.player.ui.AnimatedDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         com.avio.player.ui.DialogBlur()
         Row(
             Modifier.fillMaxWidth(0.8f).glassSurface(RoundedCornerShape(24.dp), 16.dp).padding(24.dp),

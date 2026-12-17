@@ -1,5 +1,6 @@
 package com.avio.player.ui.live
 
+import com.avio.player.ui.enterOnChange
 import com.avio.player.ui.accentGlass
 import com.avio.player.ui.glassSurface
 import com.avio.player.ui.tr
@@ -620,7 +621,7 @@ fun LiveTvScreen(
             Spacer(Modifier.height(6.dp))
             LazyColumn(
                 state = channelListState,
-                modifier = Modifier.fillMaxSize().stopAtBottom(),
+                modifier = Modifier.fillMaxSize().stopAtBottom().enterOnChange(source.id to state.groupId, durationMs = 260),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 if (channels.isEmpty()) {

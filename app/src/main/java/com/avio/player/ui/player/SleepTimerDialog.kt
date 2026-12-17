@@ -30,7 +30,7 @@ fun SleepTimerDialog(onDismiss: () -> Unit) {
     val current = SleepTimer.chosen
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    Dialog(onDismissRequest = onDismiss) {
+    com.avio.player.ui.AnimatedDialog(onDismissRequest = onDismiss) {
         com.avio.player.ui.DialogBlur()
         Column(
             Modifier.width(320.dp).frostedGlass().padding(18.dp),

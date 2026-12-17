@@ -1,5 +1,6 @@
 package com.avio.player.ui.settings
 
+import com.avio.player.ui.enterOnChange
 import com.avio.player.ui.glassOutline
 import com.avio.player.ui.frostedPanel
 import androidx.compose.ui.focus.focusProperties
@@ -102,7 +103,7 @@ fun AppSettingsScreen(
                                 .glassOutline(RoundedCornerShape(com.avio.player.ui.AzRadii.sm)).padding(horizontal = 12.dp, vertical = 8.dp))
                     }
                     Column(
-                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 10.dp),
+                        Modifier.weight(1f).fillMaxWidth().enterOnChange(category).verticalScroll(rememberScrollState()).padding(bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         when (category) {

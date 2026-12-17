@@ -1,5 +1,6 @@
 package com.avio.player.ui.vod
 
+import com.avio.player.ui.enterOnChange
 import com.avio.player.ui.frostedGlass
 import com.avio.player.ui.tr
 import com.avio.player.ui.flyIn3d
@@ -396,7 +397,7 @@ fun VodScreen(
                     // Room for the neon glow around the posters.
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp),
                     // Left from the first column returns to the current group.
-                    modifier = Modifier.fillMaxSize().stopAtBottom().onPreviewKeyEvent { event ->
+                    modifier = Modifier.fillMaxSize().enterOnChange(source.id to state.groupId, durationMs = 260).stopAtBottom().onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && !searching) {
                             val column = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == focusedIndex }?.column ?: 0
                             if (column == 0) {

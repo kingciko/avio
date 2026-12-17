@@ -56,7 +56,7 @@ fun LogDownloadPanel(onDismiss: () -> Unit) {
     val closeFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusSoon(closeFocus) }
 
-    Dialog(onDismissRequest = onDismiss) {
+    com.avio.player.ui.AnimatedDialog(onDismissRequest = onDismiss) {
 
         com.avio.player.ui.DialogBlur()
         Row(

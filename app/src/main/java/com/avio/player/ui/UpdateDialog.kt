@@ -78,7 +78,7 @@ fun UpdateDialog(info: UpdateInfo, onDismiss: () -> Unit) {
         }
     }
 
-    Dialog(onDismissRequest = { if (!downloading) onDismiss() }) {
+    com.avio.player.ui.AnimatedDialog(onDismissRequest = { if (!downloading) onDismiss() }) {
         Column(
             Modifier.width(460.dp).glassSurface(RoundedCornerShape(20.dp), 16.dp).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)

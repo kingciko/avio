@@ -221,7 +221,7 @@ internal fun <T> ChoiceDialog(
     val start = options.indexOfFirst(selected).coerceAtLeast(0)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (start - 2).coerceAtLeast(0))
     LaunchedEffect(Unit) { focusSoon(first) }
-    Dialog(onDismissRequest = onDismiss) {
+    com.avio.player.ui.AnimatedDialog(onDismissRequest = onDismiss) {
         com.avio.player.ui.DialogBlur()
         Column(
             Modifier.width(440.dp).frostedGlass().padding(16.dp),

@@ -4,6 +4,8 @@ import com.avio.player.ui.frostedPanel
 import com.avio.player.ui.glassSurface
 import com.avio.player.ui.glassOutline
 import dev.chrisbanes.haze.hazeSource
+import com.avio.player.ui.enterOnChange
+import com.avio.player.ui.popIn
 import com.avio.player.ui.tr
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -391,7 +393,7 @@ private fun AzeynApp() {
                 containerColor = Color.Transparent,
                 tonalElevation = 0.dp,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-                modifier = Modifier.glassSurface(androidx.compose.foundation.shape.RoundedCornerShape(28.dp), 16.dp),
+                modifier = Modifier.popIn().glassSurface(androidx.compose.foundation.shape.RoundedCornerShape(28.dp), 16.dp),
                 title = { com.avio.player.ui.DialogBlur(); Text(tr("Gleich beginnt"), color = com.avio.player.ui.Az.Text) },
                 text = {
                     Text(
@@ -439,7 +441,7 @@ private fun AzeynApp() {
                 containerColor = Color.Transparent,
                 tonalElevation = 0.dp,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-                modifier = Modifier.glassSurface(androidx.compose.foundation.shape.RoundedCornerShape(28.dp), 16.dp),
+                modifier = Modifier.popIn().glassSurface(androidx.compose.foundation.shape.RoundedCornerShape(28.dp), 16.dp),
                 title = { com.avio.player.ui.DialogBlur(); Text(tr("App beenden?"), color = com.avio.player.ui.Az.Text) },
                 text = { Text(tr("Möchtest du rlim Player wirklich verlassen?"), color = Muted) },
                 confirmButton = {
@@ -602,7 +604,7 @@ private fun AzeynApp() {
                     }
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().hazeSource(glass, zIndex = com.avio.player.ui.GlassRoot.CONTENT)) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.weight(1f).fillMaxWidth().enterOnChange(if (showAdd) "+add" else selected, dx = 28.dp, dy = 0.dp)) {
                 when {
                     showAdd -> AddPlaylistScreen(
                         initial = editingPlaylist,
