@@ -8,6 +8,7 @@ import { loadSigningKey } from './crypto.js';
 import { HttpError, send, readJson, readRaw, parseCookies, clientIp, isHttps, RateLimiter, sendStatic } from './http.js';
 import { hello, publicStatus, activate, inboxFor, inboxAck, signedDevice, deviceBySecret, deviceState } from './licensing.js';
 import { createMeta } from './meta.js';
+import { createEspn } from './espn.js';
 import { createGeo } from './geo.js';
 import { gunzipSync } from 'node:zlib';
 import * as portal from './portal.js';
@@ -48,6 +49,7 @@ export function createApp(options = {}) {
 
   // Sports fixtures, TMDB proxy and extra EPG for licensed apps.
   const meta = createMeta(db, dataDir, { fetch: options.fetch, config: options.metaConfig, sportsDbDelay: options.sportsDbDelay });
+  const espn = createEspn({ fetchImpl: options.fetch || globalThis.fetch });
   if (options.metaTimers !== false) meta.start();
   // Place and internet provider of device addresses (DB-IP lite, refreshed monthly). GEOIP=0 turns it off.
   const geo = options.geo || createGeo({
@@ -143,6 +145,21 @@ export function createApp(options = {}) {
       if (path === '/api/v1/meta/tmdb') {
         const params = body.params && typeof body.params === 'object' ? body.params : {};
         return send(res, 200, await meta.tmdb(body.path, params), { 'Content-Type': 'application/json; charset=utf-8' });
+      }
+      // Sports hub (ESPN, cached and cut down on the server).
+      if (path.startsWith('/api/v1/meta/hub/')) {
+        const what = path.slice('/api/v1/meta/hub/'.length);
+        try {
+          if (what === 'leagues') return send(res, 200, espn.leagues());
+          if (what === 'day') return send(res, 200, await espn.day(body.date, body.leagues));
+          if (what === 'game') return send(res, 200, await espn.game(body.league, body.id));
+          if (what === 'standings') return send(res, 200, await espn.standings(body.league));
+          if (what === 'teams') return send(res, 200, await espn.teams(body.league));
+        } catch (err) {
+          if (err.status === 400) throw new HttpError(400, err.message);
+          throw new HttpError(502, 'source_unavailable');
+        }
+        throw new HttpError(404, 'not_found');
       }
       if (path === '/api/v1/meta/epg') {
         const { body: gz, etag } = await meta.epg(body.country);

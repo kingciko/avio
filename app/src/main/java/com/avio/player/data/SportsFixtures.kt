@@ -97,7 +97,13 @@ internal object FixtureMatcher {
         "barca" to "barcelona", "atleti" to "atletico", "juve" to "juventus", "psg" to "paris", "inter" to "inter",
         "spurs" to "tottenham", "wolves" to "wolverhampton", "utd" to "united", "gs" to "galatasaray", "gala" to "galatasaray",
         "fb" to "fenerbahce", "fener" to "fenerbahce", "bjk" to "besiktas", "ts" to "trabzonspor", "ajax" to "ajax",
-        "psv" to "eindhoven", "rapid" to "rapid", "salzburg" to "salzburg", "bvb09" to "dortmund"
+        "psv" to "eindhoven", "rapid" to "rapid", "salzburg" to "salzburg", "bvb09" to "dortmund",
+        // English names (ESPN) ↔ German / local names in the guide
+        "munich" to "munchen", "munchen" to "munich", "cologne" to "koln", "nuremberg" to "nurnberg",
+        "milan" to "mailand", "mailand" to "milan", "rome" to "rom", "rom" to "roma", "lisbon" to "lissabon",
+        "seville" to "sevilla", "turin" to "turin", "naples" to "neapel", "neapel" to "napoli", "napoli" to "neapel",
+        "prague" to "prag", "belgrade" to "belgrad", "vienna" to "wien", "wien" to "vienna", "zurich" to "zurich",
+        "istanbul" to "istanbul", "basel" to "basel", "brugge" to "brugge", "bruges" to "brugge"
     )
 
     fun norm(text: String): String {
@@ -107,7 +113,7 @@ internal object FixtureMatcher {
         return t.replace(Regex("[^a-z0-9]+"), " ").trim()
     }
 
-    private fun words(text: String): Set<String> {
+    internal fun words(text: String): Set<String> {
         val base = norm(text).split(' ').filter { it.isNotEmpty() }
         return (base + base.mapNotNull { aliases[it] }).toSet()
     }

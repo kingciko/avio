@@ -402,13 +402,11 @@ fun HomeScreen(
 
     // Overview of all sport events ("Weitere" in the sport row).
     if (state.showSports) {
-        SportsOverviewScreen(sports, onBack = { state.showSports = false }, onPick = ::pickEvent)
-        pickedEvent?.let { event ->
-            SportChannelPicker(event, onDismiss = { pickedEvent = null }) { channel, list ->
-                pickedEvent = null
-                playLive(channel, list)
-            }
-        }
+        com.avio.player.ui.sports.SportsHubScreen(
+            guide = sports, playlistId = source.id,
+            onBack = { state.showSports = false },
+            onPlay = { channel, list -> playLive(channel, list) }
+        )
         return
     }
 

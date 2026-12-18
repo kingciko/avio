@@ -40,7 +40,7 @@ android {
         buildConfigField("boolean", "MEDIA_SERVERS", "false")
         // Store edition: no licence server lock; 7-day trial, then the full version via Google Play.
         buildConfigField("boolean", "LICENSE_GATING", "false")
-        buildConfigField("boolean", "PLAY_BILLING", "true")
+        buildConfigField("boolean", "PLAY_BILLING", "false") // on once the app is in the Play Store
         buildConfigField("String", "FULL_VERSION_PRODUCT", "\"rlim_full_version\"")
         buildConfigField("String", "TMDB_KEY", "\"" + (System.getenv("TMDB_API_KEY") ?: "") + "\"")
         buildConfigField("String", "OPENSUBTITLES_KEY", "\"" + (System.getenv("OPENSUBTITLES_API_KEY") ?: "") + "\"")
