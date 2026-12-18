@@ -1,5 +1,9 @@
 package com.avio.player.ui
 
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -147,7 +151,9 @@ fun AzChannelRow(
     onFocused: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     /** Channel colour behind the logo (as in the TV guide). */
-    tint: Color? = null
+    tint: Color? = null,
+    /** Long press (OK held / Menu key): channel options. */
+    onLongClick: (() -> Unit)? = null
 ) {
     var rowFocused by remember { mutableStateOf(false) }
     Row(
@@ -159,7 +165,14 @@ fun AzChannelRow(
                 if (now && !rowFocused) onFocused?.invoke()
                 rowFocused = now
             }
-            .clickable(onClick = onClick)
+            .then(
+                if (onLongClick == null) Modifier.clickable(onClick = onClick)
+                else Modifier
+                    .onPreviewKeyEvent { e ->
+                        if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Menu) { onLongClick(); true } else false
+                    }
+                    .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

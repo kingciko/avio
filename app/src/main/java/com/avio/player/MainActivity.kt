@@ -175,6 +175,7 @@ class MainActivity : ComponentActivity() {
         com.avio.player.data.AvioCloud.init(this)
         com.avio.player.data.License.load(this)
         com.avio.player.data.FullVersion.load(this)
+        com.avio.player.data.CustomLogos.load(this)
         if (android.os.Build.VERSION.SDK_INT >= 31 && com.avio.player.ui.isTvDevice(this)) {
             runCatching {
                 setPictureInPictureParams(

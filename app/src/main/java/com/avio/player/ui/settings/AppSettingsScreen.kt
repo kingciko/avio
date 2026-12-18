@@ -485,6 +485,11 @@ private fun PlaybackTab(say: (String) -> Unit) {
                     description = "Live TV pausieren und zurückspulen: Der Sender wird beim Schauen auf dem Gerät zwischengespeichert (bis ca. 30 Minuten, je nach freiem Speicher). Weiter zurück geht es bei Sendern mit Archiv.") {
                     timeshift = it; com.avio.player.playback.Timeshift.setEnabled(context, it)
                 }
+                var failover by remember { mutableStateOf(com.avio.player.data.ChannelBackups.Prefs.enabled(context)) }
+                SwitchSetting("Ersatzquelle bei Störung", failover,
+                    description = "Fällt ein Sender aus, spielt rlim Player automatisch denselben Sender aus einer anderen Playlist oder eine andere Version (HD/FHD) ab.") {
+                    failover = it; com.avio.player.data.ChannelBackups.Prefs.setEnabled(context, it)
+                }
             }
         },
         {

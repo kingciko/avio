@@ -276,6 +276,7 @@ fun LiveTvScreen(
     val phone = remember { com.avio.player.ui.isPhone(context) }
     var groupPicker by remember { mutableStateOf(false) }
     var playlistPicker by remember { mutableStateOf(false) }
+    var menuChannel by remember { mutableStateOf<LiveChannel?>(null) }
     // Only the groups of the chosen playlist; the playlist itself is picked above them.
     val entries = remember(groupsByPlaylist, source.id) {
         (listOf<LiveGroup?>(null) + (groupsByPlaylist[source.id] ?: emptyList())).map { GroupEntry(source, it) }
@@ -499,6 +500,44 @@ fun LiveTvScreen(
         value = runCatching { catalog.archive(ch).takeLast(12).asReversed() }.getOrDefault(emptyList())
     }
 
+    menuChannel?.let { ch ->
+        val groupName = groups.firstOrNull { it.id == state.groupId }?.name
+        ChannelMenu(
+            channel = ch,
+            playlistId = source.id,
+            favorite = FavoritesRepository.key(source.id, ch.key) in favoriteKeys,
+            groupName = groupName,
+            onFavorite = { toggleFavorite(ch) },
+            onGroupFavorites = { on ->
+                val list = channels
+                scope.launch {
+                    var keys = favoriteKeys
+                    list.forEach { c ->
+                        val key = FavoritesRepository.key(source.id, c.key)
+                        if ((key in keys) == on) return@forEach
+                        runCatching { favoritesRepo.setFavorite(FavoriteItem(key, source.id, c.name, "Live TV", c.streamUrl), on) }
+                            .onSuccess { keys = if (on) keys + key else keys - key }
+                    }
+                    favoriteKeys = keys
+                }
+            },
+            onPlayBackup = { b ->
+                state.player?.playWhenReady = false
+                openFullscreen {
+                    LivePlayerScreen(
+                        catalog = com.avio.player.data.Catalogs.live(context, b.playlist),
+                        groups = emptyList(),
+                        initialChannels = listOf(b.channel),
+                        initialIndex = 0,
+                        initialGroupId = null,
+                        backCloses = true,
+                        onClose = { openFullscreen(null); state.player?.playWhenReady = true }
+                    )
+                }
+            },
+            onDismiss = { menuChannel = null }
+        )
+    }
     if (playlistPicker) {
         com.avio.player.ui.settings.ChoiceDialog(
             title = tr("Playlist"), options = playlists,
@@ -649,7 +688,8 @@ fun LiveTvScreen(
                         onLeft = { if (!searching) focusSelectedGroup() },
                         onFocused = { state.focusedChannel = channel },
                         onClick = { onChannelOk(index) },
-                        onFavorite = { toggleFavorite(channel) }
+                        onFavorite = { toggleFavorite(channel) },
+                        onMenu = { menuChannel = channel }
                     )
                 }
             }
@@ -819,7 +859,8 @@ private fun ChannelListRow(
     onLeft: () -> Unit,
     onFocused: () -> Unit,
     onClick: () -> Unit,
-    onFavorite: () -> Unit
+    onFavorite: () -> Unit,
+    onMenu: () -> Unit = {}
 ) {
     val info by produceState<NowNext?>(null, channel.key) {
         kotlinx.coroutines.delay(220)
@@ -841,6 +882,7 @@ private fun ChannelListRow(
         onClick = onClick,
         onFavorite = onFavorite,
         onFocused = onFocused,
+        onLongClick = onMenu,
         modifier = modifier.onPreviewKeyEvent { e ->
             if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft) { onLeft(); true } else false
         }

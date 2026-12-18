@@ -148,6 +148,10 @@ fun LivePlayerScreen(
     // Live streams sometimes send a broken block (e.g. 4K Dolby audio);
     // instead of giving up, the channel is restarted a few times.
     var retries by remember { mutableIntStateOf(0) }
+    // Automatic failover: the same channel from another playlist (or another copy) when it fails.
+    var backups by remember { mutableStateOf<List<com.avio.player.data.ChannelBackup>?>(null) }
+    var backupIndex by remember { mutableIntStateOf(0) }
+    var failoverTick by remember { mutableIntStateOf(0) }
     var retryTick by remember { mutableIntStateOf(0) }
     var favoriteKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
 
@@ -465,11 +469,12 @@ fun LivePlayerScreen(
                     player.playWhenReady = true
                     return
                 }
-                if (retries < 3) {
+                // One plain retry, then backup sources, then the remaining retries.
+                if (retries < 1) {
                     retries++
                     retryTick++
                 } else {
-                    errorText = tr("Dieser Sender lässt sich gerade nicht abspielen.")
+                    failoverTick++
                 }
             }
         }
@@ -478,6 +483,24 @@ fun LivePlayerScreen(
             player.removeListener(listener)
             if (sharedPlayer == null) player.release()
         }
+    }
+
+    LaunchedEffect(failoverTick) {
+        if (failoverTick == 0) return@LaunchedEffect
+        val channel = current ?: return@LaunchedEffect
+        val list = backups ?: com.avio.player.data.ChannelBackups.find(context, catalog.playlist.id, channel).also { backups = it }
+        val next = list.getOrNull(backupIndex)
+        if (next == null) {
+            if (retries < 3) { retries++; retryTick++ }
+            else errorText = tr("Dieser Sender lässt sich gerade nicht abspielen.")
+            return@LaunchedEffect
+        }
+        backupIndex++
+        com.avio.player.data.AppLog.i("LivePlayer", "Ersatzquelle ${backupIndex}/${list.size} · ${channel.name} → ${next.playlist.name} · ${next.channel.name}")
+        android.widget.Toast.makeText(context, tr("Sender gestört – Ersatzquelle") + ": " + next.playlist.name, android.widget.Toast.LENGTH_SHORT).show()
+        player.setMediaItem(com.avio.player.playback.PlayerFactory.liveItem(next.channel.streamUrl))
+        player.prepare()
+        player.playWhenReady = true
     }
 
     LaunchedEffect(retryTick) {
@@ -495,6 +518,8 @@ fun LivePlayerScreen(
         }
         errorText = null
         retries = 0
+        backups = null
+        backupIndex = 0
         nowNext = null
         onChannelChange(channel, playGroupId)
         val playingUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
