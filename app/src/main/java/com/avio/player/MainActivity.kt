@@ -174,6 +174,7 @@ class MainActivity : ComponentActivity() {
         com.avio.player.data.AppLog.i("App", "Start · Version " + com.avio.player.BuildConfig.VERSION_NAME)
         com.avio.player.data.AvioCloud.init(this)
         com.avio.player.data.License.load(this)
+        com.avio.player.data.FullVersion.load(this)
         if (android.os.Build.VERSION.SDK_INT >= 31 && com.avio.player.ui.isTvDevice(this)) {
             runCatching {
                 setPictureInPictureParams(
@@ -223,6 +224,7 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize().background(com.avio.player.ui.Az.Bg)) {
                         when {
                             com.avio.player.data.License.locked -> com.avio.player.ui.LicenseLock(onExit = { finish() })
+                            com.avio.player.data.FullVersion.locked -> com.avio.player.ui.FullVersionLock(onExit = { finish() })
                             profileSetupDone.not() -> com.avio.player.ui.FirstRunProfileScreen(
                                 onFinished = { profileSetupDone = true }
                             )

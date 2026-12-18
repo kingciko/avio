@@ -280,10 +280,12 @@ object License {
     }
 
     /** True while the app may be used. */
-    val usable: Boolean get() = !enabled || state == State.ACTIVE || state == State.TRIAL
+    /** Store edition: the licence server never locks the app (Google Play handles the purchase). */
+    private val gating: Boolean get() = BuildConfig.LICENSE_GATING
+    val usable: Boolean get() = !enabled || !gating || state == State.ACTIVE || state == State.TRIAL
 
     /** The lock screen shows once the state is known to be bad, or after a failed first check. */
-    val locked: Boolean get() = enabled && !usable && (checkedOnce || state != State.UNKNOWN)
+    val locked: Boolean get() = enabled && gating && !usable && (checkedOnce || state != State.UNKNOWN)
 
     private fun verify(payload: String, signature: String): Boolean = runCatching {
         val key = KeyFactory.getInstance("EC").generatePublic(

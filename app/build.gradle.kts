@@ -38,6 +38,10 @@ android {
         // TMDB key or read token for cast photos and actors' titles (empty = not used).
         // IPTV-only edition: no Jellyfin / Plex / Emby (Xtream Codes and M3U only).
         buildConfigField("boolean", "MEDIA_SERVERS", "false")
+        // Store edition: no licence server lock; 7-day trial, then the full version via Google Play.
+        buildConfigField("boolean", "LICENSE_GATING", "false")
+        buildConfigField("boolean", "PLAY_BILLING", "true")
+        buildConfigField("String", "FULL_VERSION_PRODUCT", "\"rlim_full_version\"")
         buildConfigField("String", "TMDB_KEY", "\"" + (System.getenv("TMDB_API_KEY") ?: "") + "\"")
         buildConfigField("String", "OPENSUBTITLES_KEY", "\"" + (System.getenv("OPENSUBTITLES_API_KEY") ?: "") + "\"")
         buildConfigField("String", "LICENSE_PUBLIC_KEY", "\"" + (System.getenv("LICENSE_PUBLIC_KEY") ?: "").trim() + "\"")
@@ -98,6 +102,8 @@ dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.activity:activity-compose:1.13.0")
+    // Google Play: one-time purchase of the full version after the 7-day trial.
+    implementation("com.android.billingclient:billing-ktx:7.1.1")
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: only the trial start goes to the Google backup; nothing to other devices. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="rlim_trial.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="rlim_trial.xml" />
+    </device-transfer>
+</data-extraction-rules>

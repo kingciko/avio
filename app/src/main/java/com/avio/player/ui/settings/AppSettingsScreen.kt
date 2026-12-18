@@ -235,11 +235,16 @@ private fun GeneralTab(say: (String) -> Unit) {
         },
         { SettingsCard("Jugendschutz", "Filme ab der Altersfreigabe und gesperrte Gruppen starten nur mit der Eltern-PIN.") { ParentalSettings(say) } },
         {
-            SettingsCard("Lizenz") {
+            if (com.avio.player.data.FullVersion.enabled) SettingsCard("Vollversion") { com.avio.player.ui.FullVersionCard() }
+            else SettingsCard("Lizenz") {
                 if (com.avio.player.data.License.enabled) com.avio.player.ui.LicenseCard()
                 else Text(tr("In dieser Testversion ist die Lizenzprüfung ausgeschaltet."), color = Az.Muted, fontSize = 13.sp)
                 Text(tr("Lizenzen werden ausschließlich auf der rlim-Website gekauft. Es gibt keine In-App-Käufe."), color = Az.Muted, fontSize = 12.sp)
             }
+        },
+        {
+            if (com.avio.player.data.FullVersion.enabled && com.avio.player.data.License.enabled)
+                SettingsCard("Kundenportal", "Playlists bequem am Handy oder Computer eingeben und an dieses Gerät senden.") { com.avio.player.ui.LicenseCard() }
         },
         {
             SettingsCard("Updates") {

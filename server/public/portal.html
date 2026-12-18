@@ -29,7 +29,7 @@
   <!-- Login -->
   <main id="login" class="card" hidden>
     <h1 class="h-md" data-t="title">Kundenportal</h1>
-    <p class="muted" data-t="loginIntro">Geräte-ID und Device Key findest du in der App unter Einstellungen → System &amp; Info → Lizenz.</p>
+    <p class="muted" data-t="loginIntro">Geräte-ID und Device Key findest du in der App unter Einstellungen → System &amp; Info → Kundenportal.</p>
     <form id="loginForm" novalidate>
       <div class="field"><label for="lid" data-t="deviceId">Geräte-ID</label>
         <input id="lid" class="big-input mono" autocomplete="username" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="16"></div>
@@ -49,12 +49,13 @@
           <div class="h-sm" id="dModel"></div>
           <div class="mono muted" id="dId"></div>
         </div>
-        <div class="state"><span class="dot" id="dDot"></span><span id="dState"></span></div>
+        <div class="state" hidden><span class="dot" id="dDot"></span><span id="dState"></span></div>
       </div>
       <div id="tooOld" class="notice info" hidden data-t="tooOld">Bitte aktualisiere rlim auf dem Gerät und starte es einmal – dann kannst du hier Playlists senden.</div>
     </section>
 
-    <section class="card">
+    <!-- Store edition: no licence codes (the full version is bought in the app via Google Play). -->
+    <section class="card" hidden>
       <h2 class="h-sm mb" data-t="activateTitle">Lizenz aktivieren</h2>
       <form id="actForm" class="row" novalidate>
         <div class="field grow"><label for="code" data-t="code">Lizenzcode</label>

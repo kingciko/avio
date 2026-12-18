@@ -8,6 +8,6 @@
   "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning src/server.js",
-    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+    "test": "STORE_EDITION=0 node --disable-warning=ExperimentalWarning --test test/*.test.js"
   }
 }

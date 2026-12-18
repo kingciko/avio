@@ -33,6 +33,9 @@ function validSignKey(value) {
  * Checks a signed request. Returns the device, null when the request is not
  * signed (caller decides about the secret fallback), or throws.
  */
+/** Store edition (iptv-only): no licence codes or trials on the server. */
+const STORE_EDITION = process.env.STORE_EDITION !== '0';
+
 export function signedDevice(db, req, raw, path) {
   const deviceId = normaliseDeviceId(req.headers['x-avio-device']);
   const sig = req.headers['x-avio-signature'];
@@ -81,6 +84,8 @@ export function licenseState(lic, now = Date.now()) {
 /** State of a device for the app: active | trial | expired | blocked. */
 export function deviceState(db, device, now = Date.now()) {
   if (device.blocked) return { state: 'blocked', until: null, plan: null };
+  // Store edition: the full version is bought in the app (Google Play); every known device is active.
+  if (STORE_EDITION) return { state: 'active', until: null, plan: 'store' };
   const lic = device.license_id ? db.prepare('SELECT * FROM licenses WHERE id = ?').get(device.license_id) : null;
   const ls = licenseState(lic, now);
   if (ls === 'active') return { state: 'active', until: lic.expires_at ?? null, plan: lic.plan };

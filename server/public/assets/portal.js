@@ -9,7 +9,7 @@ const T = {
     paying: 'Zahlung wird bestätigt …', paid: 'Zahlung eingegangen – die Lizenz ist auf diesem Gerät aktiv. Lizenzcode:', pendingPay: 'Die Zahlung ist noch in Bearbeitung (z. B. Banküberweisung). Die Lizenz wird aktiviert, sobald das Geld eingegangen ist.',
     canceled: 'Zahlung abgebrochen.', e_waiver_required: 'Bitte das Häkchen setzen.', e_payment_unavailable: 'Die Zahlung ist gerade nicht möglich. Bitte später erneut versuchen.', e_shop_closed: 'Der Shop ist gerade geschlossen.', e_failed: 'Die Zahlung ist fehlgeschlagen.',
     title: 'Kundenportal', logout: 'Abmelden', login: 'Anmelden', deviceId: 'Geräte-ID', deviceKey: 'Device Key',
-    loginIntro: 'Geräte-ID und Device Key findest du in der App unter Einstellungen → System & Info → Lizenz.',
+    loginIntro: 'Geräte-ID und Device Key findest du in der App unter Einstellungen → System & Info → Kundenportal.',
     device: 'Gerät', tooOld: 'Bitte aktualisiere rlim auf dem Gerät und starte es einmal – dann kannst du hier Playlists senden.',
     activateTitle: 'Lizenz aktivieren', code: 'Lizenzcode', activate: 'Aktivieren', buy: 'Lizenz kaufen',
     playlistTitle: 'Playlist hinzufügen', name: 'Name', server: 'Server (http://…)', user: 'Benutzername', pass: 'Passwort',
@@ -36,7 +36,7 @@ const T = {
     paying: 'Confirming payment …', paid: 'Payment received – the licence is active on this device. Licence code:', pendingPay: 'The payment is still being processed (e.g. bank transfer). The licence is activated as soon as the money arrives.',
     canceled: 'Payment cancelled.', e_waiver_required: 'Please tick the box.', e_payment_unavailable: 'Payment is not possible right now. Please try again later.', e_shop_closed: 'The shop is closed right now.', e_failed: 'The payment failed.',
     title: 'Customer portal', logout: 'Sign out', login: 'Sign in', deviceId: 'Device ID', deviceKey: 'Device key',
-    loginIntro: 'You find the device ID and device key in the app under Settings → System & info → Licence.',
+    loginIntro: 'You find the device ID and device key in the app under Settings → System & info → Customer portal.',
     device: 'Device', tooOld: 'Please update rlim on the device and start it once – then you can send playlists here.',
     activateTitle: 'Activate licence', code: 'Licence code', activate: 'Activate', buy: 'Buy a licence',
     playlistTitle: 'Add playlist', name: 'Name', server: 'Server (http://…)', user: 'Username', pass: 'Password',
@@ -63,7 +63,7 @@ const T = {
     paying: 'Ödeme onaylanıyor …', paid: 'Ödeme alındı – lisans bu cihazda etkin. Lisans kodu:', pendingPay: 'Ödeme hâlâ işleniyor (örn. banka havalesi). Para ulaşınca lisans etkinleşir.',
     canceled: 'Ödeme iptal edildi.', e_waiver_required: 'Lütfen kutucuğu işaretle.', e_payment_unavailable: 'Şu anda ödeme yapılamıyor. Lütfen daha sonra tekrar dene.', e_shop_closed: 'Mağaza şu anda kapalı.', e_failed: 'Ödeme başarısız oldu.',
     title: 'Müşteri portalı', logout: 'Çıkış', login: 'Giriş', deviceId: 'Cihaz kimliği', deviceKey: 'Cihaz anahtarı',
-    loginIntro: 'Cihaz kimliğini ve cihaz anahtarını uygulamada Ayarlar → Sistem ve bilgi → Lisans altında bulursun.',
+    loginIntro: 'Cihaz kimliğini ve cihaz anahtarını uygulamada Ayarlar → Sistem ve bilgi → Müşteri portalı altında bulursun.',
     device: 'Cihaz', tooOld: 'Lütfen cihazdaki rlim’i güncelle ve bir kez başlat – sonra buradan liste gönderebilirsin.',
     activateTitle: 'Lisansı etkinleştir', code: 'Lisans kodu', activate: 'Etkinleştir', buy: 'Lisans satın al',
     playlistTitle: 'Liste ekle', name: 'Ad', server: 'Sunucu (http://…)', user: 'Kullanıcı adı', pass: 'Şifre',
@@ -90,7 +90,7 @@ const T = {
     paying: 'جارٍ تأكيد الدفع …', paid: 'تم استلام الدفع – الترخيص مفعّل على هذا الجهاز. رمز الترخيص:', pendingPay: 'الدفع قيد المعالجة (مثل التحويل البنكي). سيُفعّل الترخيص فور وصول المبلغ.',
     canceled: 'تم إلغاء الدفع.', e_waiver_required: 'يرجى تحديد المربع.', e_payment_unavailable: 'الدفع غير ممكن حاليًا. يرجى المحاولة لاحقًا.', e_shop_closed: 'المتجر مغلق حاليًا.', e_failed: 'فشل الدفع.',
     title: 'بوابة العملاء', logout: 'تسجيل الخروج', login: 'تسجيل الدخول', deviceId: 'معرّف الجهاز', deviceKey: 'مفتاح الجهاز',
-    loginIntro: 'تجد معرّف الجهاز ومفتاح الجهاز في التطبيق ضمن الإعدادات ← النظام والمعلومات ← الترخيص.',
+    loginIntro: 'تجد معرّف الجهاز ومفتاح الجهاز في التطبيق ضمن الإعدادات ← النظام والمعلومات ← بوابة العملاء.',
     device: 'الجهاز', tooOld: 'يرجى تحديث rlim على الجهاز وتشغيله مرة – بعدها يمكنك إرسال القوائم من هنا.',
     activateTitle: 'تفعيل الترخيص', code: 'رمز الترخيص', activate: 'تفعيل', buy: 'شراء ترخيص',
     playlistTitle: 'إضافة قائمة تشغيل', name: 'الاسم', server: 'الخادم (http://…)', user: 'اسم المستخدم', pass: 'كلمة المرور',
@@ -117,7 +117,7 @@ const T = {
     paying: 'Confirmation du paiement …', paid: 'Paiement reçu – la licence est active sur cet appareil. Code de licence :', pendingPay: 'Le paiement est en cours de traitement (p. ex. virement). La licence sera activée dès réception.',
     canceled: 'Paiement annulé.', e_waiver_required: 'Veuillez cocher la case.', e_payment_unavailable: 'Le paiement n’est pas possible pour le moment. Réessayez plus tard.', e_shop_closed: 'La boutique est fermée pour le moment.', e_failed: 'Le paiement a échoué.',
     title: 'Espace client', logout: 'Déconnexion', login: 'Connexion', deviceId: 'ID de l’appareil', deviceKey: 'Clé de l’appareil',
-    loginIntro: 'L’ID et la clé de l’appareil se trouvent dans l’app sous Paramètres → Système et infos → Licence.',
+    loginIntro: 'L’ID et la clé de l’appareil se trouvent dans l’app sous Paramètres → Système et infos → Portail client.',
     device: 'Appareil', tooOld: 'Mettez rlim à jour sur l’appareil et lancez-le une fois – vous pourrez ensuite envoyer des playlists ici.',
     activateTitle: 'Activer la licence', code: 'Code de licence', activate: 'Activer', buy: 'Acheter une licence',
     playlistTitle: 'Ajouter une playlist', name: 'Nom', server: 'Serveur (http://…)', user: 'Nom d’utilisateur', pass: 'Mot de passe',
@@ -144,7 +144,7 @@ const T = {
     paying: 'Confirmando el pago …', paid: 'Pago recibido: la licencia está activa en este dispositivo. Código de licencia:', pendingPay: 'El pago aún se está procesando (p. ej. transferencia). La licencia se activará en cuanto llegue el dinero.',
     canceled: 'Pago cancelado.', e_waiver_required: 'Marca la casilla.', e_payment_unavailable: 'Ahora mismo no se puede pagar. Inténtalo más tarde.', e_shop_closed: 'La tienda está cerrada ahora mismo.', e_failed: 'El pago ha fallado.',
     title: 'Portal de clientes', logout: 'Cerrar sesión', login: 'Iniciar sesión', deviceId: 'ID del dispositivo', deviceKey: 'Clave del dispositivo',
-    loginIntro: 'El ID y la clave del dispositivo están en la app en Ajustes → Sistema e info → Licencia.',
+    loginIntro: 'El ID y la clave del dispositivo están en la app en Ajustes → Sistema e info → Portal de cliente.',
     device: 'Dispositivo', tooOld: 'Actualiza rlim en el dispositivo e inícialo una vez; luego podrás enviar listas desde aquí.',
     activateTitle: 'Activar licencia', code: 'Código de licencia', activate: 'Activar', buy: 'Comprar licencia',
     playlistTitle: 'Añadir lista', name: 'Nombre', server: 'Servidor (http://…)', user: 'Usuario', pass: 'Contraseña',
@@ -171,7 +171,7 @@ const T = {
     paying: 'Conferma del pagamento …', paid: 'Pagamento ricevuto: la licenza è attiva su questo dispositivo. Codice di licenza:', pendingPay: 'Il pagamento è ancora in elaborazione (es. bonifico). La licenza verrà attivata appena arriva il denaro.',
     canceled: 'Pagamento annullato.', e_waiver_required: 'Spunta la casella.', e_payment_unavailable: 'Al momento non è possibile pagare. Riprova più tardi.', e_shop_closed: 'Il negozio è chiuso al momento.', e_failed: 'Il pagamento non è riuscito.',
     title: 'Area clienti', logout: 'Esci', login: 'Accedi', deviceId: 'ID dispositivo', deviceKey: 'Chiave dispositivo',
-    loginIntro: 'ID e chiave del dispositivo si trovano nell’app in Impostazioni → Sistema e info → Licenza.',
+    loginIntro: 'ID e chiave del dispositivo si trovano nell’app in Impostazioni → Sistema e info → Portale clienti.',
     device: 'Dispositivo', tooOld: 'Aggiorna rlim sul dispositivo e avvialo una volta, poi potrai inviare playlist da qui.',
     activateTitle: 'Attiva licenza', code: 'Codice di licenza', activate: 'Attiva', buy: 'Acquista licenza',
     playlistTitle: 'Aggiungi playlist', name: 'Nome', server: 'Server (http://…)', user: 'Nome utente', pass: 'Password',
@@ -330,7 +330,7 @@ function money(amount, currency) {
 }
 
 function renderShop() {
-  if (!shop || !shop.enabled) { $('shopCard').hidden = true; return; }
+  if (true || !shop || !shop.enabled) { $('shopCard').hidden = true; return; }
   $('shopCard').hidden = false;
   if (!shop.plans.some((p) => p.plan === chosenPlan)) chosenPlan = (shop.plans.find((p) => p.plan === 'year') || shop.plans[0]).plan;
   $('plans').replaceChildren(...shop.plans.map((p) => {

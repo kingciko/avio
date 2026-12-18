@@ -84,26 +84,29 @@ fun LicenseCard(modifier: Modifier = Modifier, checkFocus: FocusRequester? = nul
             Text(tr("Device Key"), color = Az.Muted, fontSize = 13.sp)
             Text(deviceKey, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
                 fontFamily = FontFamily.Monospace, letterSpacing = 2.sp)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val store = com.avio.player.data.FullVersion.enabled
+            if (!store) Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(stateColor()))
                 Spacer(Modifier.width(8.dp))
                 Text(licenseStatusText(), color = Color.White, fontSize = 15.sp)
             }
             Text(
-                tr("QR-Code mit dem Handy scannen – das Kundenportal öffnet sich. Dort Lizenz aktivieren und Playlists an dieses Gerät senden. Oder auf") +
+                tr(if (store) "QR-Code mit dem Handy scannen – das Kundenportal öffnet sich. Dort Playlists an dieses Gerät senden. Oder auf"
+                   else "QR-Code mit dem Handy scannen – das Kundenportal öffnet sich. Dort Lizenz aktivieren und Playlists an dieses Gerät senden. Oder auf") +
                     " " + License.serverUrl.removePrefix("https://") + "/portal " + tr("mit Geräte-ID und Device Key anmelden."),
                 color = Az.Muted, fontSize = 13.sp
             )
             Spacer(Modifier.height(4.dp))
             TvPill(
-                if (License.checking) "Prüfe …" else "Status prüfen",
+                if (License.checking) "Prüfe …" else if (com.avio.player.data.FullVersion.enabled) "Verbindung prüfen" else "Status prüfen",
                 modifier = if (checkFocus != null) Modifier.focusRequester(checkFocus) else Modifier
             ) {
                 if (License.checking) return@TvPill
                 scope.launch {
                     val ok = License.check(context)
                     if (ok) com.avio.player.data.PortalInbox.sync(context)
-                    result = if (ok) licenseStatusText() else tr("Lizenzserver nicht erreichbar. Bitte Internetverbindung prüfen.")
+                    result = if (ok) (if (com.avio.player.data.FullVersion.enabled) tr("Verbunden.") else licenseStatusText())
+                        else tr("Server nicht erreichbar. Bitte Internetverbindung prüfen.")
                 }
             }
             if (checkFocus == null) {
